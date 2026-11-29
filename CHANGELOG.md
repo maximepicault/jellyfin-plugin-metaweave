@@ -6,6 +6,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
+- **Fix: People screen: the people an album takes from its episode showed no picture** (a « ? » instead).
 - **Linked albums listed in the local source**: a local source sharing the prefix of an episode’s linked albums, with « Albums photo » ticked, now lists them by itself (same identifier, the episode’s title) with the names of their photos and videos, ready to be described. Nothing typed is changed or removed.
 - **Albums follow their episode** (« L’album suit son épisode », a second box under the one below, off by default): a linked album takes its episode’s title and release date, the episode’s people, and a sort title made of the release date (yyyyMMdd), the episode number and the title (« 20260501 003 Title »), so albums list in release order whatever their season; the album’s photos and videos take the release date. It replaces the existing values, except on a locked item or name.
 - **Episode photos: the albums of an episode** (« Photos des albums sur les épisodes » in a source’s editor, off by default; needs the episode photo gallery): the « Photos » button also shows the photos of the photo albums carrying the episode’s identifier (tag of the folder’s name, else its external id), only to users who may see those albums.

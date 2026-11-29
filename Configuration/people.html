@@ -505,7 +505,8 @@
 
             function photoSrc(value) {
                 if (!value) { return ''; }
-                if (value.indexOf('CustomMetadata/') === 0) { return ApiClient.getUrl(value); }
+                // an address of this server ("Items/…/Images/Primary", "CustomMetadata/…"): relative to the server, not to this page
+                if (/^(Items|CustomMetadata)\//.test(value)) { return ApiClient.getUrl(value); }
                 if (value.indexOf('local://img/') === 0) {
                     var file = value.substring(value.lastIndexOf('/') + 1);
                     return ApiClient.getUrl('CustomMetadata/Local/' + IMAGES_ID + '/Image/' + file, { ApiKey: ApiClient.accessToken() });
