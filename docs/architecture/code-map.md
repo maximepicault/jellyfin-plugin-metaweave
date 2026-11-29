@@ -113,7 +113,7 @@ Each provider keeps its own small wrapper around `TagParser` (`ExtractSeriesIdFr
 | Cast propagation (`CastApplyService`) | `POST People/Apply`; `SyncUntaggedAsync` from the daily task | static `RunLock` | `people-cast.md` |
 | Taxonomy apply (`TaxonomyService`) | `POST Taxonomy/Apply`; every `ItemAdded/ItemUpdated` of a managed item | static `RunLock` | `taxonomy.md` |
 | Video downloads (`VideoDownloadService`) | queued by the analysis | `MaxParallelDownloads`; queue then `QueueLibraryScan` then `MissingEpisodesTask` | `missing-episodes.md` |
-| Intro analysis (`IntroService.Enqueue`) | `POST Intros/{id}/Analyze`, removal of a clip; Jellyfin's Media Segment Scan detects through the provider | queued, one ffmpeg detection at a time (semaphore) | `intro.md` |
+| Intro analysis and series search (`IntroService.Enqueue`) | `POST Intros/{id}/Analyze|Search`, change or removal of an intro; Jellyfin's Media Segment Scan detects through the provider | queued, one ffmpeg detection at a time (semaphore) | `intro.md` |
 | Chapters (`ChapterService`) | `ItemAdded/ItemUpdated` of an episode remembered by the provider | static `Pending` map | `episode-media.md` |
 | Dump coverage cache (`DumpCoverageCache`) | invalidated by `ItemAdded/Updated/Removed` | — | `dump-sources.md` |
 
@@ -163,7 +163,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `Dump/Test`, `Reload`, `Sources`, `Coverage`, `Series`, `Export`, `Image` | `DumpController` → `DumpStore`, `DumpCoverageService` | `config.html`, `missing.html` (Catalogues) |
 | `People`, `Networks/*`, `EpisodeCast`, `Merge`, `Apply`, `Children`, `Library`, `Albums`, `Albums/{id}/Files`, `Fetch`, `Photo/{file}` | `PeopleController` → `PeopleStore`, `PersonNetworkStore`, `CastOverlayStore`, `CastCatalog`, `AlbumCatalog`, `CastApplyService` | `people.html`, `config.html` |
 | `AlbumCast/Item/{id}`, `People`, `Items` (any signed-in user, over what that user sees) | `AlbumCastController` → `AlbumCastStore` | theme photo screens |
-| `Intros`, `/Status`, `/{itemId}` (POST clip, DELETE), `/{itemId}/Cut`, `/{itemId}/Clip`, `/{itemId}/Episodes`, `/{itemId}/Analyze`, `/Episodes/{id}` | `IntroController` → `IntroService`, `IntroStore` | `intros.html` (clip count: `Status`) |
+| `Intros` (GET, POST), `/Status`, `/Cut`, `/{id}` (PUT, DELETE), `/{id}/File|Cut|Clip|Episodes|Analyze|Search`, `/Series/{id}/Episodes`, `/Scope/{id}/Episodes`, `/Episodes/{episodeId}/{id}` | `IntroController` → `IntroService`, `IntroStore` | `intros.html` (intro count: `Status`) |
 | `Taxonomy`, `Names`, `Impact`, `Apply`, `Apply/Status` | `TaxonomyController` → `TaxonomyStore`, `TaxonomyService` | `taxonomy.html`, `config.html` (term suggestions) |
 | `Downloads`, `/Cancel`, `/Retry`, `/Clear` | `DownloadsController` → `VideoDownloadService` | `downloads.html` |
 
@@ -176,7 +176,7 @@ Plugin config itself goes through Jellyfin's own `Plugins/{id}/Configuration` (`
 | `Custom Metadata` (menu) | `config.html` (~4.6k lines, never read whole) | styles inside the page div; one `<script>`: setup/library check (`checkLibraryProviders`, `renderSetupGuide`), list/editor views (`showTab`, `readSourceFromForm`, `persistSources`), test + click-to-fill (`renderTestResult`, `buildPickRows`, `pathFor`), in-page confirm (`ask`, `needConfirm`), targeted refresh (`pollRefresh`), dump form (`fillDumpFields`, `readDumpSettings`), people source form (`fillPersonFields`), local editor (`renderLocalTree`, `renderLocalDetail`, `galleryBlock`, `detectGalleryType`, `uploadGallery`, `importFolderImages`), episode cast (`castBlock`), post-save notice |
 | `CustomMetadataMissingEpisodes` (menu) | `missing.html` | series/season cards, list view, ignore; Catalogues view of dumps (`#dumpView`, own script) |
 | `CustomMetadataPeople` (menu) | `people.html` | directory, photo cropper (`openCropper`), networks tab, distribution tab |
-| `CustomMetadataIntros` | `intros.html` | cards per clip, detail rows, add panel, episode player (`createPlayer`), `intro.md` |
+| `CustomMetadataIntros` | `intros.html` | tabs Intros / Séries, detail rows, add panel (`openAdd`), series picker (`openPicker`), episode player (`createPlayer`), `intro.md` |
 | `CustomMetadataDiagnostic` | `diagnostic.html` | six-step replay, library check |
 | `CustomMetadataTaxonomy` | `taxonomy.html` | rules table, impact, apply |
 | `CustomMetadataDownloads` | `downloads.html` | download queue |

@@ -3,17 +3,21 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.CustomMetadata.Services
 {
-    /// <summary>The intro clip given to a series or a season</summary>
-    public class IntroReference
+    /// <summary>A named intro (a studio logo, an opening): its clip and the series that use it</summary>
+    public class IntroEntry
     {
-        /// <summary>Jellyfin id of the series or season ("N" format)</summary>
-        public string ItemId { get; set; }
+        /// <summary>"N" format</summary>
+        public string Id { get; set; }
 
-        /// <summary>File name inside the clips folder; a new one at each upload, so it also dates the results</summary>
+        /// <summary>May be empty for an entry made before intros had names: the page then shows its series</summary>
+        public string Name { get; set; }
+
+        /// <summary>File name inside the clips folder; a new one at each upload or cut, so it also dates the results</summary>
         public string File { get; set; }
 
         public double DurationSeconds { get; set; }
@@ -21,10 +25,23 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>The intro is only searched in the first minutes of an episode; 0 = whole episode</summary>
         public int SearchMinutes { get; set; } = 10;
 
+        /// <summary>Jellyfin ids ("N" format) of the series and seasons that use it</summary>
+        public List<string> Targets { get; set; } = new List<string>();
+
+        /// <summary>Searched in every series, those added later included</summary>
+        public bool AllSeries { get; set; }
+
         public DateTime AddedUtc { get; set; }
+
+        public IntroEntry Clone()
+        {
+            var copy = (IntroEntry)MemberwiseClone();
+            copy.Targets = new List<string>(Targets ?? new List<string>());
+            return copy;
+        }
     }
 
-    /// <summary>What is known about the intro of one episode</summary>
+    /// <summary>What is known of one intro in one episode</summary>
     public class IntroResult
     {
         // Detection, valid for one clip, one search length and one version of the episode's file
@@ -62,22 +79,47 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         public bool Ignored { get; set; }
 
+        [JsonIgnore]
         public bool HasUserChoice => Ignored || (ManualStart != null && ManualEnd != null);
 
         public IntroResult Clone() => (IntroResult)MemberwiseClone();
     }
 
     /// <summary>
-    /// intros.json (clips and results) and the intro-clips/ folder, under the plugin's data folder. Every value
-    /// handed out is a copy.
+    /// intros.json (intros and what was found, per episode and intro) and the intro-clips/ folder, under the plugin's data
+    /// folder. Every value handed out is a copy.
     /// </summary>
     public class IntroStore
     {
+        /// <summary>Key of a correction kept from the first format, waiting to be given to the episode's intro</summary>
+        private const string Unassigned = "";
+
+        /// <summary>First format: one unnamed clip per series or season</summary>
+        private sealed class FirstReference
+        {
+            public string ItemId { get; set; }
+
+            public string File { get; set; }
+
+            public double DurationSeconds { get; set; }
+
+            public int SearchMinutes { get; set; } = 10;
+
+            public DateTime AddedUtc { get; set; }
+        }
+
         private sealed class Data
         {
-            public List<IntroReference> References { get; set; } = new List<IntroReference>();
+            public List<IntroEntry> Intros { get; set; } = new List<IntroEntry>();
 
-            public Dictionary<string, IntroResult> Episodes { get; set; } = new Dictionary<string, IntroResult>();
+            /// <summary>Episode id → intro id → result</summary>
+            public Dictionary<string, Dictionary<string, IntroResult>> Results { get; set; } = new Dictionary<string, Dictionary<string, IntroResult>>();
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public List<FirstReference> References { get; set; }
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public Dictionary<string, IntroResult> Episodes { get; set; }
         }
 
         private static readonly JsonSerializerOptions Options = new JsonSerializerOptions { WriteIndented = true };
@@ -98,105 +140,194 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         public string ClipsFolder => System.IO.Path.Combine(DataFolder, "intro-clips");
 
-        public string ClipPath(IntroReference reference) => System.IO.Path.Combine(ClipsFolder, System.IO.Path.GetFileName(reference.File));
+        public string ClipPath(IntroEntry intro) => System.IO.Path.Combine(ClipsFolder, System.IO.Path.GetFileName(intro.File));
 
         private static string Key(Guid id) => id.ToString("N");
 
-        public List<IntroReference> References()
+        public List<IntroEntry> Intros()
         {
             lock (_lock)
             {
-                return Load().References.Select(Copy).ToList();
+                return Load().Intros.Select(i => i.Clone()).ToList();
             }
         }
 
-        public IntroReference Reference(Guid itemId)
+        public IntroEntry Intro(string id)
         {
             lock (_lock)
             {
-                var found = Load().References.FirstOrDefault(r => string.Equals(r.ItemId, Key(itemId), StringComparison.OrdinalIgnoreCase));
-                return found == null ? null : Copy(found);
+                return Load().Intros.FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase))?.Clone();
             }
         }
 
-        /// <summary>Adds or replaces the clip of a series or season and removes the replaced file</summary>
-        public void SetReference(IntroReference reference)
+        /// <summary>Adds or replaces an intro (same id) and removes a clip file it no longer uses</summary>
+        public void Save(IntroEntry intro)
         {
             lock (_lock)
             {
                 var data = Load();
-                var old = data.References.Where(r => string.Equals(r.ItemId, reference.ItemId, StringComparison.OrdinalIgnoreCase)).ToList();
-                data.References.RemoveAll(old.Contains);
-                data.References.Add(Copy(reference));
-                Save();
-                foreach (var previous in old.Where(p => p.File != reference.File))
+                var index = data.Intros.FindIndex(i => string.Equals(i.Id, intro.Id, StringComparison.OrdinalIgnoreCase));
+                var replaced = index < 0 ? null : data.Intros[index].File;
+                if (index < 0)
                 {
-                    DeleteClip(previous.File);
+                    data.Intros.Add(intro.Clone());
+                }
+                else
+                {
+                    data.Intros[index] = intro.Clone();
+                }
+
+                Write();
+                if (replaced != null && replaced != intro.File)
+                {
+                    DeleteClip(replaced);
                 }
             }
         }
 
-        public bool RemoveReference(Guid itemId)
+        /// <summary>Removes an intro, its clip and everything known about it</summary>
+        public bool Remove(string id)
         {
             lock (_lock)
             {
                 var data = Load();
-                var old = data.References.Where(r => string.Equals(r.ItemId, Key(itemId), StringComparison.OrdinalIgnoreCase)).ToList();
-                if (old.Count == 0)
+                var intro = data.Intros.FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
+                if (intro == null)
                 {
                     return false;
                 }
 
-                data.References.RemoveAll(old.Contains);
-                Save();
-                foreach (var previous in old)
+                data.Intros.Remove(intro);
+                foreach (var episode in data.Results.Keys.ToList())
                 {
-                    DeleteClip(previous.File);
+                    Drop(data, episode, intro.Id);
                 }
 
+                Write();
+                DeleteClip(intro.File);
                 return true;
             }
         }
 
-        public IntroResult Result(Guid episodeId)
+        public IntroResult Result(Guid episodeId, string introId)
         {
             lock (_lock)
             {
-                return Load().Episodes.TryGetValue(Key(episodeId), out var result) ? result.Clone() : null;
+                return Load().Results.TryGetValue(Key(episodeId), out var results) && results.TryGetValue(introId, out var result)
+                    ? result.Clone()
+                    : null;
             }
         }
 
-        /// <summary>Changes one episode's entry (created when missing); an entry left with nothing is removed</summary>
-        public IntroResult Update(Guid episodeId, Action<IntroResult> change)
+        /// <summary>Changes one entry (created when missing); an entry left with nothing is removed</summary>
+        public IntroResult Update(Guid episodeId, string introId, Action<IntroResult> change)
         {
             lock (_lock)
             {
                 var data = Load();
                 var key = Key(episodeId);
-                var result = data.Episodes.TryGetValue(key, out var existing) ? existing.Clone() : new IntroResult();
+                var existing = data.Results.TryGetValue(key, out var results) && results.TryGetValue(introId, out var found) ? found : null;
+                var result = existing?.Clone() ?? new IntroResult();
                 change(result);
                 if (result.ClipFile == null && result.Error == null && !result.HasUserChoice)
                 {
-                    data.Episodes.Remove(key);
+                    if (existing == null)
+                    {
+                        return result;
+                    }
+
+                    Drop(data, key, introId);
                 }
                 else
                 {
-                    data.Episodes[key] = result;
+                    if (results == null)
+                    {
+                        data.Results[key] = results = new Dictionary<string, IntroResult>();
+                    }
+
+                    results[introId] = result;
                 }
 
-                Save();
+                Write();
                 return result.Clone();
             }
         }
 
-        private static IntroReference Copy(IntroReference r) => new IntroReference
+        /// <summary>Forgets what was found for one intro in episodes that no longer use it (corrections included)</summary>
+        public void Clear(IEnumerable<Guid> episodeIds, string introId)
         {
-            ItemId = r.ItemId,
-            File = r.File,
-            DurationSeconds = r.DurationSeconds,
-            SearchMinutes = r.SearchMinutes,
-            AddedUtc = r.AddedUtc
-        };
+            lock (_lock)
+            {
+                var data = Load();
+                var changed = false;
+                foreach (var id in episodeIds)
+                {
+                    changed |= Drop(data, Key(id), introId);
+                }
+
+                if (changed)
+                {
+                    Write();
+                }
+            }
+        }
+
+        /// <summary>Jellyfin drops an episode's segments: forget its detections, keep what the administrator typed</summary>
+        public void Forget(Guid episodeId)
+        {
+            lock (_lock)
+            {
+                var data = Load();
+                var key = Key(episodeId);
+                if (!data.Results.TryGetValue(key, out var results))
+                {
+                    return;
+                }
+
+                foreach (var introId in results.Keys.ToList())
+                {
+                    var result = results[introId];
+                    result.ClipFile = null;
+                    result.Error = null;
+                    if (!result.HasUserChoice)
+                    {
+                        Drop(data, key, introId);
+                    }
+                }
+
+                Write();
+            }
+        }
+
+        /// <summary>Gives a correction kept from the first format to the intro that now covers the episode</summary>
+        public void Adopt(Guid episodeId, string introId)
+        {
+            lock (_lock)
+            {
+                var data = Load();
+                var key = Key(episodeId);
+                if (data.Results.TryGetValue(key, out var results) && results.Remove(Unassigned, out var kept))
+                {
+                    results.TryAdd(introId, kept);
+                    Write();
+                }
+            }
+        }
+
+        private static bool Drop(Data data, string episodeKey, string introId)
+        {
+            if (!data.Results.TryGetValue(episodeKey, out var results) || !results.Remove(introId))
+            {
+                return false;
+            }
+
+            if (results.Count == 0)
+            {
+                data.Results.Remove(episodeKey);
+            }
+
+            return true;
+        }
 
         private void DeleteClip(string file)
         {
@@ -231,12 +362,49 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
 
             _data ??= new Data();
-            _data.References ??= new List<IntroReference>();
-            _data.Episodes ??= new Dictionary<string, IntroResult>();
+            _data.Intros ??= new List<IntroEntry>();
+            _data.Results ??= new Dictionary<string, Dictionary<string, IntroResult>>();
+            if (_data.References != null || _data.Episodes != null)
+            {
+                Convert(_data);
+            }
+
             return _data;
         }
 
-        private void Save()
+        /// <summary>First format → named intros: one per former clip, its series or season as target</summary>
+        private void Convert(Data data)
+        {
+            System.IO.File.Copy(DataFile, DataFile + ".v1.bak", true);
+            foreach (var old in data.References ?? new List<FirstReference>())
+            {
+                data.Intros.Add(new IntroEntry
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    File = old.File,
+                    DurationSeconds = old.DurationSeconds,
+                    SearchMinutes = old.SearchMinutes,
+                    Targets = new List<string> { old.ItemId },
+                    AddedUtc = old.AddedUtc
+                });
+            }
+
+            foreach (var (episode, result) in data.Episodes ?? new Dictionary<string, IntroResult>())
+            {
+                var intro = data.Intros.FirstOrDefault(i => i.File == result.ClipFile);
+                if (intro != null || result.HasUserChoice)
+                {
+                    data.Results[episode] = new Dictionary<string, IntroResult> { [intro?.Id ?? Unassigned] = result };
+                }
+            }
+
+            data.References = null;
+            data.Episodes = null;
+            Write();
+            _logger.LogInformation("⏭️ [INTRO] intros.json converted ({Count} intros), the former one kept as intros.json.v1.bak", data.Intros.Count);
+        }
+
+        private void Write()
         {
             Directory.CreateDirectory(DataFolder);
             var temp = DataFile + ".tmp";

@@ -98,12 +98,28 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return new IntroClip(path, duration.Value, fingerprint, frames);
         }
 
-        /// <summary>Searches the clip in a video; <paramref name="searchSeconds"/> limits where the intro may start (0 = anywhere)</summary>
-        public async Task<IntroDetection> DetectAsync(IntroClip clip, string videoPath, double searchSeconds, CancellationToken cancellationToken)
+        /// <summary>
+        /// Searches clips in a video, whose sound is read once. SearchSeconds limits where each intro may start (0 = anywhere).
+        /// </summary>
+        public async Task<List<IntroDetection>> DetectAsync(
+            IReadOnlyList<(IntroClip Clip, double SearchSeconds)> clips, string videoPath, CancellationToken cancellationToken)
         {
-            double? limit = searchSeconds > 0 ? searchSeconds + clip.Duration : null;
+            double? limit = clips.Any(c => c.SearchSeconds <= 0) ? null : clips.Max(c => c.SearchSeconds + c.Clip.Duration);
             var video = await FingerprintAsync(videoPath, limit, cancellationToken);
-            var match = IntroMatcher.FindAudio(clip.Fingerprint, video);
+            var found = new List<IntroDetection>(clips.Count);
+            foreach (var (clip, searchSeconds) in clips)
+            {
+                found.Add(await PlaceAsync(clip, searchSeconds, video, videoPath, cancellationToken));
+            }
+
+            return found;
+        }
+
+        private async Task<IntroDetection> PlaceAsync(
+            IntroClip clip, double searchSeconds, IntroFingerprint video, string videoPath, CancellationToken cancellationToken)
+        {
+            var maxStart = searchSeconds > 0 ? (int)(searchSeconds / IntroFingerprint.HopSeconds) : int.MaxValue;
+            var match = IntroMatcher.FindAudio(clip.Fingerprint, video, maxStart);
             if (match == null)
             {
                 // Shorter than the clip: the intro cannot be inside

@@ -88,7 +88,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 Downloads = _downloads.ActiveCount,
                 DownloadsFailed = _downloads.FailedCount,
                 TaxonomyRules = _taxonomy.Load().Rules.Count(r => r.Ignored || r.ReplaceWith != null),
-                Intros = _intros.References().Count
+                Intros = _intros.Intros().Count
             });
         }
 
@@ -139,7 +139,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         /// <summary>Rules of the "Genres et tags" screen that ignore or rename a term</summary>
         public int TaxonomyRules { get; set; }
 
-        /// <summary>Series and seasons that have an intro clip</summary>
+        /// <summary>Named intros</summary>
         public int Intros { get; set; }
 
         /// <summary>Downloads of missing episodes waiting or running</summary>

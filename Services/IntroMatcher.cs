@@ -75,9 +75,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>
         /// Slides the clip along the video and keeps the most alike position: the correlation of the band levels, each band
         /// taken around its own average so that volume and equalisation do not count; the clip's silent moments are left
-        /// out. Null when the video is shorter than the clip or the clip has (almost) no sound.
+        /// out. Null when the video is shorter than the clip or the clip has (almost) no sound. No position after
+        /// <paramref name="maxStart"/> is looked at.
         /// </summary>
-        public static AudioMatch? FindAudio(IntroFingerprint clip, IntroFingerprint video)
+        public static AudioMatch? FindAudio(IntroFingerprint clip, IntroFingerprint video, int maxStart = int.MaxValue)
         {
             if (clip == null || video == null || video.Frames < clip.Frames)
             {
@@ -113,7 +114,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 return null;
             }
 
-            var likeness = new double[video.Frames - clip.Frames + 1];
+            var likeness = new double[Math.Min(video.Frames - clip.Frames, Math.Max(0, maxStart)) + 1];
             var best = 0;
             var sums = new double[bands];
             var squares = new double[bands];

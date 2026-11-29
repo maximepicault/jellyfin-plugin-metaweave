@@ -20,7 +20,7 @@ A file or folder whose name carries a `{prefix-ID}` tag (for example `{dm-1234}`
 - **Images**: posters, backdrops, logos, banners and thumbnails, fetched with the source's HTTP settings; optional conversion of portrait thumbnails to 16:9.
 - **Network robustness**: per-attempt timeout, retries with growing delays, concurrent-request limit, memory + disk cache, and a "Test source" button.
 - **HTML entities** (`&amp;`, `&quot;`…) are decoded in titles, overviews, tags and cast.
-- **Intros**: cut a series' intro out of one episode, and players offer to skip it in the others. See [Intros](#intros).
+- **Intros**: cut a studio logo or an opening out of one episode, share it between series, and players offer to skip it. See [Intros](#intros).
 
 ## Installation
 
@@ -96,9 +96,10 @@ Photos/
 
 The **Intros** tab, for any series (no tag or source needed):
 
-1. « Ajouter une intro »: choose a series, the whole series or one season, then either cut the intro out of an episode (put the player at its start, « Ici », same at its end) or send a short video (MP4, WebM or MKV). 3 to 180 seconds; the longer, the safer.
-2. The plugin looks for it in the first 10 minutes of each episode (adjustable), by its sound, then places it on the picture. A season's clip wins over the series'.
-3. Watch, correct or refuse what was found. Jellyfin gets an « Intro » segment: its web player offers « skip intro » by default. **Video files are never modified.**
+1. « Nouvelle intro »: choose a series (the whole series or one season), name it, then either cut it out of an episode (put the player at its start, « Ici », same at its end) or send a short video (MP4, WebM or MKV). 3 to 180 seconds; the longer, the safer.
+2. **Share it** (« Choisir les séries »): add series by hand, let « Chercher automatiquement » try the first 2 episodes of every series and propose those where it is heard, or search every series. A studio logo and an opening are two intros; an episode may use several.
+3. The plugin looks for each one in the first 10 minutes of the episodes (adjustable), by its sound, then places it on the picture.
+4. Watch, correct or refuse what was found, from the intro or from the series (« Séries » sub-tab). Jellyfin gets « Intro » segments (touching ones joined): its web player offers to skip them by default. **Video files are never modified.**
 
 New episodes are analysed by Jellyfin's media segment scan. The provider « Custom Metadata - intro » can be turned off in a library's settings. Only the first audio track is compared, and the whole clip must be there: a shortened intro or another soundtrack is not recognised.
 
