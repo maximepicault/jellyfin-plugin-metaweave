@@ -349,14 +349,39 @@
         #CustomMetadataConfigPage .cm-cast-row .cm-cast-all input { flex: none; width: 18px; min-height: 0; height: 18px; margin: 0; padding: 0; accent-color: var(--cm-accent); }
         #CustomMetadataConfigPage .cm-photo-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
         #CustomMetadataConfigPage .cm-photo-tools input[type="text"] { flex: 1 1 180px; min-width: 0; max-width: 340px; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--cm-border); border-radius: 4px; background: rgba(255, 255, 255, 0.07); color: inherit; font: inherit; }
-        #CustomMetadataConfigPage .cm-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; max-height: 420px; overflow: auto; }
-        #CustomMetadataConfigPage .cm-photo { min-width: 0; padding: 5px; border: 2px solid transparent; border-radius: 8px; background: rgba(255, 255, 255, 0.04); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-        #CustomMetadataConfigPage .cm-photo[aria-current="true"] { border-color: var(--cm-accent); }
+        #CustomMetadataConfigPage .cm-pgal { container-type: inline-size; }
+        #CustomMetadataConfigPage .cm-psplit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+        #CustomMetadataConfigPage .cm-pmain { min-width: 0; }
+        #CustomMetadataConfigPage .cm-photo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 8px; }
+        #CustomMetadataConfigPage .cm-photo-bar > span { margin-right: auto; font-weight: 600; }
+        #CustomMetadataConfigPage .cm-photo-bar .cm-linkbtn { min-height: 36px; }
+        #CustomMetadataConfigPage .cm-photo-picks { display: flex; flex-wrap: wrap; gap: 0 14px; }
+        #CustomMetadataConfigPage .cm-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; max-height: 420px; overflow: auto; align-content: start; }
+        #CustomMetadataConfigPage .cm-photo { position: relative; min-width: 0; border: 2px solid transparent; border-radius: 8px; background: rgba(255, 255, 255, 0.04); user-select: none; }
+        #CustomMetadataConfigPage .cm-photo.cm-picked { border-color: var(--cm-accent); background: rgba(0, 164, 220, 0.14); }
+        #CustomMetadataConfigPage .cm-photo-open { display: block; width: 100%; min-width: 0; padding: 5px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        #CustomMetadataConfigPage .cm-photo-open:focus-visible { outline: 2px solid var(--cm-accent); outline-offset: -2px; }
+        #CustomMetadataConfigPage .cm-photo-check { position: absolute; top: 7px; left: 7px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: rgba(0, 0, 0, 0.55); cursor: pointer; }
+        #CustomMetadataConfigPage .cm-photo-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--cm-accent); cursor: pointer; }
         #CustomMetadataConfigPage .cm-photo-img { display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 2; border-radius: 5px; background: rgba(255, 255, 255, 0.07); overflow: hidden; font-size: 24px; }
         #CustomMetadataConfigPage .cm-photo-img img { width: 100%; height: 100%; object-fit: cover; }
-        #CustomMetadataConfigPage .cm-photo strong, #CustomMetadataConfigPage .cm-photo small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+        #CustomMetadataConfigPage .cm-photo strong, .cm-photo small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
         #CustomMetadataConfigPage .cm-photo small { color: var(--cm-muted); font-size: 12px; }
         #CustomMetadataConfigPage .cm-photo.cm-empty-photo strong { font-weight: 400; font-style: italic; color: var(--cm-muted); }
+        #CustomMetadataConfigPage .cm-pside { container-type: inline-size; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+        #CustomMetadataConfigPage .cm-pside .cm-grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+        #CustomMetadataConfigPage .cm-photo-big { display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 2; border-radius: 8px; background: #000; overflow: hidden; font-size: 40px; }
+        #CustomMetadataConfigPage .cm-photo-big a { display: block; width: 100%; height: 100%; }
+        #CustomMetadataConfigPage .cm-photo-big img { width: 100%; height: 100%; object-fit: contain; }
+        #CustomMetadataConfigPage .cm-pstrip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+        #CustomMetadataConfigPage .cm-pstrip .cm-photo-img { width: 64px; font-size: 16px; }
+        #CustomMetadataConfigPage .cm-cast-row.cm-bcast-row { grid-template-columns: 40px minmax(0, 1fr) auto auto; }
+        #CustomMetadataConfigPage .cm-count { font-style: normal; font-size: 12px; opacity: 0.75; }
+        @container (min-width: 660px) {
+            #CustomMetadataConfigPage .cm-psplit { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
+            #CustomMetadataConfigPage .cm-pmain { position: sticky; top: 72px; }
+            #CustomMetadataConfigPage .cm-pmain .cm-photos { max-height: calc(100vh - 220px); }
+        }
         #CustomMetadataConfigPage .cm-example { margin: 0; padding: 12px 14px; border: 1px solid var(--cm-border); border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.7; }
 
         /* Library picker of the targeted refresh of a dump */
@@ -444,6 +469,11 @@
         /* The tree stays visible while a long form is scrolled (only when it sits next to it) */
         @container (min-width: 901px) { #CustomMetadataConfigPage .cm-tree { position: sticky; top: 72px; } }
         #CustomMetadataConfigPage .cm-tree { padding: 8px; border: 1px solid var(--cm-border); border-radius: 10px; background: var(--cm-surface-2); max-height: 72vh; overflow: auto; }
+        /* Albums: the photo grid and its panel need the whole width, so the tree goes above unless the screen is very wide */
+        @container (max-width: 1400px) {
+            #CustomMetadataConfigPage .cm-local[data-mode="albums"] { grid-template-columns: minmax(0, 1fr); }
+            #CustomMetadataConfigPage .cm-local[data-mode="albums"] .cm-tree { position: static; max-height: 240px; }
+        }
         #CustomMetadataConfigPage .cm-tree ul { list-style: none; margin: 0; padding: 0; }
         #CustomMetadataConfigPage .cm-tree ul ul { margin-left: 16px; padding-left: 4px; border-left: 1px solid var(--cm-border); }
         #CustomMetadataConfigPage .cm-t-row { display: flex; align-items: center; }
@@ -1840,6 +1870,7 @@
                 localContent = type === 'local' ? { Series: [], Albums: [] } : null;
                 localMode = 'series';
                 localPhotoThumbs = {};
+                photoSel.album = null;
                 if (type === 'local') { loadTermNames(); }
                 localSel = null;
                 localCollapsed = {};
@@ -1922,6 +1953,7 @@
                 localCollapsed = {};
                 localMode = source.ContentVideo === false ? 'albums' : 'series';
                 localPhotoThumbs = {};
+                photoSel.album = null;
                 
                 document.querySelector('#srcName').value = source.Name || '';
                 document.querySelector('#srcPrefix').value = source.Prefix || '';
@@ -3548,19 +3580,23 @@
             function renderTermChips() {
                 var hit = localSel ? findNode(localSel) : null;
                 if (!hit) { return; }
+                var many = groupPhotos(), node = many ? termNode() : hit.node;
                 [['Tags', 'tag'], ['Genres', 'genre']].forEach(function(pair) {
                     var field = qs('#lf-' + pair[0]), box = field && field.closest('.cm-terms');
                     if (!box) { return; }
                     var old = box.querySelector('.cm-chips');
                     if (old) { old.remove(); }
                     var pills = box.querySelector('.cm-pills');
-                    if (hit.node[pair[0]]) { hit.node[pair[0]].sort(alpha); }
+                    if (!many && node[pair[0]]) { node[pair[0]].sort(alpha); }
                     if (pills) {
-                        pills.innerHTML = (hit.node[pair[0]] || []).map(function(t, i) {
-                            return '<span class="cm-pill">' + escapeHtml(t) + '<button type="button" data-term-remove="' + pair[0] + '" data-i="' + i + '" aria-label="Retirer ' + escapeHtml(t) + '">×</button></span>';
+                        // Group of files: every term of one of them, with the number of files that carry it
+                        var shown = many ? groupTerms(many, pair[0]) : (node[pair[0]] || []).map(function(t) { return { name: t }; });
+                        pills.innerHTML = shown.map(function(t, i) {
+                            return '<span class="cm-pill">' + escapeHtml(t.name) + (many ? ' <em class="cm-count">' + (t.count === many.length ? 'tous' : t.count + '/' + many.length) + '</em>' : '')
+                                + '<button type="button" data-term-remove="' + pair[0] + '" data-i="' + i + '" data-term="' + escapeHtml(t.name) + '" aria-label="Retirer ' + escapeHtml(t.name) + '">×</button></span>';
                         }).join('');
                     }
-                    var have = (hit.node[pair[0]] || []).map(function(t) { return String(t).toLowerCase(); });
+                    var have = (node[pair[0]] || []).map(function(t) { return String(t).toLowerCase(); });
                     var left = (termNames[pair[1]] || []).filter(function(name) { return have.indexOf(name.toLowerCase()) < 0; }).slice(0, 14).sort(alpha);
                     if (!left.length) { return; }
                     var chips = document.createElement('div');
@@ -3575,16 +3611,38 @@
 
 
             // Tags / genres editor: pills, autocomplete on the known terms, Enter or comma adds, Backspace removes the last one
-            function termNode() { var h = localSel ? findNode(localSel) : null; return h ? h.node : null; }
+            // For a group of files: the terms they ALL carry (the others can still be added to the whole group)
+            function termNode() {
+                var many = groupPhotos();
+                if (many) {
+                    var common = function(field) { return groupTerms(many, field).filter(function(t) { return t.count === many.length; }).map(function(t) { return t.name; }); };
+                    return { Tags: common('Tags'), Genres: common('Genres') };
+                }
+                var h = localSel ? findNode(localSel) : null; return h ? h.node : null;
+            }
+            function groupTerms(files, field) {
+                var found = {};
+                files.forEach(function(f) {
+                    (f[field] || []).forEach(function(t) {
+                        var key = String(t).toLowerCase();
+                        if (!found[key]) { found[key] = { name: t, count: 0 }; }
+                        found[key].count++;
+                    });
+                });
+                return Object.keys(found).map(function(k) { return found[k]; }).sort(function(a, b) { return alpha(a.name, b.name); });
+            }
             function addTerms(field, text) {
-                var node = termNode();
-                if (!node) { return; }
-                var list = node[field] || (node[field] = []);
-                var added = false;
-                splitList(String(text).replace(/[;\n\r\t]+/g, ',')).forEach(function(t) {
-                    if (!list.some(function(x) { return String(x).toLowerCase() === t.toLowerCase(); })) { list.push(t); added = true; }
+                var many = groupPhotos(), node = many ? null : termNode();
+                if (!many && !node) { return; }
+                var terms = splitList(String(text).replace(/[;\n\r\t]+/g, ',')), added = false;
+                (many || [node]).forEach(function(target) {
+                    var list = target[field] || (target[field] = []);
+                    terms.forEach(function(t) {
+                        if (!list.some(function(x) { return String(x).toLowerCase() === t.toLowerCase(); })) { list.push(t); added = true; }
+                    });
                 });
                 if (added) { markDirty(); }
+                if (many) { paintCards(); }
                 renderTermChips();
             }
             function hideSuggest(input) {
@@ -3649,7 +3707,7 @@
                     var text = sel ? sel.getAttribute('data-term') : input.value;
                     if (text.trim()) { addTerms(field, text); input.value = ''; showSuggest(input); }
                 }
-                else if (e.key === 'Backspace' && !input.value) {
+                else if (e.key === 'Backspace' && !input.value && !groupPhotos()) {
                     var node = termNode();
                     if (node && node[field] && node[field].length) { node[field].pop(); markDirty(); renderTermChips(); showSuggest(input); }
                 }
@@ -3681,7 +3739,8 @@
                 var node = termNode();
                 if (t.hasAttribute('data-term-copy')) {
                     e.preventDefault();
-                    var all = (node && node[t.getAttribute('data-term-copy')]) || [];
+                    var copied = t.getAttribute('data-term-copy'), many = groupPhotos();
+                    var all = many ? groupTerms(many, copied).map(function(x) { return x.name; }) : (node && node[copied]) || [];
                     if (all.length) { copyLocal(all.join(', '), t); }
                     return;
                 }
@@ -3689,6 +3748,10 @@
                     var input = qs('#lf-' + t.getAttribute('data-sugg'));
                     addTerms(t.getAttribute('data-sugg'), t.getAttribute('data-term'));
                     input.value = ''; input.focus(); showSuggest(input);
+                } else if (groupPhotos()) {
+                    var gone = t.getAttribute('data-term').toLowerCase(), from = t.getAttribute('data-term-remove');
+                    groupPhotos().forEach(function(f) { f[from] = (f[from] || []).filter(function(x) { return String(x).toLowerCase() !== gone; }); });
+                    markDirty(); paintCards(); renderTermChips();
                 } else if (node) {
                     var f = t.getAttribute('data-term-remove');
                     node[f].splice(parseInt(t.getAttribute('data-i'), 10), 1);
@@ -3816,6 +3879,7 @@
             function renderLocalTree() {
                 var tree = qs('#localTree');
                 if (!localContent) { tree.innerHTML = '<p class="cm-hint" style="margin: 8px;">Chargement…</p>'; return; }
+                tree.parentNode.setAttribute('data-mode', localMode);
                 if (localMode === 'albums') { renderAlbumTree(tree); return; }
                 var html = '<ul>';
                 localContent.Series.forEach(function(s) {
@@ -3854,8 +3918,10 @@
 
             // ---- Photo albums of a local source ----
             var localMode = 'series';     // which tree the content pane shows: 'series' or 'albums'
-            var localPhoto = 0;           // photo selected in the « Photos » tab
-            var localPhotoThumbs = {};    // album key → { file name in lower case → Jellyfin item id }
+            // Selection of the « Photos et vidéos » tab, by file name so that it survives a save: one file = its form,
+            // several = a group change. implicit: the file shown by default, not ticked yet. draft: typed, not applied.
+            var photoSel = { album: null, files: [], anchor: '', implicit: true, cleared: false, draft: {} };
+            var localPhotoThumbs = {};    // album key → { state, ids: { file name in lower case → Jellyfin item id }, files }
             var MAX_ALBUM_DEPTH = 10;     // same limit as the server
 
             // fn(album, list holding it, parents from the top)
@@ -3957,8 +4023,15 @@
                 } else {
                     html += renderPhotosTab(n, photos);
                 }
+                var grid = box.querySelector('.cm-photos');
+                var scrolled = grid && grid.getAttribute('data-album') === nodeKey('album', n.Id) ? grid.scrollTop : 0;
                 box.innerHTML = html;
                 if (localTab === 'info') { renderTermChips(); }
+                if (localTab === 'photos') {
+                    grid = box.querySelector('.cm-photos');
+                    if (grid) { paintSelection(); grid.scrollTop = scrolled; }
+                    loadPhotoThumbs(n);
+                }
             }
 
             function applyAlbumBlock(n) {
@@ -3967,32 +4040,284 @@
                     + '<button is="emby-button" type="button" class="raised" data-apply-images="' + nodeKey('album', n.Id) + '" data-apply-kinds="album,photo"><span>Appliquer</span></button></div>';
             }
 
+            function fileKey(photo) { return String(photo.File).toLowerCase(); }
+
+            // The selected files of an album, in the order of its list. At first the first file is shown, without being ticked.
+            function pickedPhotos(album) {
+                var key = nodeKey('album', album.Id), photos = album.Photos || [];
+                if (photoSel.album !== key) { photoSel = { album: key, files: [], anchor: '', implicit: true, cleared: false, draft: {} }; }
+                var list = photos.filter(function(p) { return photoSel.files.indexOf(fileKey(p)) >= 0; });
+                if (!list.length && !photoSel.cleared && photos.length) {
+                    list = [photos[0]];
+                    photoSel.files = [fileKey(photos[0])];
+                    photoSel.anchor = photoSel.files[0];
+                    photoSel.implicit = true;
+                }
+                return list;
+            }
+
+            // The one file whose form is open, or null
+            function currentPhoto() {
+                var album = selectedAlbum(), list = album ? pickedPhotos(album) : [];
+                return list.length === 1 ? list[0] : null;
+            }
+
+            // The files of a group change (two or more), or null
+            function groupPhotos() {
+                var album = localTab === 'photos' ? selectedAlbum() : null, list = album ? pickedPhotos(album) : [];
+                return list.length > 1 ? list : null;
+            }
+
+            function pickPhoto(index, event, box) {
+                var album = selectedAlbum(), photo = album && album.Photos[index];
+                if (!photo) { return; }
+                pickedPhotos(album);
+                var file = fileKey(photo), files = photoSel.implicit ? [] : photoSel.files.slice();
+                var from = -1;
+                album.Photos.forEach(function(p, i) { if (fileKey(p) === photoSel.anchor) { from = i; } });
+                if (event.shiftKey && from >= 0) {
+                    album.Photos.slice(Math.min(from, index), Math.max(from, index) + 1).forEach(function(p) { if (files.indexOf(fileKey(p)) < 0) { files.push(fileKey(p)); } });
+                } else {
+                    if (box || event.ctrlKey || event.metaKey) {
+                        var at = files.indexOf(file);
+                        if (at < 0) { files.push(file); } else { files.splice(at, 1); }
+                    } else {
+                        files = [file];
+                    }
+                    photoSel.anchor = file;
+                }
+                photoSel.files = files;
+                photoSel.implicit = false;
+                photoSel.cleared = !files.length;
+                paintSelection();
+            }
+
+            function pickAllPhotos(all) {
+                var album = selectedAlbum();
+                if (!album) { return; }
+                pickedPhotos(album);
+                photoSel.files = all ? album.Photos.map(fileKey) : [];
+                photoSel.implicit = false;
+                photoSel.cleared = !all;
+                paintSelection();
+            }
+
+            // Ticks, count and right-hand panel, without rebuilding the grid (scroll and keyboard focus stay)
+            function paintSelection() {
+                var album = selectedAlbum(), side = qs('#lfPhotoSide');
+                if (!album || !side) { return; }
+                var list = pickedPhotos(album);
+                Array.prototype.forEach.call(document.querySelectorAll('#localDetail [data-photo]'), function(button) {
+                    var photo = album.Photos[parseInt(button.getAttribute('data-photo'), 10)], on = list.indexOf(photo) >= 0;
+                    button.parentNode.classList.toggle('cm-picked', on);
+                    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+                    button.parentNode.querySelector('[data-photo-check]').checked = on && !photoSel.implicit;
+                });
+                qs('#lfPhotoCount').textContent = list.length > 1 ? list.length + ' fichiers sélectionnés' : plural(album.Photos.length, 'fichier', 'fichiers');
+                side.innerHTML = !list.length ? '<div class="cm-detail-empty">Choisissez un fichier, ou cochez-en plusieurs pour les modifier ensemble.</div>'
+                    : (list.length === 1 ? photoForm(album, list[0]) : photoGroupForm(album, list));
+                renderTermChips();
+            }
+
+            // Titles of the cards, after a change of the files' information
+            function paintCards() {
+                var album = selectedAlbum();
+                if (!album) { return; }
+                Array.prototype.forEach.call(document.querySelectorAll('#localDetail [data-photo]'), function(button) {
+                    var photo = album.Photos[parseInt(button.getAttribute('data-photo'), 10)];
+                    if (!photo) { return; }
+                    button.querySelector('strong').textContent = photo.Title || (photoHasInfo(photo) ? 'Sans titre' : 'Sans informations');
+                    button.parentNode.classList.toggle('cm-empty-photo', !photoHasInfo(photo));
+                });
+            }
+
+            // Picture of a file (Jellyfin's own image of the library item), else an icon
+            function thumbHtml(album, photo, size) {
+                var entry = localPhotoThumbs[nodeKey('album', album.Id)], item = entry && entry.ids[fileKey(photo)];
+                var icon = isVideoFile(photo.File) ? '🎬' : '🖼️';
+                if (!item) { return icon; }
+                var path = 'Items/' + item + '/Images/Primary';
+                var img = '<img alt="" loading="lazy" data-icon="' + icon + '" src="' + escapeHtml(ApiClient.getUrl(path, { maxHeight: size })) + '" />';
+                return size > 500 ? '<a href="' + escapeHtml(ApiClient.getUrl(path)) + '" target="_blank" rel="noopener" title="Ouvrir en grand" aria-label="Ouvrir ' + escapeHtml(photo.File) + ' en grand">' + img + '</a>' : img;
+            }
+
+            function thumbBox(album, photo, className, size) {
+                return '<span class="' + className + '" data-thumb="' + album.Photos.indexOf(photo) + '" data-size="' + size + '">' + thumbHtml(album, photo, size) + '</span>';
+            }
+
+            function paintThumbs(album) {
+                Array.prototype.forEach.call(document.querySelectorAll('#localDetail [data-thumb]'), function(box) {
+                    var photo = album.Photos[parseInt(box.getAttribute('data-thumb'), 10)];
+                    if (photo) { box.innerHTML = thumbHtml(album, photo, parseInt(box.getAttribute('data-size'), 10)); }
+                });
+            }
+
+            function thumbEntry(result) {
+                var entry = { state: result.Found ? 'ok' : 'none', ids: {}, files: [] };
+                (result.Photos || []).forEach(function(p) { entry.ids[p.File.toLowerCase()] = p.ItemId; entry.files.push(p.File.toLowerCase()); });
+                return entry;
+            }
+
+            // What the thumbnails say about the folder of the album
+            function photoNote(album) {
+                var entry = localPhotoThumbs[nodeKey('album', album.Id)];
+                if (!entry) { return ''; }
+                if (entry.state === 'loading') { return 'Chargement des vignettes…'; }
+                if (entry.state === 'error') { return 'Les vignettes n\'ont pas pu être chargées : « Lire les fichiers du dossier » réessaie.'; }
+                if (entry.state === 'none') { return 'Pas de vignettes : aucun dossier de la médiathèque ne porte ' + tagOf(album) + '. Nommez le dossier avec ce tag, puis analysez la médiathèque.'; }
+                var listed = (album.Photos || []).map(fileKey);
+                var unlisted = entry.files.filter(function(f) { return listed.indexOf(f) < 0; }).length;
+                var absent = listed.filter(function(f) { return !entry.ids[f]; }).length;
+                return [unlisted && listed.length ? plural(unlisted, 'fichier du dossier n\'est pas', 'fichiers du dossier ne sont pas') + ' dans la liste : « Lire les fichiers du dossier » les ajoute.' : '',
+                    absent ? plural(absent, 'fichier de la liste n\'est pas', 'fichiers de la liste ne sont pas') + ' dans le dossier.' : ''].filter(Boolean).join(' ');
+            }
+
+            // The thumbnails of the open album, read once when its tab opens: nothing is added to the list
+            function loadPhotoThumbs(album) {
+                var key = nodeKey('album', album.Id);
+                if (!album.Id || localPhotoThumbs[key]) { return; }
+                var entry = localPhotoThumbs[key] = { state: 'loading', ids: {}, files: [] };
+                // The album object changes when the source is saved: it is looked up again once the answer is there
+                var paint = function() {
+                    var open = selectedAlbum();
+                    if (!open || localTab !== 'photos' || nodeKey('album', open.Id) !== key) { return; }
+                    paintThumbs(open);
+                    qs('#lfPhotoMsg').textContent = photoNote(open);
+                };
+                var done = function(next) {
+                    if (localPhotoThumbs[key] !== entry) { return; }   // another source, or the files were read meanwhile
+                    localPhotoThumbs[key] = next;
+                    paint();
+                };
+                paint();
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Local/LibraryPhotos', { tag: tagOf(album).replace(/[{}]/g, '') }))
+                    .then(function(result) { done(thumbEntry(result)); }, function() { done({ state: 'error', ids: {}, files: [] }); });
+            }
+
             function renderPhotosTab(n, photos) {
-                if (localPhoto >= photos.length) { localPhoto = 0; }
-                var thumbs = localPhotoThumbs[nodeKey('album', n.Id)] || {};
                 var html = '<div class="cm-photo-tools"><button is="emby-button" type="button" class="raised button-submit" data-photos-read><span>Lire les fichiers du dossier</span></button>'
                     + '<input type="text" id="lfPhotoName" placeholder="plage.jpg" aria-label="Nom d\'un fichier de l\'album" /><button is="emby-button" type="button" class="raised" data-photo-add><span>＋ Ajouter ce fichier</span></button></div>'
-                    + '<div class="cm-hint" id="lfPhotoMsg" role="status"></div>';
+                    + '<div class="cm-hint" id="lfPhotoMsg" role="status">' + escapeHtml(photoNote(n)) + '</div>';
                 if (!photos.length) {
                     return html + '<div class="cm-detail-empty">Aucune photo ni vidéo décrite.' + ((n.Albums || []).length ? '<br>Un album qui ne contient que des sous-albums n\'en a pas besoin.' : '<br>« Lire les fichiers du dossier » les liste, une fois le dossier nommé avec son tag et analysé par Jellyfin.') + '</div>' + applyAlbumBlock(n);
                 }
-                html += '<div class="cm-photos">' + photos.map(function(p, i) {
-                    var id = thumbs[String(p.File).toLowerCase()];
-                    return '<button type="button" class="cm-photo' + (photoHasInfo(p) ? '' : ' cm-empty-photo') + '" data-photo="' + i + '"' + (i === localPhoto ? ' aria-current="true"' : '') + '><span class="cm-photo-img">'
-                        + (id ? '<img alt="" loading="lazy" src="' + escapeHtml(ApiClient.getUrl('Items/' + id + '/Images/Primary', { maxHeight: 200 })) + '" />' : (isVideoFile(p.File) ? '🎬' : '🖼️')) + '</span>'
-                        + '<strong>' + escapeHtml(p.Title || (photoHasInfo(p) ? 'Sans titre' : 'Sans informations')) + '</strong><small>' + escapeHtml(p.File) + '</small></button>';
-                }).join('') + '</div>';
-                var p = photos[localPhoto];
+                var cards = photos.map(function(p, i) {
+                    return '<div class="cm-photo' + (photoHasInfo(p) ? '' : ' cm-empty-photo') + '"><button type="button" class="cm-photo-open" data-photo="' + i + '">' + thumbBox(n, p, 'cm-photo-img', 200)
+                        + '<strong>' + escapeHtml(p.Title || (photoHasInfo(p) ? 'Sans titre' : 'Sans informations')) + '</strong><small>' + escapeHtml(p.File) + '</small></button>'
+                        + '<label class="cm-photo-check"><input type="checkbox" data-photo-check="' + i + '" aria-label="Sélectionner ' + escapeHtml(p.File) + '" /></label></div>';
+                }).join('');
+                return html + '<div class="cm-pgal"><div class="cm-psplit"><div class="cm-pmain"><div class="cm-photo-bar"><span id="lfPhotoCount" role="status"></span>'
+                    + '<span class="cm-photo-picks"><button type="button" class="cm-linkbtn" data-photo-all>Tout sélectionner</button><button type="button" class="cm-linkbtn" data-photo-none>Tout désélectionner</button></span></div>'
+                    + '<div class="cm-photos" data-album="' + escapeHtml(nodeKey('album', n.Id)) + '">' + cards + '</div></div>'
+                    + '<div class="cm-pside" id="lfPhotoSide"></div></div></div>' + applyAlbumBlock(n);
+            }
+
+            // Right-hand panel for one file: a large picture, then its form
+            function photoForm(album, p) {
                 var input = function(label, field, value, placeholder, span) {
                     return '<div class="inputContainer' + (span ? ' cm-span' : '') + '"><label class="inputLabel" for="lp-' + field + '">' + label + '</label><input is="emby-input" type="text" id="lp-' + field + '" data-pf="' + field + '" value="' + escapeHtml(value == null ? '' : value) + '" placeholder="' + escapeHtml(placeholder || '') + '" /></div>';
                 };
-                return html + '<div class="cm-kicker">' + escapeHtml(p.File) + '</div><div class="cm-grid">' + input('Titre', 'Title', p.Title, '', true)
+                return thumbBox(album, p, 'cm-photo-big', 900) + '<div class="cm-kicker">' + escapeHtml(p.File) + '</div><div class="cm-grid">' + input('Titre', 'Title', p.Title, '', true)
                     + '<div class="inputContainer cm-span"><label class="inputLabel" for="lp-Overview">Légende</label><textarea id="lp-Overview" data-pf="Overview" rows="3">' + escapeHtml(p.Overview || '') + '</textarea></div>'
                     + input('Date', 'PremiereDate', p.PremiereDate, 'AAAA-MM-JJ') + input('Note', 'CommunityRating', p.CommunityRating, 'Sur 10') + input('Studio', 'Studio', p.Studio, '', true)
                     + input('Tags (séparés par des virgules)', 'Tags', (p.Tags || []).join(', '), '', true) + input('Genres (séparés par des virgules)', 'Genres', (p.Genres || []).join(', '), '', true)
                     + '<div class="cm-hint cm-span">Un champ vide garde la valeur lue dans le fichier. Il est reconnu par son nom : inutile de le renommer.</div></div>'
                     + castBlock(p, 'media')
-                    + '<div><button is="emby-button" type="button" class="raised" data-photo-remove><span>Retirer ce fichier de la liste</span></button></div>' + applyAlbumBlock(n);
+                    + '<div><button is="emby-button" type="button" class="raised" data-photo-remove><span>Retirer ce fichier de la liste</span></button></div>';
+            }
+
+            // Right-hand panel for several files: typed fields are applied with the button; tags, genres and people at once
+            function photoGroupForm(album, list) {
+                var count = list.length;
+                var input = function(label, field, example, span) {
+                    var values = list.map(function(p) { return p[field] == null ? '' : String(p[field]); });
+                    var same = values.every(function(v) { return v === values[0]; });
+                    var now = !same ? 'Différent selon les fichiers' : (values[0] ? 'Actuel : ' + values[0] : example);
+                    return '<div class="inputContainer' + (span ? ' cm-span' : '') + '"><label class="inputLabel" for="lb-' + field + '">' + label + '</label><input is="emby-input" type="text" id="lb-' + field + '" data-bf="' + field + '" value="' + escapeHtml(photoSel.draft[field] || '') + '" placeholder="' + escapeHtml(now) + '" /></div>';
+                };
+                var shown = list.slice(0, 11).map(function(p) { return thumbBox(album, p, 'cm-photo-img', 200); }).join('');
+                return '<div class="cm-kicker">' + count + ' fichiers sélectionnés</div><div class="cm-pstrip">' + shown + (count > 11 ? '<span class="cm-hint" style="margin: 0 4px;">+ ' + (count - 11) + '</span>' : '') + '</div>'
+                    + '<div class="cm-grid">' + input('Titre', 'Title', 'Ex. : Plage {n}', true) + input('Date', 'PremiereDate', 'AAAA-MM-JJ') + input('Note', 'CommunityRating', 'Sur 10') + input('Studio', 'Studio', '', true)
+                    + '<div class="cm-hint cm-span">Seuls les champs remplis sont modifiés. Dans le titre, {n} numérote les fichiers dans l\'ordre de la liste.</div></div>'
+                    + '<div><button is="emby-button" type="button" class="raised button-submit" data-photo-group><span>Appliquer à ces ' + count + ' fichiers</span></button><div class="cm-hint" id="lfGroupMsg" role="status"></div></div>'
+                    + '<div class="cm-grid">' + termField('Tags', 'Tags', 'Ajoutés ou retirés tout de suite sur les ' + count + ' fichiers.') + termField('Genres', 'Genres', 'Même fonctionnement que les tags.') + '</div>'
+                    + groupCastBlock(list)
+                    + '<div class="cm-hint">Rien n\'est écrit avant « Enregistrer ».</div>'
+                    + '<div><button is="emby-button" type="button" class="raised" data-photo-remove><span>Retirer ces ' + count + ' fichiers de la liste</span></button></div>';
+            }
+
+            function groupMessage(text) { var el = qs('#lfGroupMsg'); if (el) { el.textContent = text || ''; } }
+
+            // Writes the filled fields of the group form on every selected file
+            function applyToPhotos() {
+                var list = groupPhotos();
+                if (!list) { return; }
+                var typed = function(field) { return String(photoSel.draft[field] || '').trim(); };
+                var title = typed('Title'), date = typed('PremiereDate'), note = typed('CommunityRating'), studio = typed('Studio');
+                if (!title && !date && !note && !studio) { groupMessage('Remplissez au moins un champ.'); return; }
+                var day = new Date(date + 'T00:00:00Z');
+                if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== date)) { groupMessage('Date attendue : AAAA-MM-JJ.'); return; }
+                var rating = note ? numberOrNull(note) : null;
+                if (note && (rating == null || rating < 0 || rating > 10)) { groupMessage('Note attendue : un nombre de 0 à 10.'); return; }
+                var changes = list.map(function(p, i) {
+                    var change = {};
+                    if (title) { change.Title = title.replace(/\{n\}/g, i + 1); }
+                    if (date) { change.PremiereDate = date; }
+                    if (note) { change.CommunityRating = rating; }
+                    if (studio) { change.Studio = studio; }
+                    return change;
+                });
+                var replaced = list.filter(function(p, i) {
+                    return Object.keys(changes[i]).some(function(f) { return p[f] != null && p[f] !== '' && p[f] !== changes[i][f]; });
+                }).length;
+                if (replaced && needConfirm('photos-group', 'Remplacer des informations déjà saisies sur ' + plural(replaced, 'fichier', 'fichiers') + ' ?', { ok: 'Remplacer' }, applyToPhotos)) { return; }
+                list.forEach(function(p, i) { Object.assign(p, changes[i]); });
+                photoSel.draft = {};
+                markDirty();
+                paintCards();
+                paintSelection();
+                groupMessage('Appliqué à ' + list.length + ' fichiers. Pensez à enregistrer.');
+            }
+
+            // People of the selected files: who is on how many of them
+            function groupCastBlock(list) {
+                var ids = [], counts = {};
+                list.forEach(function(p) {
+                    var seen = {};
+                    (p.Cast || []).forEach(function(c) {
+                        var id = String(c.PersonId).toLowerCase();
+                        if (seen[id]) { return; }
+                        seen[id] = true;
+                        if (!counts[id]) { ids.push(id); counts[id] = 0; }
+                        counts[id]++;
+                    });
+                });
+                var html = '<div class="cm-cast"><div class="cm-cast-head"><h4 class="cm-kicker" style="margin:0;">Personnes sur ces fichiers</h4>'
+                    + '<span class="cm-hint" style="margin:0;">Personnes de l\'annuaire. <a class="cm-link" href="#/configurationpage?name=CustomMetadataPeople">Gérer les personnes</a></span></div>';
+                ids.forEach(function(id) {
+                    var person = personById(id), name = castPersonLabel(person);
+                    var photo = person && person.Photo ? imagePreviewUrl(person.Photo) : '';
+                    html += '<div class="cm-cast-row cm-bcast-row"><span class="cm-avatar">' + (photo ? '<img alt="" src="' + escapeHtml(photo) + '" />' : '?') + '</span><span class="cm-cast-name">' + escapeHtml(name) + '</span>'
+                        + '<span class="cm-count">' + (counts[id] === list.length ? 'tous' : counts[id] + ' sur ' + list.length) + '</span>'
+                        + '<button type="button" class="cm-linkbtn" data-group-cast-remove="' + escapeHtml(id) + '" aria-label="Retirer ' + escapeHtml(name) + ' de ces fichiers">Retirer</button></div>';
+                });
+                if (!ids.length) { html += '<div class="cm-hint" style="margin:0;">Aucune personne pour le moment.</div>'; }
+                html += '<div class="cm-hint" style="margin:0;">Jellyfin ne garde pas de casting sur les photos : ces liens s\'affichent avec le thème Projection (les vidéos les reçoivent aussi dans leur casting Jellyfin).</div>';
+                if (qs('#CustomMetadataConfigPage').getAttribute('data-casting') === 'off') {
+                    html += '<div class="cm-cast-msg" role="alert">Le casting est désactivé : cette distribution ne sera pas envoyée à Jellyfin tant que « Importer le casting » (onglet Réglages) est coupé.</div>';
+                }
+                return html + '<div class="cm-cast-add"><div class="cm-ac"><input type="text" id="lfCastAdd" role="combobox" aria-expanded="false" aria-controls="lfCastSuggest" placeholder="Ajouter une personne : tapez un nom" aria-label="Ajouter une personne à ces fichiers" autocomplete="off" />'
+                    + '<div class="cm-ac-list" id="lfCastSuggest" role="listbox" hidden></div></div>'
+                    + '<button is="emby-button" type="button" class="raised" data-cast-add="1"><span>Ajouter</span></button></div><div class="cm-cast-msg" id="lfCastMsg" role="status"></div></div>';
+            }
+
+            function removeGroupPerson(id) {
+                var list = groupPhotos();
+                if (!list) { return; }
+                list.forEach(function(p) { p.Cast = (p.Cast || []).filter(function(c) { return String(c.PersonId).toLowerCase() !== id; }); });
+                markDirty();
+                paintCards();
+                paintSelection();
             }
 
             function selectedAlbum() {
@@ -4009,13 +4334,12 @@
                 button.disabled = true; say('Lecture…');
                 ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Local/LibraryPhotos', { tag: tag })).then(function(result) {
                     button.disabled = false;
+                    localPhotoThumbs[key] = thumbEntry(result);
                     if (!result.Found) { say('Aucun dossier de la médiathèque ne porte {' + tag + '} : nommez le dossier avec ce tag, puis analysez la médiathèque.', true); return; }
-                    var thumbs = localPhotoThumbs[key] = {};
                     var known = {};
-                    album.Photos.forEach(function(p) { known[String(p.File).toLowerCase()] = true; });
+                    album.Photos.forEach(function(p) { known[fileKey(p)] = true; });
                     var added = 0;
                     (result.Photos || []).forEach(function(p) {
-                        thumbs[p.File.toLowerCase()] = p.ItemId;
                         if (!known[p.File.toLowerCase()]) { album.Photos.push({ File: p.File, Tags: [], Genres: [] }); added++; }
                     });
                     if (added) { markDirty(); }
@@ -4032,19 +4356,27 @@
                 var file = qs('#lfPhotoName').value.trim().split(/[\\/]/).pop();
                 var msg = qs('#lfPhotoMsg');
                 if (!file) { msg.textContent = 'Saisissez le nom du fichier, avec son extension.'; return; }
-                var index = -1;
-                album.Photos.forEach(function(p, i) { if (String(p.File).toLowerCase() === file.toLowerCase()) { index = i; } });
-                if (index < 0) { album.Photos.push({ File: file, Tags: [], Genres: [] }); index = album.Photos.length - 1; markDirty(); }
-                localPhoto = index;
+                if (!album.Photos.some(function(p) { return fileKey(p) === file.toLowerCase(); })) { album.Photos.push({ File: file, Tags: [], Genres: [] }); markDirty(); }
+                pickedPhotos(album);
+                photoSel.files = [file.toLowerCase()];
+                photoSel.anchor = file.toLowerCase();
+                photoSel.implicit = true;
+                photoSel.cleared = false;
                 renderLocalTree();
                 renderLocalDetail();
             }
 
             function removePhoto() {
-                var album = selectedAlbum();
-                if (!album || !album.Photos[localPhoto]) { return; }
-                album.Photos.splice(localPhoto, 1);
-                localPhoto = Math.max(0, localPhoto - 1);
+                var album = selectedAlbum(), list = album ? pickedPhotos(album) : [];
+                if (!list.length) { return; }
+                if (list.length > 1 && needConfirm('photos-remove', 'Retirer ' + list.length + ' fichiers de la liste ?\nCe que vous avez saisi pour eux est perdu. Les fichiers ne sont pas supprimés.\nPris en compte à l\'enregistrement.', { ok: 'Retirer', danger: true }, removePhoto)) { return; }
+                var at = album.Photos.indexOf(list[0]);
+                album.Photos = album.Photos.filter(function(p) { return list.indexOf(p) < 0; });
+                var next = album.Photos[Math.max(0, at - 1)];
+                photoSel.files = next ? [fileKey(next)] : [];
+                photoSel.anchor = photoSel.files[0] || '';
+                photoSel.implicit = true;
+                photoSel.cleared = false;
                 markDirty();
                 renderLocalTree();
                 renderLocalDetail();
@@ -4052,17 +4384,33 @@
 
             document.querySelector('#localDetail').addEventListener('input', function(e) {
                 var field = e.target.getAttribute && e.target.getAttribute('data-pf');
-                var album = field ? selectedAlbum() : null;
-                var photo = album && album.Photos[localPhoto];
+                var photo = field ? currentPhoto() : null;
                 if (!photo) { return; }
                 var value = e.target.value;
                 photo[field] = field === 'Tags' || field === 'Genres' ? splitList(value) : (field === 'CommunityRating' ? numberOrNull(value) : value);
-                var card = qs('#localDetail [data-photo="' + localPhoto + '"]');
-                if (card) {
-                    card.querySelector('strong').textContent = photo.Title || (photoHasInfo(photo) ? 'Sans titre' : 'Sans informations');
-                    card.classList.toggle('cm-empty-photo', !photoHasInfo(photo));
-                }
+                paintCards();
             });
+
+            // A tick or a value not applied yet changes nothing in the source: the form must not count them as changes
+            ['input', 'change'].forEach(function(name) {
+                document.querySelector('#localDetail').addEventListener(name, function(e) {
+                    var t = e.target;
+                    if (!t.hasAttribute || !(t.hasAttribute('data-bf') || t.hasAttribute('data-photo-check'))) { return; }
+                    e.stopPropagation();
+                    if (!t.hasAttribute('data-bf')) { return; }
+                    photoSel.draft[t.getAttribute('data-bf')] = t.value;
+                    groupMessage(Object.keys(photoSel.draft).some(function(f) { return String(photoSel.draft[f]).trim(); }) ? 'Pas encore appliqué.' : '');
+                });
+            });
+            document.querySelector('#localDetail').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && e.target.hasAttribute && e.target.hasAttribute('data-bf')) { e.preventDefault(); applyToPhotos(); }
+            });
+
+            // Picture not available (a video without one, for instance): the icon
+            document.querySelector('#localDetail').addEventListener('error', function(e) {
+                var box = e.target.tagName === 'IMG' && e.target.hasAttribute('data-icon') ? e.target.closest('[data-thumb]') : null;
+                if (box) { box.textContent = e.target.getAttribute('data-icon'); }
+            }, true);
 
             // ---- Fiche ----
             function inputField(label, field, value, opts) {
@@ -4861,7 +5209,7 @@
                 if (hit.kind === 'episode') { return hit.node; }
                 if (hit.kind !== 'album') { return null; }
                 if (localTab === 'cast') { return hit.node; }
-                return localTab === 'photos' ? (hit.node.Photos || [])[localPhoto] || null : null;
+                return localTab === 'photos' ? currentPhoto() : null;
             }
 
             // kind: 'episode' (default), 'album' (each person may apply to the whole content) or 'media' (a photo or video)
@@ -4902,10 +5250,10 @@
             function jobLabel(type) { var f = CAST_TYPES.filter(function(t) { return t[0] === type; })[0]; return f ? f[1] : type; }
 
             function castSuggestions(text) {
-                var holder = castHolder();
+                var holder = castHolder(), many = groupPhotos();
                 var cast = (holder && holder.Cast) || [];
                 return (peopleDir || []).filter(function(p) {
-                    return nextFreeJob(cast, p.Id)
+                    return (many ? many.some(function(f) { return !heldJobs(f.Cast, p.Id).length; }) : nextFreeJob(cast, p.Id))
                         && (!text.trim() || normalizeName(p.Name).indexOf(normalizeName(text)) >= 0 || normalizeName(text).split(' ').every(function(w) { return normalizeName(p.Name).indexOf(w) >= 0; }));
                 }).sort(function(x, y) { return String(x.Name || '').localeCompare(String(y.Name || '')); });
             }
@@ -4949,7 +5297,19 @@
             function castMessage(text) { var el = qs('#lfCastMsg'); if (el) { el.textContent = text || ''; } }
 
             function addCastPerson(person) {
-                var holder = castHolder();
+                var holder = castHolder(), many = groupPhotos();
+                if (many && person) {
+                    var added = 0;
+                    many.forEach(function(f) {
+                        if (!heldJobs(f.Cast, person.Id).length) { (f.Cast = f.Cast || []).push({ PersonId: person.Id, Role: '', Type: 'Actor' }); added++; }
+                    });
+                    if (!added) { castMessage(person.Name + ' est déjà sur tous ces fichiers.'); return; }
+                    markDirty();
+                    paintCards();
+                    paintSelection();
+                    var field = qs('#lfCastAdd'); if (field) { field.focus(); openCastSuggest(); }
+                    return;
+                }
                 if (!holder || !person) { return; }
                 holder.Cast = holder.Cast || [];
                 var job = nextFreeJob(holder.Cast, person.Id);
@@ -4963,7 +5323,7 @@
             // The "Ajouter" button / Enter with an exact name typed
             function addCastFromInput() {
                 var input = qs('#lfCastAdd');
-                if (!castHolder() || !input) { return; }
+                if ((!castHolder() && !groupPhotos()) || !input) { return; }
                 var wanted = normalizeName(input.value);
                 if (!wanted) { input.focus(); return; }
                 var person = (peopleDir || []).filter(function(p) { return normalizeName(p.Name) === wanted; })[0];
@@ -5033,7 +5393,7 @@
             function onLocalClick(e) {
                 var ltab = e.target.closest('[data-ltab-btn]');
                 if (ltab) { localTab = ltab.getAttribute('data-ltab-btn'); renderLocalDetail(); return; }
-                var target = e.target.closest('[data-node],[data-toggle-node],[data-add],[data-copy],[data-del],[data-bulk],[data-sync-episodes],[data-upload],[data-upload-video],[data-clear-video],[data-chip],[data-clear-img],[data-gal-sel],[data-gal-field],[data-gal-act],[data-gal-url],[data-gal-pick],[data-gal-pickdir],[data-gal-folders],[data-apply-images],[data-cast-remove],[data-cast-add],[data-cast-season],[data-ac-person],[data-photo],[data-photos-read],[data-photo-add],[data-photo-remove]');
+                var target = e.target.closest('[data-node],[data-toggle-node],[data-add],[data-copy],[data-del],[data-bulk],[data-sync-episodes],[data-upload],[data-upload-video],[data-clear-video],[data-chip],[data-clear-img],[data-gal-sel],[data-gal-field],[data-gal-act],[data-gal-url],[data-gal-pick],[data-gal-pickdir],[data-gal-folders],[data-apply-images],[data-cast-remove],[data-cast-add],[data-cast-season],[data-ac-person],[data-photo],[data-photo-check],[data-photo-all],[data-photo-none],[data-photo-group],[data-group-cast-remove],[data-photos-read],[data-photo-add],[data-photo-remove]');
                 if (!target || !localContent) { return; }
                 if (target.hasAttribute('data-node')) { selectNode(target.getAttribute('data-node')); return; }
                 if (target.hasAttribute('data-toggle-node')) {
@@ -5043,7 +5403,12 @@
                     return;
                 }
                 if (target.hasAttribute('data-add')) { addNode(target.getAttribute('data-add'), target.getAttribute('data-parent')); return; }
-                if (target.hasAttribute('data-photo')) { localPhoto = parseInt(target.getAttribute('data-photo'), 10); renderLocalDetail(); return; }
+                if (target.hasAttribute('data-photo')) { pickPhoto(parseInt(target.getAttribute('data-photo'), 10), e, false); return; }
+                if (target.hasAttribute('data-photo-check')) { pickPhoto(parseInt(target.getAttribute('data-photo-check'), 10), e, true); return; }
+                if (target.hasAttribute('data-photo-all')) { pickAllPhotos(true); return; }
+                if (target.hasAttribute('data-photo-none')) { pickAllPhotos(false); return; }
+                if (target.hasAttribute('data-photo-group')) { applyToPhotos(); return; }
+                if (target.hasAttribute('data-group-cast-remove')) { removeGroupPerson(target.getAttribute('data-group-cast-remove')); return; }
                 if (target.hasAttribute('data-photos-read')) { readLibraryPhotos(target); return; }
                 if (target.hasAttribute('data-photo-add')) { addPhotoByName(); return; }
                 if (target.hasAttribute('data-photo-remove')) { removePhoto(); return; }
@@ -5065,6 +5430,7 @@
                 if (target.hasAttribute('data-chip')) {
                     var chipHit = localSel ? findNode(localSel) : null;
                     var chipField = target.getAttribute('data-chip'), chipTerm = target.getAttribute('data-term');
+                    if (groupPhotos()) { addTerms(chipField, chipTerm); return; }
                     if (chipHit) {
                         chipHit.node[chipField] = (chipHit.node[chipField] || []).concat([chipTerm]);
                         markDirty();

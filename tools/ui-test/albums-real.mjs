@@ -86,6 +86,7 @@ const byEnd = (list, end) => list.find(i => i.Path.endsWith(end)) || {};
 
 const plugin = (await api('GET', '/Plugins')).find(p => /custom ?metadata/i.test(p.Name));
 const saved = await api('GET', `/Plugins/${plugin.Id}/Configuration`);
+const directory = await api('GET', '/CustomMetadata/People');
 const localContent = {
     Albums: [{ Id: 'racine', Title: 'Racine locale', Overview: 'Saisi dans le plugin', Studio: 'Maison', Tags: ['local'], PremiereDate: '2024-05-01', CommunityRating: 7.5, Photos: [],
         Albums: [{ Id: 'jour', Title: 'Premier jour', Tags: ['jour'], Albums: [], Photos: [{ File: 'jetee.jpg', Title: 'La jetée', Overview: 'Tôt le matin', Tags: ['aube'], Genres: ['Calme'] }, { File: 'port.jpg' }, { File: 'sortie.mp4', Title: 'La sortie en mer', Tags: ['bateau'] }] }] }],
@@ -231,12 +232,98 @@ try {
         check('page: saving stores the photo text and the new sub-album', day.Photos.find(p => p.File === 'port.jpg')?.Overview === 'Écrit depuis la page' && day.Albums[0]?.Title === 'Ajouté par la page' && day.Albums[0]?.CommunityRating === 6.5, day);
         const kept = (await api('GET', `/Plugins/${plugin.Id}/Configuration`)).Sources.find(s => s.Prefix === 'lt');
         check('page: saving keeps the content choice', kept.ContentAlbums === true && kept.ContentVideo === false, kept);
+
+        // ---- thumbnails, panel and group change of the files of an album ----
+        await api('PUT', '/CustomMetadata/People', { Version: 1, People: [...directory.People, { Id: 'pgrp01', Name: 'Groupe Test', Links: [] }] });
+        const dirty = () => page.locator(`${root} :text("Modifications non enregistrées")`).first().isVisible().catch(() => false);
+        const count = async () => (await page.textContent(`${root} #lfPhotoCount`)).trim();
+        const ticked = () => page.locator(`${root} [data-photo-check]:checked`).count();
+        const titles = () => page.$$eval(`${root} .cm-photo strong`, all => all.map(e => e.textContent));
+        const confirm = async answer => { await page.click(`.cmd-backdrop [data-cmd="${answer}"]`); await page.waitForTimeout(400); };
+        const openPhotos = async () => {
+            await openSource('Albums locaux (test)');
+            await page.click(`${root} [data-go="albums"]`); await page.click(`${root} [data-node="a:racine"]`); await page.click(`${root} [data-node="a:jour"]`);
+            await page.click(`${root} [data-ltab-btn="photos"]`);
+        };
+        await openPhotos();
+        const pictured = await page.waitForSelector(`${root} .cm-photo img`, { timeout: 15000 }).then(() => true, () => false);
+        await page.waitForTimeout(1500);
+        check('files: the thumbnails come with the tab, without any button', pictured && (await page.locator(`${root} .cm-photos img`).count()) >= 2, await page.locator(`${root} .cm-photos img`).count());
+        check('files: the first file is shown large, not ticked', (await page.locator(`${root} .cm-photo-big img`).count()) === 1 && (await ticked()) === 0 && (await page.inputValue(`${root} #lp-Title`)) === 'La jetée');
+        check('files: opening the tab changes nothing', !(await dirty()));
+        const wide = () => page.evaluate(sel => { const g = document.querySelector(sel + ' .cm-pmain').getBoundingClientRect(), side = document.querySelector(sel + ' #lfPhotoSide').getBoundingClientRect(); return { grid: Math.round(g.width), panel: Math.round(side.width), beside: side.left >= g.right }; }, root);
+        const at1440 = await wide();
+        check('files: at 1440 the panel sits beside the grid', at1440.beside && at1440.grid >= 280 && at1440.panel >= 280, at1440);
+        await page.locator(`${root} .cm-psplit`).scrollIntoViewIfNeeded(); await shot('B1-one-file-1440');
+
+        await page.locator(`${root} [data-photo-check="1"]`).check();
+        check('files: ticking a file does not take the one shown by default with it', (await ticked()) === 1 && (await page.inputValue(`${root} #lp-Title`)) === 'Le port', await ticked());
+        await page.click(`${root} [data-photo="0"]`);
+        await page.click(`${root} [data-photo="2"]`, { modifiers: ['Shift'] });
+        check('files: Shift selects a range', (await count()) === '3 fichiers sélectionnés' && (await ticked()) === 3, await count());
+        await page.click(`${root} [data-photo="1"]`, { modifiers: ['Control'] });
+        check('files: Ctrl takes one out', (await count()) === '2 fichiers sélectionnés', await count());
+        await page.click(`${root} [data-photo-none]`);
+        check('files: nothing selected says what to do', (await page.textContent(`${root} #lfPhotoSide`)).includes('Choisissez un fichier'));
+        await page.click(`${root} [data-photo-all]`);
+        check('files: « Tout sélectionner » opens the group form', (await count()) === '3 fichiers sélectionnés' && (await page.locator(`${root} #lb-Title`).count()) === 1 && (await page.locator(`${root} .cm-pstrip [data-thumb]`).count()) === 3);
+        check('files: selecting changes nothing', !(await dirty()));
+
+        await page.click(`${root} [data-photo-group]`);
+        check('group: nothing typed, nothing done', (await page.textContent(`${root} #lfGroupMsg`)).includes('au moins un champ') && !(await dirty()));
+        await page.fill(`${root} #lb-Title`, 'Port {n}'); await page.fill(`${root} #lb-PremiereDate`, '2025-13-01');
+        check('group: a typed field waits for the button', !(await dirty()) && (await titles())[0] === 'La jetée' && (await page.textContent(`${root} #lfGroupMsg`)).includes('Pas encore appliqué'));
+        await page.click(`${root} [data-photo-group]`);
+        check('group: a wrong date is refused', (await page.textContent(`${root} #lfGroupMsg`)).includes('AAAA-MM-JJ') && (await titles())[0] === 'La jetée');
+        await page.fill(`${root} #lb-PremiereDate`, '2025-06-01');
+        await page.click(`${root} [data-photo-group]`); await page.waitForTimeout(400);
+        await confirm('cancel');
+        check('group: replacing typed values asks first', (await titles())[0] === 'La jetée', await titles());
+        await page.click(`${root} [data-photo-group]`); await page.waitForTimeout(400);
+        await confirm('ok');
+        check('group: titles are numbered in the order of the list', (await titles()).join() === 'Port 1,Port 2,Port 3' && (await dirty()), await titles());
+
+        await page.fill(`${root} #lf-Tags`, 'vacances'); await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+        const pills = () => page.$$eval(`${root} .cm-terms[data-terms="Tags"] .cm-pill`, all => all.map(e => e.textContent.replace('×', '').trim()));
+        check('group: a tag is added to all, the others show how many carry them', (await pills()).includes('vacances tous') && (await pills()).includes('aube 1/3'), await pills());
+        await page.click(`${root} [data-term-remove="Tags"][data-term="aube"]`); await page.waitForTimeout(300);
+        check('group: a tag is removed from all', !(await pills()).some(t => t.startsWith('aube')), await pills());
+        await page.fill(`${root} #lfCastAdd`, 'Groupe Test'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+        check('group: a person is added to all', (await page.textContent(`${root} .cm-bcast-row`)).includes('Groupe Test') && (await page.textContent(`${root} .cm-bcast-row .cm-count`)) === 'tous');
+        await page.keyboard.press('Escape');
+        await page.click(`${root} [data-photo-remove]`); await page.waitForTimeout(400);
+        await confirm('cancel');
+        check('group: removing several files asks first', (await page.locator(`${root} .cm-photo`).count()) === 3);
+        await page.locator(`${root} .cm-psplit`).scrollIntoViewIfNeeded(); await shot('B2-group-1440');
+        await page.locator(`${root} .cm-bcast-row`).scrollIntoViewIfNeeded(); await shot('B3-group-people-1440');
+        await page.setViewportSize({ width: 1920, height: 1080 }); await page.waitForTimeout(600);
+        await page.$eval(`${root} .cm-ltabs`, e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(1500);
+        const tools = await page.$$eval(`${root} .cm-photo-tools button`, all => all.map(b => { const r = b.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { w: Math.round(r.width), h: Math.round(r.height), opacity: getComputedStyle(b).opacity, visible: getComputedStyle(b).visibility, onTop: b.contains(at) }; }));
+        check('files: the two buttons above the grid are visible', tools.length === 2 && tools.every(t => t.w > 100 && t.h > 30 && t.opacity === '1' && t.visible === 'visible' && t.onTop), tools);
+        await shot('B4-group-1920');
+        await page.setViewportSize({ width: 412, height: 880 }); await page.waitForTimeout(600);
+        const out412 = await page.$$eval(`${root} #localDetail *`, all => all.filter(e => e.offsetParent && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1) && !e.closest('.cm-ltabs')).map(e => `${e.tagName}.${e.className}`).slice(0, 5));
+        check('group: the form fits the mobile screen', out412.length === 0, out412);
+        await page.locator(`${root} .cm-photos`).scrollIntoViewIfNeeded(); await shot('B5-group-mobile');
+        await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(400);
+
+        await page.click(`${root} #btnSaveStay`);
+        await page.waitForTimeout(3000);
+        check('group: the selection stays after saving', (await count()) === '3 fichiers sélectionnés', await count());
+        const files = (await api('GET', `/CustomMetadata/Local/${DATA_ID}`)).Albums[0].Albums[0].Photos;
+        check('group: saved titles, date, tag and person', files.map(f => f.Title).join() === 'Port 1,Port 2,Port 3' && files.every(f => f.PremiereDate === '2025-06-01' && f.Tags.includes('vacances') && !f.Tags.includes('aube') && f.Cast.some(c => c.PersonId === 'pgrp01')), files);
+        check('group: untouched fields are kept', files.find(f => f.File === 'port.jpg')?.Overview === 'Écrit depuis la page' && files.find(f => f.File === 'jetee.jpg')?.Genres.includes('Calme'), files);
+        await page.click(`${root} [data-photo="2"]`); await page.waitForTimeout(1200);
+        await shot('B6-video-1440');
+        await page.click(`${root} [data-photo-remove]`); await page.waitForTimeout(400);
+        check('files: one file is removed from the list at once', (await page.locator(`${root} .cm-photo`).count()) === 2 && (await dirty()));
         check('page: no script error', errors.length === 0, errors);
     } finally {
         await browser.close();
     }
 } finally {
     await api('POST', `/Plugins/${plugin.Id}/Configuration`, saved);
+    await api('PUT', '/CustomMetadata/People', directory);
     try { await api('DELETE', `/CustomMetadata/Local/${DATA_ID}`); } catch { /* nothing stored */ }
     try { await api('DELETE', `/Library/VirtualFolders?name=${encodeURIComponent(LIBRARY)}&refreshLibrary=true`); } catch { /* not created */ }
     fs.rmSync(ROOT, { recursive: true, force: true });
