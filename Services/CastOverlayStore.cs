@@ -25,6 +25,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         public bool Cascade { get; set; }
 
         public List<LocalCastEntry> Cast { get; set; } = new List<LocalCastEntry>();
+
+        /// <summary>
+        /// Photos and videos of albums: people taken off this element although an album above or a source gives them,
+        /// as "id:{directory id}" or "name:{name}". A person typed in <see cref="Cast"/> stays.
+        /// </summary>
+        public List<string> Excluded { get; set; } = new List<string>();
     }
 
     public class EpisodeCastFile
@@ -117,9 +123,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     Type = NormalizeType(g.First().Type),
                     Key = NormalizeKey(g.First().Key),
                     Cascade = NormalizeType(g.First().Type) is "series" or "season" or "album" && g.Any(e => e.Cascade),
-                    Cast = LocalSourceStore.NormalizeCast(g.SelectMany(e => e.Cast ?? new List<LocalCastEntry>()))
+                    Cast = LocalSourceStore.NormalizeCast(g.SelectMany(e => e.Cast ?? new List<LocalCastEntry>())),
+                    Excluded = g.SelectMany(e => e.Excluded ?? new List<string>()).Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim())
+                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList()
                 })
-                .Where(e => e.Cast.Count > 0)
+                .Where(e => e.Cast.Count > 0 || e.Excluded.Count > 0)
                 .OrderBy(e => e.Type, StringComparer.Ordinal).ThenBy(e => e.Key, StringComparer.Ordinal)
                 .ToList();
 
@@ -171,6 +179,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
 
             return result;
+        }
+
+        /// <summary>The people taken off these elements (see <see cref="EpisodeCastEntry.Excluded"/>)</summary>
+        public List<string> GetExcluded(string type, IEnumerable<string> keys)
+        {
+            var wanted = new HashSet<string>((keys ?? Enumerable.Empty<string>()).Select(k => TypedKey(type, k)), StringComparer.Ordinal);
+            return Load().Episodes.Where(e => e.Excluded != null && e.Excluded.Count > 0 && wanted.Contains(TypedKey(e.Type, e.Key)))
+                .SelectMany(e => e.Excluded).ToList();
         }
 
         /// <summary>Cast attached to these tags for this element type (file with several tags: each one's, first occurrence of a person kept)</summary>

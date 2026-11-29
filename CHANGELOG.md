@@ -6,6 +6,8 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
+- **People of photos: someone given by an album or a source can be taken off chosen files.** In « Photos » of the People screen, the inherited chips of the selected photos and videos have a cross; those taken off are listed with « Rétablir ». The other files, and the album, keep them.
+- **People of photos: one person, one chip.** Someone a source names (an episode's cast on its linked album, for example) who is in the directory is that person: the directory's spelling and picture, merged with the same person given by an album above.
 - **Fix: People screen: the people an album takes from its episode showed no picture** (a « ? » instead).
 - **Linked albums listed in the local source**: a local source sharing the prefix of an episode’s linked albums, with « Albums photo » ticked, now lists them by itself (same identifier, the episode’s title) with the names of their photos and videos, ready to be described. Nothing typed is changed or removed.
 - **Albums follow their episode** (« L’album suit son épisode », a second box under the one below, off by default): a linked album takes its episode’s title and release date, the episode’s people, and a sort title made of the release date (yyyyMMdd), the episode number and the title (« 20260501 003 Title »), so albums list in release order whatever their season; the album’s photos and videos take the release date. It replaces the existing values, except on a locked item or name.

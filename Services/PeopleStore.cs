@@ -106,6 +106,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly LocalSourceStore _images;
         private readonly object _lock = new object();
         private (DateTime Stamp, PeopleDirectory Directory)? _cached;
+        private (PeopleDirectory Of, Dictionary<string, Person> People)? _byName;
 
         /// <param name="localApiUrl">Address of the Jellyfin server readable by itself ("http://127.0.0.1:8096"), for uploaded photos</param>
         public PeopleStore(ILogger logger, LocalSourceStore images, Func<string> localApiUrl = null)
@@ -170,6 +171,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
                 File.Move(tmp, path, true);
                 _cached = (File.GetLastWriteTimeUtc(path), directory);
+                _byName = null;   // the same object may have been changed in place
             }
 
             _images?.PruneImages(ImagesDataId, directory.People.SelectMany(p => new[] { p.Photo }.Concat(p.Backdrops ?? new List<string>())));
@@ -198,6 +200,27 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
 
             return Regex.Replace(sb.ToString(), @"\s+", " ").Trim();
+        }
+
+        /// <summary>The person of the directory with this name (case, accents and punctuation ignored), the first of several</summary>
+        public Person FindByName(string name)
+        {
+            var normalized = NormalizeName(name);
+            if (normalized.Length == 0)
+            {
+                return null;
+            }
+
+            var directory = Load();
+            lock (_lock)
+            {
+                if (_byName == null || !ReferenceEquals(_byName.Value.Of, directory))
+                {
+                    _byName = (directory, directory.People.GroupBy(p => NormalizeName(p.Name)).Where(g => g.Key.Length > 0).ToDictionary(g => g.Key, g => g.First()));
+                }
+
+                return _byName.Value.People.TryGetValue(normalized, out var person) ? person : null;
+            }
         }
 
         /// <summary>Already known person: by identifier (source + id) first, otherwise by name</summary>

@@ -18,6 +18,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         /// <summary>The "name|type" keys of the members a source links (the People screen shows them read-only)</summary>
         public List<string> FromSource { get; set; } = new List<string>();
+
+        /// <summary>People a source gives that the People screen takes off this element (not members of it)</summary>
+        public List<CastMember> TakenOff { get; set; } = new List<CastMember>();
     }
 
     /// <summary>
@@ -82,7 +85,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             lock (_lock)
             {
                 var records = Records();
-                var empty = record == null || (record.Members.Count == 0 && record.Written.Count == 0);
+                var empty = record == null || (record.Members.Count == 0 && record.Written.Count == 0 && (record.TakenOff?.Count ?? 0) == 0);
                 if (records.TryGetValue(key, out var known) ? !empty && JsonSerializer.Serialize(known) == JsonSerializer.Serialize(record) : empty)
                 {
                     return;

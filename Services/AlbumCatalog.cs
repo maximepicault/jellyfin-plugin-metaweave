@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Enums;
+using Jellyfin.Plugin.CustomMetadata.Api;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
@@ -115,20 +116,22 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private string EditKey(string type, BaseItem item)
         {
             var keys = ScreenKeys(item).ToList();
-            return keys.FirstOrDefault(k => _overlay.Get(type, new[] { k }).Count > 0) ?? keys[0];
+            return keys.FirstOrDefault(k => _overlay.Get(type, new[] { k }).Count > 0 || _overlay.GetExcluded(type, new[] { k }).Count > 0) ?? keys[0];
         }
 
-        private List<CatalogSourcePerson> SourcePeople(Guid itemId)
+        /// <param name="withTakenOff">Also those the People screen takes off the element (a file's chips show them to bring back)</param>
+        private List<CatalogSourcePerson> SourcePeople(Guid itemId, bool withTakenOff = false)
         {
             var record = _store.Get(itemId);
-            if (record?.FromSource == null || record.FromSource.Count == 0)
+            if (record == null)
             {
                 return new List<CatalogSourcePerson>();
             }
 
-            var fromSource = new HashSet<string>(record.FromSource, StringComparer.Ordinal);
+            var fromSource = new HashSet<string>(record.FromSource ?? new List<string>(), StringComparer.Ordinal);
             return record.Members
                 .Where(m => fromSource.Contains(AlbumCastService.Key(m)))
+                .Concat(withTakenOff ? record.TakenOff ?? new List<CastMember>() : new List<CastMember>())
                 .GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(g => new CatalogSourcePerson { Name = g.First().Name, Image = g.First().Image })
                 .ToList();
@@ -298,7 +301,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     IsVideo = i is not Photo,
                     IsLocked = i.IsLocked,
                     HasImage = HasPrimary(i),
-                    Source = SourcePeople(i.Id)
+                    Source = SourcePeople(i.Id, true)
                 }).ToList()
             };
         }

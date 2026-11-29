@@ -212,6 +212,10 @@
         #CustomMetadataPeoplePage .pp-pchip.ro { border-style: dashed; background: none; }
         #CustomMetadataPeoplePage .pp-pchip.ro > span:not(.pp-avatar) { padding-right: 14px; color: var(--pp-muted); }
         #CustomMetadataPeoplePage .pp-pchip.on { border-color: var(--pp-accent); }
+        #CustomMetadataPeoplePage .pp-pchip.ro:has(.pp-pchip-x) > span:not(.pp-avatar) { padding-right: 4px; }
+        #CustomMetadataPeoplePage .pp-pchip.off { border-style: dashed; background: none; opacity: 0.85; }
+        #CustomMetadataPeoplePage .pp-pchip.off > .pp-linkbtn { padding: 3px 14px 3px 4px; }
+        #CustomMetadataPeoplePage .pp-dock .pp-off { flex: 1 1 100%; }
         #CustomMetadataPeoplePage .pp-ph-add { position: relative; flex: 0 1 280px; min-width: 200px; }
         #CustomMetadataPeoplePage .pp-ph-add input, #CustomMetadataPeoplePage .pp-editrow input, #CustomMetadataPeoplePage .pp-editrow select { width: 100%; min-height: 40px; box-sizing: border-box; padding: 0 12px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; border: 1px solid transparent; border-radius: 4px; }
         #CustomMetadataPeoplePage .pp-editrow select option { color: #000; }
@@ -391,6 +395,7 @@
             var qs = function(selector) { return page.querySelector(selector); };
             var library = null;       // series → seasons → episodes of the library (API source tags)
             var episodeCast = {};     // episode tag → [ { PersonId, Role, Type } ]
+            var excluded = {};        // "media:key" → the people taken off that file ("id:<person>" or "name:<name>")
             var dirtyEp = false;
             var changedPersons = {};  // people modified since the last application to the episodes
             var changedKeys = {};     // API episodes whose cast changed
@@ -1367,18 +1372,27 @@
                 var add = qs('#ppCastAdd'); if (add) { add.focus(); }
             }
 
+            // The distribution file as the server holds it. An element that only takes people off has no list of its own.
+            function readCasts(file) {
+                episodeCast = {};
+                excluded = {};
+                cascadeMap = {};
+                (file.Episodes || []).forEach(function(entry) {
+                    var tk = typedKey(entry.Type || 'episode', entry.Key);
+                    if ((entry.Excluded || []).length) { excluded[tk] = entry.Excluded.slice(); }
+                    if ((entry.Cast || []).length) {
+                        episodeCast[tk] = entry.Cast.map(function(c) { return { PersonId: c.PersonId, Role: c.Role || '', Type: c.Type || 'Actor' }; });
+                    }
+                    if (entry.Cascade) { cascadeMap[tk] = true; }
+                });
+            }
+
             // Fast part: the distribution file only. The library (slow) is loaded when the user asks.
             function loadEpisodesTab() {
                 if (castLoaded) { return; }
                 renderEpTree();
                 ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/People/EpisodeCast')).then(function(result) {
-                    episodeCast = {};
-                    cascadeMap = {};
-                    (result.Episodes || []).forEach(function(entry) {
-                        var tk = typedKey(entry.Type || 'episode', entry.Key);
-                        episodeCast[tk] = (entry.Cast || []).map(function(c) { return { PersonId: c.PersonId, Role: c.Role || '', Type: c.Type || 'Actor' }; });
-                        if (entry.Cascade) { cascadeMap[tk] = true; }
-                    });
+                    readCasts(result);
                     cascadeWas = JSON.parse(JSON.stringify(cascadeMap));
                     childrenCache = {};
                     castLoaded = true;
@@ -1446,6 +1460,7 @@
                     if ((episodeCast[epOpen] || []).length && needConfirm('element', 'Retirer la distribution de cet élément ?\nPris en compte à l\'enregistrement.', { ok: 'Retirer', danger: true }, function() { t.click(); })) { return; }
                     markEpDirty([epOpen]);
                     delete episodeCast[epOpen];
+                    delete excluded[epOpen];
                     epOpen = null;
                     renderEpDetail();
                     renderEpTree();
@@ -1539,6 +1554,27 @@
                 phSel = {}; phLast = null; phEdit = null; phLoad++;
             }
 
+            // Reads again what the sources give (albums, then the files shown), in place: the selection stays as it is
+            function refreshSources() {
+                if (!photoAlbums) { return; }
+                var load = phLoad, held = phFiles;
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/People/Albums')).then(function(result) {
+                    if (load !== phLoad) { return; }
+                    (result || []).forEach(function(a) {
+                        if (albumById[a.Id]) { albumById[a.Id].Source = a.Source; albumById[a.Id].InsideSource = a.InsideSource; }
+                    });
+                    renderPhotos();
+                });
+                if (!held.album || !held.list.length) { return; }
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/People/Albums/' + held.album + '/Files', { start: 0, limit: Math.min(held.list.length, 500) })).then(function(result) {
+                    if (load !== phLoad || held !== phFiles) { return; }
+                    var sources = {};
+                    (result.Files || []).forEach(function(f) { sources[f.Id] = f.Source; });
+                    held.list.forEach(function(f) { if (sources[f.Id]) { f.Source = sources[f.Id]; } });
+                    renderPhotos();
+                });
+            }
+
             function loadAlbums() {
                 albumsState = 'loading';
                 var load = ++phLoad;
@@ -1611,18 +1647,63 @@
             }
 
             function personOf(entry) { return byId(entry.PersonId) || { Name: '(personne supprimée)' }; }
-            function sourcePerson(p) { return { Name: p.Name, Photo: p.Image }; }
+
+            // One person, however they are spelt (case, accents and punctuation ignored, as the server compares names)
+            function identity(name) { return String(name || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
+            function directoryByName(name) { var wanted = identity(name); return people.filter(function(p) { return identity(p.Name) === wanted; })[0] || null; }
+            // Someone a source names: the directory's person when there is one, with the source's picture if the directory has none
+            function sourcePerson(p) {
+                var known = directoryByName(p.Name);
+                if (!known) { return { Name: p.Name, Photo: p.Image }; }
+                return known.Photo || !p.Image ? known : { Name: known.Name, Photo: p.Image };
+            }
 
             function uniquePeople(list) {
                 var seen = {};
-                return list.filter(function(p) { var k = normalizeName(p.Name); if (seen[k]) { return false; } seen[k] = true; return true; });
+                return list.filter(function(p) { var k = identity(p.Name); if (seen[k]) { return false; } seen[k] = true; return true; });
+            }
+
+            // Who comes from elsewhere (albums above, sources), once each with every origin
+            function fromAbove(inherited, source) {
+                var byKey = {}, list = [];
+                var at = function(person) {
+                    var k = identity(person.Name);
+                    if (!byKey[k]) { byKey[k] = { key: k, person: person, albums: [], source: false }; list.push(byKey[k]); }
+                    return byKey[k];
+                };
+                inherited.forEach(function(x) { var m = at(personOf(x.entry)); if (m.albums.indexOf(x.from) < 0) { m.albums.push(x.from); } });
+                (source || []).forEach(function(p) {
+                    var person = sourcePerson(p), m = at(person);
+                    m.source = true;
+                    if (!m.person.Photo && person.Photo) { m.person = person; }
+                });
+                return list;
+            }
+
+            function whyText(m) {
+                var albums = m.albums.map(function(a) { return '« ' + a + ' »'; }).join(' et ');
+                if (!m.source) { return 'vient de ' + albums; }
+                return albums ? 'vient de ' + albums + ' et de la source' : 'vient de la source';
+            }
+
+            // People taken off a file: kept as "id:<person>" (follows a rename) or "name:<name>" for someone not in the directory
+            function tokenName(token) { return token.indexOf('id:') === 0 ? (byId(token.slice(3)) || {}).Name : token.slice(5); }
+            function isExcluded(tk, name) { var wanted = identity(name); return (excluded[tk] || []).some(function(t) { return identity(tokenName(t)) === wanted; }); }
+            function exclude(tk, name) {
+                if (isExcluded(tk, name)) { return; }
+                var known = directoryByName(name);
+                excluded[tk] = (excluded[tk] || []).concat([known ? 'id:' + known.Id : 'name:' + name]);
+            }
+            function restore(tk, name) {
+                var wanted = identity(name);
+                excluded[tk] = (excluded[tk] || []).filter(function(t) { return identity(tokenName(t)) !== wanted; });
+                if (!excluded[tk].length) { delete excluded[tk]; }
             }
 
             function albumPeople(album) {
                 var tk = album.Key ? typedKey('album', album.Key) : null;
                 return uniquePeople((tk ? ownEntries(tk).map(personOf) : [])
-                    .concat(inheritedFrom(albumChain(album.ParentId)).map(function(x) { return personOf(x.entry); }))
-                    .concat((album.Source || []).map(sourcePerson)));
+                    .concat(fromAbove(inheritedFrom(albumChain(album.ParentId)), album.Source).map(function(m) { return m.person; })));
             }
 
             // People found only below the album: in its sub-albums or on files
@@ -1738,27 +1819,68 @@
                 return html;
             }
 
-            // What a file shows: its own people, those its albums give, those of the source
+            // What a file of the open album gets from elsewhere, whether or not it was taken off
+            function fileAbove(file) { return fromAbove(inheritedFrom(albumChain(phAlbum)), file.Source); }
+
+            // Who is on a file: its own people, then those from elsewhere that were not taken off
             function filePeople(file) {
-                return uniquePeople(ownEntries(typedKey('media', file.Key)).map(personOf)
-                    .concat(inheritedFrom(albumChain(phAlbum)).map(function(x) { return personOf(x.entry); }))
-                    .concat((file.Source || []).map(sourcePerson)));
+                var tk = typedKey('media', file.Key);
+                return uniquePeople(ownEntries(tk).map(personOf).concat(fileAbove(file).filter(function(m) { return !isExcluded(tk, m.person.Name); }).map(function(m) { return m.person; })));
             }
 
-            // `active`: these are the chips being edited (the selection bar's while files are selected, else the album's)
-            function entryChip(entry, i, active) {
+            // `active`: these are the chips being edited (the selection bar's while files are selected, else the album's).
+            // `also`: where the person comes from besides this list (said once, on the first of their jobs)
+            function entryChip(entry, i, active, also) {
                 var person = personOf(entry);
                 var extra = [entry.Type && entry.Type !== 'Actor' ? jobLabel(entry.Type) : '', entry.Role || ''].filter(Boolean).join(' · ');
                 var on = active && phEdit === i;
-                return '<span class="pp-pchip' + (on ? ' on' : '') + '"><button type="button" data-ph-edit="' + i + '" data-ph-focus="edit-' + i + '" title="Régler le poste et le rôle" aria-expanded="' + on + '">' + avatar(person)
+                return '<span class="pp-pchip' + (on ? ' on' : '') + '"><button type="button" data-ph-edit="' + i + '" data-ph-focus="edit-' + i + '" title="' + escapeHtml('Régler le poste et le rôle' + (also ? ' (' + whyText(also) + ' aussi)' : '')) + '" aria-expanded="' + on + '">' + avatar(person)
                     + '<span>' + escapeHtml(person.Name) + (extra ? ' <small>' + escapeHtml(extra) + '</small>' : '') + '</span></button>'
                     + '<button type="button" class="pp-pchip-x" data-ph-remove="' + i + '" aria-label="Retirer ' + escapeHtml(person.Name) + '">✕</button></span>';
             }
 
-            function readOnlyChips(inherited, source) {
-                var chip = function(person, why) { return '<span class="pp-pchip ro"><span>' + avatar(person) + '<span>' + escapeHtml(person.Name) + ' <small>' + escapeHtml(why) + '</small></span></span></span>'; };
-                return inherited.map(function(x) { return chip(personOf(x.entry), 'vient de « ' + x.from + ' »'); }).join('')
-                    + (source || []).map(function(p) { return chip(sourcePerson(p), 'vient de la source'); }).join('');
+            // The own chips of an element, then who comes from elsewhere and is not among them
+            function elementChips(tk, above, active, removable) {
+                var entries = ownEntries(tk), own = {}, said = {}, byKey = {};
+                above.forEach(function(m) { byKey[m.key] = m; });
+                var html = entries.map(function(c, i) {
+                    var k = identity(personOf(c).Name), also = said[k] ? null : byKey[k];
+                    own[k] = said[k] = true;
+                    return entryChip(c, i, active, also);
+                }).join('');
+                return html + above.filter(function(m) { return !own[m.key] && !isExcluded(tk, m.person.Name); }).map(function(m) {
+                    return '<span class="pp-pchip ro"><span>' + avatar(m.person) + '<span>' + escapeHtml(m.person.Name) + ' <small>' + escapeHtml(whyText(m)) + '</small></span></span>'
+                        + (removable ? '<button type="button" class="pp-pchip-x" data-ph-exclude="' + escapeHtml(m.person.Name) + '" aria-label="Retirer ' + escapeHtml(m.person.Name) + ' de ce fichier">✕</button>' : '') + '</span>';
+                }).join('');
+            }
+
+            // The people taken off, each with the way back
+            function takenOffChips(list, total) {
+                if (!list.length) { return ''; }
+                return '<div class="pp-pchips pp-off"><span class="pp-ph-note">Retirés :</span>' + list.map(function(x) {
+                    return '<span class="pp-pchip off"><span>' + avatar(x.person) + '<span><s>' + escapeHtml(x.person.Name) + '</s>' + (total > 1 ? ' <small>' + x.count + ' sur ' + total + '</small>' : '') + '</span></span>'
+                        + '<button type="button" class="pp-linkbtn" data-ph-restore="' + escapeHtml(x.person.Name) + '" aria-label="Rétablir ' + escapeHtml(x.person.Name) + '">Rétablir</button></span>';
+                }).join('') + '</div>';
+            }
+
+            // The people taken off at least one of these files, with on how many
+            function takenOff(files) {
+                var byKey = {}, list = [];
+                files.forEach(function(file) {
+                    var tk = typedKey('media', file.Key), above = fileAbove(file);
+                    (excluded[tk] || []).forEach(function(token) {
+                        var name = tokenName(token);
+                        if (!name) { return; }
+                        var k = identity(name);
+                        if (!byKey[k]) {
+                            var given = above.filter(function(m) { return m.key === k; })[0];
+                            byKey[k] = { person: given ? given.person : (directoryByName(name) || { Name: name }), count: 0 };
+                            list.push(byKey[k]);
+                        }
+                        byKey[k].count++;
+                    });
+                });
+                return list;
             }
 
             function editRow(tk) {
@@ -1777,9 +1899,9 @@
 
             function albumPanel(album) {
                 var tk = typedKey('album', album.Key);
-                var entries = ownEntries(tk), inherited = inheritedFrom(albumChain(album.ParentId));
-                var none = !entries.length && !inherited.length && !(album.Source || []).length;
-                return '<div class="pp-panel"><h4>Personnes de cet album</h4><div class="pp-pchips">' + entries.map(function(c, i) { return entryChip(c, i, !selectedFiles().length); }).join('') + readOnlyChips(inherited, album.Source)
+                var above = fromAbove(inheritedFrom(albumChain(album.ParentId)), album.Source);
+                var none = !ownEntries(tk).length && !above.length;
+                return '<div class="pp-panel"><h4>Personnes de cet album</h4><div class="pp-pchips">' + elementChips(tk, above, !selectedFiles().length, false)
                     + (none ? '<span class="pp-ph-note">Aucune pour le moment.</span>' : '') + adder('album', 'ppPhAddAlbum') + '</div>'
                     + (Object.keys(phSel).length ? '' : editRow(tk))
                     + '<label class="pp-cascade"><input type="checkbox" id="ppPhCascade" data-ph-focus="cascade"' + (cascadeMap[tk] ? ' checked' : '') + ' />'
@@ -1803,27 +1925,29 @@
                 var noun = videos === 0 ? ['photo sélectionnée', 'photos sélectionnées'] : (videos === files.length ? ['vidéo sélectionnée', 'vidéos sélectionnées'] : ['fichier sélectionné', 'fichiers sélectionnés']);
                 var html = '<div class="pp-dock-head"><strong role="status">' + plural(files.length, noun[0], noun[1]) + '</strong><button type="button" class="pp-linkbtn" data-ph-clear="1">Désélectionner</button></div>';
                 if (files.length === 1) {
-                    var f = files[0], tk = typedKey('media', f.Key);
-                    html += '<div class="pp-pchips">' + ownEntries(tk).map(function(c, i) { return entryChip(c, i, true); }).join('') + readOnlyChips(inheritedFrom(albumChain(phAlbum)), f.Source) + '</div>';
+                    var f = files[0];
+                    html += '<div class="pp-pchips">' + elementChips(typedKey('media', f.Key), fileAbove(f), true, true) + '</div>';
                 } else {
-                    var count = {}, order = [];
+                    var byKey = {}, order = [];
                     files.forEach(function(file) {
-                        var seen = {};
-                        ownEntries(typedKey('media', file.Key)).forEach(function(c) {
-                            if (seen[c.PersonId]) { return; }
-                            seen[c.PersonId] = true;
-                            if (!count[c.PersonId]) { count[c.PersonId] = 0; order.push(c.PersonId); }
-                            count[c.PersonId]++;
+                        var elsewhere = {};
+                        fileAbove(file).forEach(function(m) { elsewhere[m.key] = true; });
+                        filePeople(file).forEach(function(person) {
+                            var k = identity(person.Name);
+                            if (!byKey[k]) { byKey[k] = { person: person, count: 0, inherited: false }; order.push(byKey[k]); }
+                            byKey[k].count++;
+                            if (elsewhere[k]) { byKey[k].inherited = true; }
                         });
                     });
-                    html += '<div class="pp-pchips">' + order.map(function(id) {
-                        var person = personOf({ PersonId: id });
-                        return '<span class="pp-pchip"><span>' + avatar(person) + '<span>' + escapeHtml(person.Name) + (count[id] < files.length ? ' <small>' + count[id] + ' sur ' + files.length + '</small>' : '') + '</span></span>'
-                            + '<button type="button" class="pp-pchip-x" data-ph-removeall="' + id + '" aria-label="Retirer ' + escapeHtml(person.Name) + ' de la sélection">✕</button></span>';
+                    html += '<div class="pp-pchips">' + order.map(function(x) {
+                        var note = [x.count < files.length ? x.count + ' sur ' + files.length : '', x.inherited ? 'hérité' : ''].filter(Boolean).join(' · ');
+                        return '<span class="pp-pchip' + (x.inherited ? ' ro' : '') + '"><span>' + avatar(x.person) + '<span>' + escapeHtml(x.person.Name) + (note ? ' <small>' + note + '</small>' : '') + '</span></span>'
+                            + '<button type="button" class="pp-pchip-x" data-ph-removeall="' + escapeHtml(x.person.Name) + '" aria-label="Retirer ' + escapeHtml(x.person.Name) + ' de la sélection">✕</button></span>';
                     }).join('') + '</div>';
                 }
                 html += adder('sel', 'ppPhAddSel');
                 if (files.length === 1) { html += editRow(typedKey('media', files[0].Key)); }
+                html += takenOffChips(takenOff(files), files.length);
                 if (files.some(function(x) { return x.IsLocked; })) { html += '<span class="pp-ph-note warn">Un fichier verrouillé dans Jellyfin ne recevra pas les personnes.</span>'; }
                 dock.innerHTML = html;
                 if (focused) { var again = dock.querySelector('[data-ph-focus="' + focused + '"]'); if (again) { again.focus(); } }
@@ -1892,7 +2016,14 @@
             }
 
             function phAddPerson(scope, personId) {
+                var name = (byId(personId) || {}).Name, above = {};
+                if (scope === 'sel') { selectedFiles().forEach(function(f) { above[typedKey('media', f.Key)] = fileAbove(f); }); }
                 var changed = targets(scope).filter(function(tk) {
+                    // Someone taken off who comes from elsewhere only needs to be brought back
+                    if (scope === 'sel' && isExcluded(tk, name)) {
+                        restore(tk, name);
+                        if (above[tk].some(function(m) { return m.key === identity(name); })) { return true; }
+                    }
                     var job = scope === 'album' ? nextFreeJob(episodeCast[tk], personId) : (heldJobs(episodeCast[tk], personId).length ? null : 'Actor');
                     if (!job) { return false; }
                     episodeCast[tk] = episodeCast[tk] || [];
@@ -1910,6 +2041,17 @@
             function editedKey(inDock) {
                 if (inDock) { var files = selectedFiles(); return files.length === 1 ? typedKey('media', files[0].Key) : null; }
                 return targets('album')[0] || null;
+            }
+
+            // Takes a person off a selected file: their own entries go, and what gives them from elsewhere is refused there
+            function takeOff(file, name) {
+                var tk = typedKey('media', file.Key), k = identity(name);
+                var entries = ownEntries(tk), left = entries.filter(function(c) { return identity(personOf(c).Name) !== k; });
+                var given = fileAbove(file).some(function(m) { return m.key === k; }) && !isExcluded(tk, name);
+                if (left.length === entries.length && !given) { return null; }
+                if (entries.length) { episodeCast[tk] = left; }
+                if (given) { exclude(tk, name); }
+                return tk;
             }
 
             function openAlbum(id) {
@@ -1934,7 +2076,7 @@
 
             function onPhotoClick(e) {
                 var inDock = !!e.target.closest('#ppPhDock');
-                var t = e.target.closest('[data-ph-person],[data-ph-open],[data-ph-file],[data-ph-edit],[data-ph-remove],[data-ph-removeall],[data-ph-filter],[data-ph-morealbums],[data-ph-more],[data-ph-all],[data-ph-clear],[data-ph-retry]');
+                var t = e.target.closest('[data-ph-person],[data-ph-open],[data-ph-file],[data-ph-edit],[data-ph-remove],[data-ph-removeall],[data-ph-exclude],[data-ph-restore],[data-ph-filter],[data-ph-morealbums],[data-ph-more],[data-ph-all],[data-ph-clear],[data-ph-retry]');
                 if (!t) { return; }
                 if (t.hasAttribute('data-ph-person')) {
                     phAddPerson(t.closest('.pp-ph-add').querySelector('[data-ph-add]').getAttribute('data-ph-add'), t.getAttribute('data-ph-person'));
@@ -1944,15 +2086,23 @@
                 else if (t.hasAttribute('data-ph-remove')) {
                     var tk = editedKey(inDock);
                     if (!tk) { return; }
-                    episodeCast[tk].splice(parseInt(t.getAttribute('data-ph-remove'), 10), 1);
+                    var gone = episodeCast[tk].splice(parseInt(t.getAttribute('data-ph-remove'), 10), 1)[0];
+                    // Their last job on a file: they leave the file, so what gives them from elsewhere is refused there too
+                    if (inDock && gone && !heldJobs(episodeCast[tk], gone.PersonId).length) { takeOff(selectedFiles()[0], personOf(gone).Name); }
                     phEdit = null;
                     markEpDirty([tk]);
                     renderPhotos();
-                } else if (t.hasAttribute('data-ph-removeall')) {
-                    var id = t.getAttribute('data-ph-removeall');
-                    var changed = targets('sel').filter(function(k) { return heldJobs(episodeCast[k], id).length; });
-                    changed.forEach(function(k) { episodeCast[k] = episodeCast[k].filter(function(c) { return c.PersonId !== id; }); });
+                } else if (t.hasAttribute('data-ph-removeall') || t.hasAttribute('data-ph-exclude')) {
+                    var name = t.getAttribute(t.hasAttribute('data-ph-exclude') ? 'data-ph-exclude' : 'data-ph-removeall');
+                    var changed = selectedFiles().map(function(f) { return takeOff(f, name); }).filter(Boolean);
+                    phEdit = null;
                     markEpDirty(changed);
+                    renderPhotos();
+                } else if (t.hasAttribute('data-ph-restore')) {
+                    var back = t.getAttribute('data-ph-restore');
+                    var restored = targets('sel').filter(function(k) { return isExcluded(k, back); });
+                    restored.forEach(function(k) { restore(k, back); });
+                    markEpDirty(restored);
                     renderPhotos();
                 } else if (t.hasAttribute('data-ph-filter')) { phFilter = t.getAttribute('data-ph-filter'); phShown = 120; renderPhotos(); }
                 else if (t.hasAttribute('data-ph-morealbums')) { phShown += 120; renderPhotos(); }
@@ -2200,6 +2350,7 @@
                         ? plural(result.Queued, 'épisode', 'épisodes') + ' en cours de mise à jour par Jellyfin' + (result.Missing ? ' (dont ' + plural(result.Missing, 'manquant', 'manquants') + ')' : '') + '. Quelques instants suffisent, en arrière-plan.'
                         : 'Aucun épisode de la médiathèque n\'est concerné par ces changements.';
                     qs('#ppApplyBtn').hidden = true;
+                    if (scope !== 'episodes' && result.Queued) { setTimeout(refreshSources, 6000); }
                     qs('#ppApplyLater').textContent = 'Fermer';   // nothing left to postpone
                 }, function() {
                     qs('#ppApplyText').textContent = 'La mise à jour n\'a pas pu être lancée.';
@@ -2237,16 +2388,13 @@
                 }
                 if (dirtyEp) {
                     steps = steps.then(function() {
-                        var episodes = Object.keys(episodeCast).filter(function(k) { return episodeCast[k].length; }).map(function(k) { return { Type: typeOf(k), Key: keyOf(k), Cascade: !!cascadeMap[k], Cast: episodeCast[k] }; });
+                        var keys = Object.keys(episodeCast);
+                        Object.keys(excluded).forEach(function(k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
+                        var episodes = keys.filter(function(k) { return castCount(k) || (excluded[k] || []).length; })
+                            .map(function(k) { return { Type: typeOf(k), Key: keyOf(k), Cascade: !!cascadeMap[k], Cast: episodeCast[k] || [], Excluded: excluded[k] || [] }; });
                         return putJson('CustomMetadata/People/EpisodeCast', { Version: 1, Episodes: episodes });
                     }).then(function(saved) {
-                        episodeCast = {};
-                        cascadeMap = {};
-                        (saved.Episodes || []).forEach(function(entry) {
-                            var tk = typedKey(entry.Type || 'episode', entry.Key);
-                            episodeCast[tk] = (entry.Cast || []).map(function(c) { return { PersonId: c.PersonId, Role: c.Role || '', Type: c.Type || 'Actor' }; });
-                            if (entry.Cascade) { cascadeMap[tk] = true; }
-                        });
+                        readCasts(saved);
                         dirtyEp = false;
                     });
                 }

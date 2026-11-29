@@ -1,10 +1,12 @@
 // The « Photos » view of the People screen's « Distribution » tab, on a real Jellyfin: browsing the albums, linking people to
 // albums and to several photos at once (folders and files WITHOUT any identifier included), saving, applying, and what the
-// server then answers for each element.
+// server then answers for each element. Then people taken off files that an album gives them, and an album that follows its
+// episode: one chip per person, and the pictures of the people the episode's source names (fake API on port 8769).
 // node people-photos-real.mjs <url> <out_dir> <host_media_dir>
 // <host_media_dir> is the folder the container mounts as /media. Own media (ffmpeg), library and people; the configuration,
 // the people directory and the People screen's casts are put back at the end.
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
@@ -12,6 +14,9 @@ import { chromium } from 'playwright';
 const [url = 'http://localhost:8097', out = '/tmp/people-photos-shots', media = path.join(process.env.HOME, '.cache/cm-ui-test/media')] = process.argv.slice(2);
 const AUTH = 'MediaBrowser Client="ui-test", Device="cli", DeviceId="cm-people-photos", Version="1.0"';
 const LIBRARY = 'Albums à relier (test)';
+const SHOWS = 'Épisodes à relier (test)', LINKED = 'Albums d\'épisodes (test)';
+const ROOT2 = path.join(media, 'people-episode-test');
+const API_HOST = '172.17.0.1', API_PORT = 8769, API = `http://${API_HOST}:${API_PORT}`;
 const ROOT = path.join(media, 'people-photos-test');
 const P = '#CustomMetadataPeoplePage';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -32,6 +37,21 @@ picture(`${ROOT}/${LONG}/IMG_2400.jpg`, '6fb54a');
 // more than one page of files
 for (let i = 0; i < 125; i++) picture(`${ROOT}/Grand album/IMG_${3000 + i}.jpg`, (0x305070 + i * 977).toString(16));
 picture(`${ROOT}/à la racine.jpg`, '808080');
+
+fs.rmSync(ROOT2, { recursive: true, force: true });
+video(`${ROOT2}/shows/Tournages {ep-serie}/Season 01/Tournages S01E01 {ep-e1}.mp4`);
+picture(`${ROOT2}/photos/Plateau/Jour un {ep-e1}/a.jpg`, '3f8f8f');
+picture(`${ROOT2}/photos/Plateau/Jour un {ep-e1}/b.jpg`, '8f3f5f');
+picture(`${out}/face.jpg`, 'd0a040');
+const server = http.createServer((req, res) => {
+    const p = decodeURIComponent(req.url.split('?')[0]);
+    if (p.startsWith('/img/')) { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return res.end(fs.readFileSync(`${out}/face.jpg`)); }
+    const body = p === '/videos/e1' ? { id: 'e1', title: 'Jour un', indexNumber: 1, cast: [{ name: 'Alice Martin', image: `${API}/img/a.jpg` }, { name: 'Bruno Seul', image: `${API}/img/b.jpg` }, { name: 'chloe petit' }] }
+        : p === '/series/serie' ? { title: 'Tournages' } : null;
+    res.writeHead(body ? 200 : 404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(body || {}));
+});
+await new Promise(r => server.listen(API_PORT, API_HOST, r));
 
 const login = await (await fetch(`${url}/Users/AuthenticateByName`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: AUTH }, body: JSON.stringify({ Username: 'admin', Pw: 'admin' }) })).json();
 const H = { 'Content-Type': 'application/json', Authorization: `${AUTH}, Token="${login.AccessToken}"` };
@@ -158,6 +178,39 @@ try {
         check('server: the video, also in Jellyfin\'s cast', (await linked('phare.mp4')) === 'Alice,David' && (await jellyfin('phare.mp4')) === 'Alice,David', [await linked('phare.mp4'), await jellyfin('phare.mp4')]);
         check('server: another album untouched', (await linked('IMG_2300.jpg')) === '');
 
+        // ---- taking off a file someone an album above gives -------------------------------------------------------------
+        const off = () => page.locator(`${P} #ppPhDock .pp-off`);
+        const tilePeople = async name => (await file(name).locator('.pp-stack').getAttribute('title').catch(() => '')) || '';
+        await file('IMG_2101.jpg').click();
+        await page.locator(`${P} #ppPhDock [data-ph-exclude="Alice Martin"]`).click();
+        check('one photo: the inherited person leaves it, and can be brought back', (await off().innerText()).includes('Alice Martin') && !(await tilePeople('IMG_2101.jpg')).includes('Alice') && (await tilePeople('IMG_2102.jpg')).includes('Alice'));
+        await shot('2b-taken-off-1440');
+        await page.click(`${P} [data-ph-clear]`);
+        for (const name of ['IMG_2102.jpg', 'IMG_2104.jpg', 'phare.mp4']) await file(name).click();
+        await page.locator(`${P} #ppPhDock .pp-pchip`, { hasText: 'Alice' }).locator('[data-ph-removeall]').click();
+        check('several files: the inherited person leaves them all', (await off().innerText()).includes('3 sur 3'), await off().innerText());
+        await shot('2c-taken-off-several-1440');
+        await page.setViewportSize({ width: 412, height: 880 }); await shot('2d-taken-off-mobile');
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.click(`${P} [data-ph-clear]`);
+        await save();
+        const taken = (await api('GET', '/CustomMetadata/People/EpisodeCast')).Episodes.filter(e => (e.Excluded || []).length);
+        check('saved: who is taken off, by directory identifier', taken.length === 4 && taken.every(e => e.Excluded.join() === 'id:pal001'), taken);
+        await apply();
+        check('server: taken off those files only', (await linked('IMG_2101.jpg')) === 'Chloé,Emma' && (await linked('IMG_2102.jpg')) === '' && (await linked('IMG_2103.jpg')) === 'Alice,Chloé' && (await linked(`/${SEA}`)) === 'Alice,Bastien',
+            [await linked('IMG_2101.jpg'), await linked('IMG_2102.jpg'), await linked('IMG_2103.jpg'), await linked(`/${SEA}`)]);
+        check('server: the video loses the person, also in Jellyfin\'s cast', (await linked('phare.mp4')) === 'David' && (await jellyfin('phare.mp4')) === 'David', [await linked('phare.mp4'), await jellyfin('phare.mp4')]);
+        await file('IMG_2102.jpg').click();
+        await page.locator(`${P} #ppPhDock [data-ph-restore="Alice Martin"]`).click();
+        check('bringing back: the chip returns', (await page.locator(`${P} #ppPhDock [data-ph-exclude="Alice Martin"]`).count()) === 1 && (await off().count()) === 0);
+        await page.click(`${P} [data-ph-clear]`);
+        await file('phare.mp4').click(); await add('#ppPhAddSel', 'Alice'); await page.click(`${P} [data-ph-clear]`);
+        await save();
+        const back = (await api('GET', '/CustomMetadata/People/EpisodeCast')).Episodes.filter(e => e.Type === 'media');
+        check('adding someone taken off brings them back, without typing them on the file', back.every(e => !e.Cast.some(c => c.PersonId === 'pal001')) && back.filter(e => (e.Excluded || []).length).length === 2, back);
+        await apply();
+        check('server: brought back', (await linked('IMG_2102.jpg')) === 'Alice' && (await linked('phare.mp4')) === 'Alice,David' && (await jellyfin('phare.mp4')) === 'Alice,David', [await linked('IMG_2102.jpg'), await linked('phare.mp4'), await jellyfin('phare.mp4')]);
+
         await page.click(`${P} #ppPhotos .pp-crumb [data-ph-open=""]`);
         await page.waitForTimeout(1500);
         check('top: an album whose people are only inside says so', (await card('Grand album').innerText()).includes('Aucune personne'));
@@ -206,6 +259,46 @@ try {
         await page.setViewportSize({ width: 412, height: 880 }); await page.click(`${P} #ppPhotos .pp-crumb [data-ph-open=""]`); await card(TOP).waitFor(); await page.waitForTimeout(1200);
         await shot('9-albums-mobile');
         await page.setViewportSize({ width: 1920, height: 1080 }); await page.waitForTimeout(800); await shot('10-albums-1920');
+        // ---- an album that follows its episode -------------------------------------------------------------------------
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const config = await api('GET', `/Plugins/${plugin.Id}/Configuration`);
+        config.Sources = config.Sources.filter(s => s.Prefix !== 'ep');
+        config.Sources.push({ Name: 'Épisodes (test)', Prefix: 'ep', SourceType: 'Api', Enabled: true, BaseUrl: API, ContentVideo: true, ContentAlbums: false, MaxRetries: 0, LinkEpisodeAlbums: true, SyncEpisodeAlbums: true });
+        await api('POST', `/Plugins/${plugin.Id}/Configuration`, { ...config, EnableImages: true, EnableCache: false });
+        // two of the three are in the directory, with a picture of their own
+        await api('PUT', '/CustomMetadata/People', { Version: 1, People: names.map((Name, i) => ({ Id: ids[i], Name, ...(i === 0 || i === 2 ? { Photo: `${API}/img/directory-${i}.jpg` } : {}) })) });
+        await api('PUT', '/CustomMetadata/People/EpisodeCast', { Version: 1, Episodes: [] });
+        for (const [name, type, dir, options] of [[SHOWS, 'tvshows', 'shows', {}], [LINKED, 'homevideos', 'photos', { EnablePhotos: true }]]) {
+            try { await api('DELETE', `/Library/VirtualFolders?name=${encodeURIComponent(name)}&refreshLibrary=true`); await idle(); } catch { /* not there */ }
+            await api('POST', `/Library/VirtualFolders?name=${encodeURIComponent(name)}&collectionType=${type}&refreshLibrary=true`, { LibraryOptions: { ...options, EnableRealtimeMonitor: false, PathInfos: [{ Path: `/media/people-episode-test/${dir}` }] } });
+            await idle();
+        }
+        const linkedItems = (await api('GET', `/Items?userId=${login.User.Id}&Recursive=true&IncludeItemTypes=PhotoAlbum,Folder&Fields=Path`)).Items.filter(i => (i.Path || '').includes('people-episode-test'));
+        const day = linkedItems.find(i => i.Path.endsWith('Jour un {ep-e1}')), set = linkedItems.find(i => i.Path.endsWith('/Plateau'));
+        const setKey = (await api('GET', '/CustomMetadata/People/Albums')).find(a => a.Id === set.Id).Key;
+        await api('PUT', '/CustomMetadata/People/EpisodeCast', { Version: 1, Episodes: [{ Type: 'album', Key: setKey, Cascade: true, Cast: [{ PersonId: 'pal001', Role: '', Type: 'Actor' }] }] });
+        await api('POST', '/CustomMetadata/People/Apply', { AlbumKeys: [setKey] });
+        const record = async () => api('GET', `/CustomMetadata/AlbumCast/Item/${day.Id}`);
+        let members = [];
+        for (let i = 0; i < 30 && members.length < 3; i++) { await sleep(2000); members = await record(); }
+        await sleep(4000); members = await record();
+        check('episode album: each person once, spelt as in the directory', members.map(m => m.Name).sort().join() === 'Alice Martin,Bruno Seul,Chloé Petit', members);
+        check('episode album: the directory\'s picture, else the source\'s', members.every(m => m.Image) && members.find(m => m.Name === 'Alice Martin').Image.startsWith('CustomMetadata/') && members.find(m => m.Name === 'Bruno Seul').Image.startsWith('Items/'), members);
+
+        await page.reload();
+        await page.waitForSelector(`${P} [data-pp-tab="episodes"]`, { timeout: 20000 }); await page.waitForTimeout(1500);
+        await page.click(`${P} [data-pp-tab="episodes"]`); await page.click(`${P} [data-pp-kind="photos"]`);
+        await card('Plateau').click(); await card('Jour un').click(); await file('a.jpg').waitFor(); await page.waitForTimeout(2000);
+        const chips = await page.locator(`${P} .pp-panel .pp-pchip`).allInnerTexts();
+        check('episode album: one chip per person, with both origins', chips.length === 3 && chips.some(c => c.replace(/\s+/g, ' ').includes('Alice Martin vient de « Plateau » et de la source')), chips);
+        const pictures = await page.$$eval(`${P} .pp-panel .pp-pchip .pp-avatar img`, all => all.map(i => i.complete && i.naturalWidth > 0));
+        check('episode album: every person has their picture', pictures.length === 3 && pictures.every(Boolean), pictures);
+        await shot('11-episode-album-1440');
+        await file('a.jpg').click();
+        await page.locator(`${P} #ppPhDock [data-ph-exclude="Alice Martin"]`).click();
+        await save(); await apply();
+        const ofPhoto = async name => { const found = (await api('GET', `/Items?userId=${login.User.Id}&ParentId=${day.Id}&Fields=Path`)).Items.find(i => i.Path.endsWith(name)); return (await api('GET', `/CustomMetadata/AlbumCast/Item/${found.Id}`)).map(m => m.Name).join(); };
+        check('episode album: a person taken off one photo stays on the other and on the album', (await ofPhoto('a.jpg')) === '' && (await ofPhoto('b.jpg')) === 'Alice Martin' && (await record()).length === 3, [await ofPhoto('a.jpg'), await ofPhoto('b.jpg')]);
         check('no script error', errors.length === 0, errors);
     } finally {
         await browser.close();
@@ -214,8 +307,12 @@ try {
     await api('PUT', '/CustomMetadata/People', directory);
     await api('PUT', '/CustomMetadata/People/EpisodeCast', casts);
     await api('POST', `/Plugins/${plugin.Id}/Configuration`, saved);
-    try { await api('DELETE', `/Library/VirtualFolders?name=${encodeURIComponent(LIBRARY)}&refreshLibrary=true`); } catch { /* not created */ }
+    for (const name of [LIBRARY, SHOWS, LINKED]) {
+        try { await api('DELETE', `/Library/VirtualFolders?name=${encodeURIComponent(name)}&refreshLibrary=true`); } catch { /* not created */ }
+    }
     fs.rmSync(ROOT, { recursive: true, force: true });
+    fs.rmSync(ROOT2, { recursive: true, force: true });
+    server.close();
 }
 console.log(`\n${passed} PASS, ${failed} FAIL`);
 process.exit(failed ? 1 : 0);

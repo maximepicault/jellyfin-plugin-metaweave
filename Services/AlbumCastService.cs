@@ -60,9 +60,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>
         /// The people of one album, photo or video, each once per job. Complete = false when an API source that had to be asked
         /// did not answer: the list may then miss people who are still linked. <paramref name="fromSource"/> receives the keys of
-        /// those a source links, whether or not the People screen links them too.
+        /// those a source links, whether or not the People screen links them too; <paramref name="takenOff"/> those of them
+        /// that the People screen takes off this element.
         /// </summary>
-        public async Task<(List<CastMember> Members, bool Complete)> ResolveAsync(BaseItem item, CancellationToken cancellationToken, ISet<string> fromSource = null, Episode followed = null)
+        public async Task<(List<CastMember> Members, bool Complete)> ResolveAsync(BaseItem item, CancellationToken cancellationToken, ISet<string> fromSource = null, Episode followed = null, ICollection<CastMember> takenOff = null)
         {
             var result = new List<CastMember>();
             var complete = true;
@@ -75,21 +76,27 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             void Add(IEnumerable<CastMember> members, bool source = false)
             {
-                foreach (var member in members ?? Enumerable.Empty<CastMember>())
+                foreach (var given in members ?? Enumerable.Empty<CastMember>())
                 {
-                    if (string.IsNullOrWhiteSpace(member?.Name))
+                    if (string.IsNullOrWhiteSpace(given?.Name))
                     {
                         continue;
                     }
 
+                    var member = source ? AsInDirectory(given) : given;
                     if (source)
                     {
                         fromSource?.Add(Key(member));
                     }
 
-                    if (!result.Any(r => Key(r) == Key(member)))
+                    var held = result.FindIndex(r => Key(r) == Key(member));
+                    if (held < 0)
                     {
                         result.Add(member);
+                    }
+                    else if (string.IsNullOrEmpty(result[held].Image) && !string.IsNullOrEmpty(member.Image))
+                    {
+                        result[held] = Copy(result[held], result[held].Name, member.Image);
                     }
                 }
             }
@@ -174,7 +181,48 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 Add(_people.ResolveCast(_overlay.GetCascading("album", keys)));
             }
 
+            var excluded = ExcludedNames(item);
+            if (excluded.Count > 0)
+            {
+                // Whatever gives them (an album above, a source), they are not on this element; typed on it, they are
+                var typed = _people.ResolveCast(_overlay.Get(album ? "album" : "media", AlbumCatalog.ScreenKeys(item))).Select(Key).ToHashSet();
+                foreach (var member in result.Where(m => excluded.Contains(PeopleStore.NormalizeName(m.Name)) && !typed.Contains(Key(m))).ToList())
+                {
+                    result.Remove(member);
+                    if (fromSource != null && fromSource.Remove(Key(member)))
+                    {
+                        takenOff?.Add(member);
+                    }
+                }
+            }
+
             return (result, complete);
+        }
+
+        /// <summary>The comparable names of the people taken off an element on the People screen</summary>
+        private HashSet<string> ExcludedNames(BaseItem item)
+            => _overlay.GetExcluded(SourceRefreshService.IsAlbum(item) ? "album" : "media", AlbumCatalog.ScreenKeys(item))
+                .Select(t => t.StartsWith("id:", StringComparison.OrdinalIgnoreCase) ? _people.Find(t.Substring(3))?.Name
+                    : t.StartsWith("name:", StringComparison.OrdinalIgnoreCase) ? t.Substring(5) : null)
+                .Select(PeopleStore.NormalizeName)
+                .Where(n => n.Length > 0)
+                .ToHashSet(StringComparer.Ordinal);
+
+        private static CastMember Copy(CastMember member, string name, string image)
+            => new CastMember { Name = name, Role = member.Role, Type = member.Type, Order = member.Order, Image = image };
+
+        // Someone a source names who is also in the directory is that person: one spelling, and the directory's picture
+        // (the source's when it has none). The source's own object is left as it is: it may be a cached answer.
+        private CastMember AsInDirectory(CastMember member)
+        {
+            var person = _people.FindByName(member.Name);
+            if (person == null)
+            {
+                return member;
+            }
+
+            var photo = _people.JellyfinPhotoUrl(person.Photo);
+            return Copy(member, person.Name, string.IsNullOrEmpty(photo) ? member.Image : photo);
         }
 
         // The episode's cast as Jellyfin holds it, each with the picture of Jellyfin's person when there is one
@@ -197,7 +245,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         /// <summary>True when the People screen may link this element although nothing in its path or ids says it is ours</summary>
         private bool LinkedByScreen(BaseItem item)
-            => ScreenCascades() || _overlay.Get(SourceRefreshService.IsAlbum(item) ? "album" : "media", AlbumCatalog.ScreenKeys(item)).Count > 0;
+            => ScreenCascades() || _overlay.Get(SourceRefreshService.IsAlbum(item) ? "album" : "media", AlbumCatalog.ScreenKeys(item)).Count > 0
+                || ExcludedNames(item).Count > 0;
 
         internal static string Key(CastMember member) => (member.Name ?? string.Empty).Trim().ToLowerInvariant() + "|" + CastMapper.ToPersonInfo(member).Type;
 
@@ -222,19 +271,24 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 }
 
                 var fromSource = new HashSet<string>(StringComparer.Ordinal);
-                var (members, complete) = await ResolveAsync(item, cancellationToken, fromSource, followed);
+                var takenOff = new List<CastMember>();
+                var (members, complete) = await ResolveAsync(item, cancellationToken, fromSource, followed, takenOff);
                 if (!complete && known != null)
                 {
                     // A source that does not answer takes nobody away: the links already known stay until it answers
-                    members.AddRange(known.Members.Where(k => !members.Any(m => Key(m) == Key(k))));
-                    fromSource.UnionWith(known.FromSource ?? new List<string>());
+                    var excluded = ExcludedNames(item);
+                    var kept = known.Members.Where(k => !excluded.Contains(PeopleStore.NormalizeName(k.Name)) && !members.Any(m => Key(m) == Key(k))).ToList();
+                    members.AddRange(kept);
+                    fromSource.UnionWith((known.FromSource ?? new List<string>()).Where(key => kept.Any(k => Key(k) == key)));
+                    takenOff.AddRange((known.TakenOff ?? new List<CastMember>()).Where(k => excluded.Contains(PeopleStore.NormalizeName(k.Name)) && !takenOff.Any(m => Key(m) == Key(k))));
                     _logger.LogWarning("👥 [ALBUM CAST] ⚠️ A source did not answer for '{Name}': its known people are kept", item.Name);
                 }
 
                 var record = new AlbumCastRecord
                 {
                     Members = members.Select((m, i) => new CastMember { Name = m.Name.Trim(), Role = m.Role, Type = CastMapper.ToPersonInfo(m).Type.ToString(), Order = i, Image = Reachable(m.Image) }).ToList(),
-                    FromSource = fromSource.OrderBy(k => k, StringComparer.Ordinal).ToList()
+                    FromSource = fromSource.OrderBy(k => k, StringComparer.Ordinal).ToList(),
+                    TakenOff = takenOff.Select(m => new CastMember { Name = m.Name.Trim(), Role = m.Role, Type = CastMapper.ToPersonInfo(m).Type.ToString(), Image = Reachable(m.Image) }).ToList()
                 };
 
                 if (item.SupportsPeople)
@@ -268,6 +322,21 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             {
                 _logger.LogWarning(ex, "👥 [ALBUM CAST] ⚠️ Cannot set the people of '{Name}': {Message}", item.Name, ex.Message);
             }
+        }
+
+        /// <summary>The albums, photos and videos whose recorded people include one of these people of the directory</summary>
+        public List<BaseItem> ItemsNaming(IEnumerable<string> personIds)
+        {
+            var names = (personIds ?? Enumerable.Empty<string>()).Select(id => PeopleStore.NormalizeName(_people.Find(id?.Trim())?.Name)).Where(n => n.Length > 0).ToHashSet();
+            if (names.Count == 0)
+            {
+                return new List<BaseItem>();
+            }
+
+            return _store.All().Where(x => x.Record.Members.Any(m => names.Contains(PeopleStore.NormalizeName(m.Name))))
+                .Select(x => _library.GetItemById<BaseItem>(x.ItemId))
+                .Where(i => i != null)
+                .ToList();
         }
 
         /// <summary>A photo uploaded to the plugin is addressed from the server itself: a browser needs the relative address</summary>

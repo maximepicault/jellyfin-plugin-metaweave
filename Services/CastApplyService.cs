@@ -121,7 +121,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             foreach (var entry in _overlay.Load().Episodes)
             {
                 var key = CastOverlayStore.TypedKey(entry.Type, entry.Key);
-                if (everything || keys.Contains(key) || Touches(entry.Cast))
+                if (everything || keys.Contains(key) || Touches(entry.Cast)
+                    || (entry.Excluded?.Any(t => t.StartsWith("id:", StringComparison.OrdinalIgnoreCase) && persons.Contains(t.Substring(3))) ?? false))
                 {
                     result.Add(key);
                 }
@@ -173,8 +174,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             _ = System.Threading.Tasks.Task.Run(() => SyncPersonItemsAsync(personIds, System.Threading.CancellationToken.None));
 
             var wanted = AffectedKeys(request);
+            // A source's people take the directory's name and picture: those elements follow a changed person too
+            var naming = _albumCast.ItemsNaming(personIds);
             var result = new CastApplyResult();
-            if (wanted.Count == 0)
+            if (wanted.Count == 0 && naming.Count == 0)
             {
                 return result;
             }
@@ -210,6 +213,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
 
             var albumItems = AlbumItems(wanted);
+            var reached = albumItems.Select(a => a.Id).ToHashSet();
+            albumItems.AddRange(naming.Where(i => reached.Add(i.Id)));
             result.Queued = episodes.Count + direct.Count + albumItems.Count;
             result.Missing = episodes.Count(e => e.IsVirtualItem);
             if (albumItems.Count > 0)

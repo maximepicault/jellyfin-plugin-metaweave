@@ -215,6 +215,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             foreach (var episode in (file.Episodes ?? new System.Collections.Generic.List<EpisodeCastEntry>()).Where(e => e != null))
             {
                 episode.Cast = (episode.Cast ?? new System.Collections.Generic.List<LocalCastEntry>()).Where(c => _people.Find(c?.PersonId) != null).ToList();
+                episode.Excluded = (episode.Excluded ?? new System.Collections.Generic.List<string>())
+                    .Where(t => t != null && (t.StartsWith("name:", System.StringComparison.OrdinalIgnoreCase)
+                        || (t.StartsWith("id:", System.StringComparison.OrdinalIgnoreCase) && _people.Find(t.Substring(3)) != null)))
+                    .ToList();
             }
 
             var saved = _overlay.Save(file);
@@ -283,7 +287,22 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             var overlayChanged = false;
             foreach (var entry in overlay.Episodes ?? new System.Collections.Generic.List<EpisodeCastEntry>())
             {
-                if (entry != null && Rename(entry.Cast))
+                if (entry == null)
+                {
+                    continue;
+                }
+
+                var renamed = Rename(entry.Cast);
+                for (var i = 0; i < (entry.Excluded?.Count ?? 0); i++)
+                {
+                    if (string.Equals(entry.Excluded[i], "id:" + remove.Id, System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        entry.Excluded[i] = "id:" + keep.Id;
+                        renamed = true;
+                    }
+                }
+
+                if (renamed)
                 {
                     overlayChanged = true;
                     result.Casts++;
