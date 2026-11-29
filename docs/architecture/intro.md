@@ -2,7 +2,7 @@
 
 > Read it when touching `IntroService`, `IntroDetector`, `IntroMatcher`, `IntroStore`, `IntroSegmentProvider`, `IntroController` or `Configuration/intros.html`. `CLAUDE.md` still holds the rules that apply everywhere.
 
-An **intro** is a named clip (a studio logo, an opening) used by any number of series or seasons, or by all series. The plugin finds it in their episodes and gives Jellyfin `Intro` **media segments** (skip button or automatic skip, according to each user's playback settings). **Video files are never modified.** The clip is cut out of an episode, or sent as a file, from the « Intros » page. Removing the intro from an episode's file is not built.
+An **intro** is a named clip (a studio logo, an opening) used by any number of series or seasons, or by all series. The plugin finds it in their episodes and gives Jellyfin `Intro` **media segments** (skip button or automatic skip, according to each user's playback settings). The clip is cut out of an episode, or sent as a file, from the « Intros » page. Finding intros never touches a video file; only an asked-for cut does (« Cutting the file » below).
 
 It does not depend on tags or sources: any episode with a local file is covered.
 
@@ -64,8 +64,25 @@ Maintainer's choices on mockups: cards then episodes, clip cut out of an episode
 
 **The page's player** (`createPlayer`) reads the file directly (`Videos/{id}/stream?static=true`) when container and codecs suit a browser; else, or on a playback error, it asks Jellyfin for a converted stream (`stream.mp4`, `StartTimeTicks`, no stream copy). Such a stream cannot be searched: a jump outside what is buffered restarts it, the episode time is the offset plus the video's own, and the previous conversion is stopped (`DELETE Videos/ActiveEncodings`, also when the player closes). It has no native controls: their timeline would be wrong on a converted stream.
 
+## Cutting the file (`CutService`, `EpisodeCutter`, `CutMath`, `CutStore`)
+
+Maintainer's choices: both methods offered at each cut, the original kept until validated, one episode at a time. It is the plugin's only write to a media file, always on an administrator's request.
+
+- **Plan** (`CutService.PrepareAsync`, nothing written): refusals (not a local MKV/MP4/M4V/MOV/WebM file, symlink, a cut already waiting, a leftover `.intro-original`, being played, folder not writable, less than 1 s removed or 10 s left, not enough free space) and, per method, what would really be removed. Half a second from an end of the video counts as that end.
+- **Fast** (stream copy): removes from the first keyframe after the start to the last keyframe before the end, so nothing outside the passage is lost; some of it stays. ffconcat of the file with itself: `outpoint` just before the first keyframe's **decoding** time (else two extra frames are copied), `duration` set to the removal's start (else timestamps overlap), `inpoint` on the second keyframe. Verified frame by frame.
+- **Precise**: two inputs (`-t start`, `-ss end`) joined by the `concat` filter and encoded again (x264 CRF 17, x265 CRF 19 or SVT-AV1 like the source; audio in its own format, DTS/TrueHD to FLAC). Refused on HDR / Dolby Vision (colours would suffer) and WebM.
+- Text subtitles (embedded, and `.srt/.ass/.ssa/.vtt` beside the video) are moved by `CutMath`; bitmap ones are cut by ffmpeg through the concat input; chapters are rewritten; attachments kept; an embedded cover is kept in MKV only.
+- The new file is written as `<name>.intro-cut`, **verified** (length, sound tracks, decoding around the junction), then swapped in under the same name (so the Jellyfin item, watched state included, stays); the original becomes `<name>.intro-original`, ignored by Jellyfin. A record is saved as `swapping` before the renames: `Recover` at start-up puts the original back after an interrupted one.
+- After a swap or a restore: the item is refreshed (probe), its seek pictures (trickplay) deleted for the next task to redo, and `RunSegmentPluginProviders(…, forceOverwrite: true)` (every provider's segments referred to the former file). Results of the other intros are computed again since the file changed.
+- **Restore** refuses when the file at the video's name is not the one the plugin wrote (size). **Validate** deletes the originals. A validated record stays in `cuts.json`: source chapters (`ChapterService`) refer to the former video and are moved by `CutStore.Move` while the file keeps its size.
+- Not handled: Jellyfin's resume positions are not moved; a torrent or hard link on the file does not follow; metadata of other tools beside the file (`.nfo`, thumbnails) is left as it is.
+
+REST (`IntroCutController`, `CustomMetadata/Intros/FileCut`, administrators): `GET` (job + waiting cuts), `GET Plan?episodeId=&start=&end=`, `POST {EpisodeId, Start, End, Mode: fast|precise}`, `POST Cancel`, `POST {id}/Restore`, `POST {id}/Validate`. Page: « Couper du fichier… » in a row's editor, third sub-tab « Fichiers coupés ». Logs: `✂️ [CUT]`.
+
 ## Test
 
 `python3 tools/ui-test/intro-real.py <url> <host_media_dir>` against the test bench (ffmpeg on the host): generated series (`intro_gen.py`), REST, Jellyfin segments and its segment task, a 3 s clip on harder files; removes what it added.
 
 `node tools/ui-test/intro-ui-real.mjs <url> <out_dir> <host_media_dir>`: the page in jellyfin-web with real clicks (both tabs, cut, direct and converted playback, corrections, search and sharing of a logo, file upload, three widths); its media come from `intro-media.py`. Logs: `⏭️ [INTRO]`.
+
+`python3 tools/ui-test/intro-cut-real.py <url> <host_media_dir>`: cuts generated MKV and MP4 episodes with both methods and compares the files on disk with their originals (frames, sound tracks, subtitles, chapters, restore byte for byte, validate, refusals, cancel).

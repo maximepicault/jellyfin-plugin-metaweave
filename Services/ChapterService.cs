@@ -29,9 +29,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly ILibraryManager _library;
         private readonly IChapterManager _chapters;
         private readonly ILogger<ChapterService> _logger;
+        private readonly CutStore _cuts;
 
-        public ChapterService(ILibraryManager library, IChapterManager chapters, ILogger<ChapterService> logger)
+        public ChapterService(ILibraryManager library, IChapterManager chapters, CutStore cuts, ILogger<ChapterService> logger)
         {
+            _cuts = cuts;
             _library = library;
             _chapters = chapters;
             _logger = logger;
@@ -96,7 +98,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
                 var runtimeSeconds = runtime / (double)TimeSpan.TicksPerSecond;
                 // Jellyfin chapters have a start and no end: a chapter that ends before the next one (or the end of the video) is closed by an extra chapter
-                var wanted = ChapterParser.WithGaps(marks, runtimeSeconds)
+                // A video the plugin cut: the source's time codes refer to the former one
+                var wanted = ChapterParser.WithGaps(_cuts.Move(episode.Path, marks), runtimeSeconds)
                     .Select(m => new ChapterInfo { StartPositionTicks = (long)Math.Round(m.Seconds * TimeSpan.TicksPerSecond), Name = m.Title })
                     // A time code past the end of the video cannot be shown
                     .Where(c => c.StartPositionTicks < runtime)

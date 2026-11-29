@@ -149,6 +149,24 @@ namespace Jellyfin.Plugin.CustomMetadata
                 sp.GetRequiredService<ILogger<IntroService>>()));
             serviceCollection.AddSingleton<MediaBrowser.Controller.MediaSegments.IMediaSegmentProvider, Providers.IntroSegmentProvider>();
 
+            // Cutting a passage out of an episode's file, only when the administrator asks (originals kept until validated)
+            serviceCollection.AddSingleton(sp => new CutStore(sp.GetRequiredService<ILogger<CutStore>>()));
+            serviceCollection.AddSingleton(sp => new EpisodeCutter(
+                sp.GetRequiredService<MediaBrowser.Controller.MediaEncoding.IMediaEncoder>(),
+                sp.GetRequiredService<ILogger<EpisodeCutter>>()));
+            serviceCollection.AddSingleton(sp => new CutService(
+                sp.GetRequiredService<MediaBrowser.Controller.Library.ILibraryManager>(),
+                sp.GetRequiredService<EpisodeCutter>(),
+                sp.GetRequiredService<CutStore>(),
+                sp.GetRequiredService<MediaBrowser.Controller.Session.ISessionManager>(),
+                sp.GetRequiredService<MediaBrowser.Controller.Library.ILibraryMonitor>(),
+                sp.GetRequiredService<MediaBrowser.Controller.MediaSegments.IMediaSegmentManager>(),
+                sp.GetRequiredService<MediaBrowser.Controller.Trickplay.ITrickplayManager>(),
+                sp.GetRequiredService<MediaBrowser.Model.IO.IFileSystem>(),
+                sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostApplicationLifetime>(),
+                sp.GetRequiredService<ILogger<CutService>>()));
+            serviceCollection.AddHostedService(sp => sp.GetRequiredService<CutService>());
+
             serviceCollection.AddSingleton<MissingEpisodeService>();
             serviceCollection.AddSingleton<TaxonomyService>();
             // Applies the rules to a managed item each time it is saved
