@@ -51,3 +51,8 @@ P049 — 2026-11-29 — Intros: keep Chromaprint to compare short clips: set asi
 P050 — 2026-11-29 — Intros: compare the sound with Haitsma-Kalker sign bits: tried and dropped (assistant's choice): on tonal synthetic sound, clips that were present scored 0.30 to 0.39 of differing bits against 0.375 to 0.40 for absent ones, since most bands are empty and their bits are noise [supposé: measure reported, not re-run; cause also stated in docs/architecture/intro.md]. See D041.
 P051 — 2026-11-29 — Intros shared between series, mockup variant A « per intro only » (one card per named intro with its series; theme/previews/intros-partage-poc.html): not chosen although the assistant had recommended it; the maintainer picked C (both sub-tabs), reason not stated. See D042.
 P052 — 2026-11-29 — Intros shared between series, mockup variant B « per series only » (the per-series cards with « reuse an intro »; same mockup): not chosen, the maintainer picked C, reason not stated. See D042.
+P053 — 2026-11-29 — Cutting an episode's file by precise re-encoding only: not chosen, the maintainer answered « Les deux au choix », reason not stated. See D043.
+P054 — 2026-11-29 — Cutting an episode's file by fast stream copy only: not chosen, the maintainer answered « Les deux au choix », reason not stated. See D043.
+P055 — 2026-11-29 — File cut: move the originals elsewhere: not chosen, the maintainer answered « Garder jusqu'à validation », reason not stated. See D043.
+P056 — 2026-11-29 — File cut: delete the original at once: not chosen, the maintainer answered « Garder jusqu'à validation », reason not stated. See D043.
+P057 — 2026-11-29 — Cutting several episodes in a batch: not chosen, the maintainer answered « Un épisode à la fois », reason not stated. See D043.
