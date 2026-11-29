@@ -113,7 +113,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         private static bool IsDetected(IntroResult result, IntroReference reference, FileInfo file) =>
             SameFile(result, file) && result.Error == null && reference != null
-            && result.ClipFile == reference.File && result.SearchMinutes == reference.SearchMinutes;
+            && result.Method == IntroDetector.Method && result.ClipFile == reference.File && result.SearchMinutes == reference.SearchMinutes;
 
         /// <summary>What is known of an episode without running anything: "pending", "found", "absent", "error", "manual" or "ignored"</summary>
         public (string State, IntroResult Result) State(Episode episode, IntroReference reference)
@@ -173,21 +173,22 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
                     var found = await _detector.DetectAsync(_clip, file.FullName, reference.SearchMinutes * 60.0, cancellationToken);
                     _logger.LogInformation(
-                        "⏭️ [INTRO] {Episode}: {Outcome} (bit error {Error})",
+                        "⏭️ [INTRO] {Episode}: {Outcome} (likeness {Likeness})",
                         file.Name,
                         found.Found
                             ? string.Format(CultureInfo.InvariantCulture, "intro {0:0.00}s → {1:0.00}s ({2})", found.Start, found.End, found.PlacedOnPicture ? "picture" : "audio")
                             : "no intro",
-                        found.BitError.ToString("0.000", CultureInfo.InvariantCulture));
+                        found.Likeness.ToString("0.000", CultureInfo.InvariantCulture));
                     return _store.Update(episode.Id, r =>
                     {
                         Follow(r, file);
                         r.ClipFile = reference.File;
+                        r.Method = IntroDetector.Method;
                         r.SearchMinutes = reference.SearchMinutes;
                         r.Found = found.Found;
                         r.Start = found.Start;
                         r.End = found.End;
-                        r.BitError = found.BitError;
+                        r.Likeness = found.Likeness;
                         r.PlacedOnPicture = found.PlacedOnPicture;
                         r.Error = null;
                     });

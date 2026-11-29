@@ -60,7 +60,7 @@
 | `SourceRefreshService` | library, `CustomApiClient`, `SourceResolver`, `IProviderManager`, `DumpStore` | SourceRefresh controller |
 | `EpisodePositionService` | `CustomApiClient`, `SourceResolver` | `CustomEpisodeProvider` (number of an unnumbered real episode, D014) |
 | `VideoDownloadService` (hosted, `BackgroundService`, D015) | `IMediaEncoder` (ffmpeg), library, `ITaskManager` | `MissingEpisodeService` (queues), Downloads controller |
-| `IntroStore`, `IntroDetector`, `IntroService` | `IMediaEncoder` (ffmpeg), library, `IMediaSegmentManager` (resolved late) | `IntroSegmentProvider`, Intro controller (`intro.md`) |
+| `IntroStore`, `IntroDetector` (+ pure `IntroFingerprint`, `IntroMatcher`), `IntroService` | `IMediaEncoder` (ffmpeg), library, `IMediaSegmentManager` (resolved late) | `IntroSegmentProvider`, Intro controller (`intro.md`) |
 | `MissingEpisodeService` | library, providers manager, API client, stores, `VideoDownloadService`, `DumpCoverageService` | task, MissingEpisodes/Diagnostic controllers, `CustomEpisodeProvider` (static `TryGetAssignedNumber`) |
 | `ChapterService` (hosted) | `IChapterManager` | fed by `CustomEpisodeProvider` through static `ChapterService.Remember` |
 | `DumpCoverageCache` (hosted), `DumpCoverageService` | library, `DumpStore` | Dump controller, `MissingEpisodeService` (dump seasons) |
@@ -210,7 +210,7 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Missing episodes | `missing-number-real.mjs` (D009), `episode-number-real.mjs`, `download-real.mjs`, `download-parallel-real.mjs`, `downloads-real.mjs`, `local-preview-video-real.mjs`, `chapters-real.mjs` |
 | People and cast | `config-people-real.mjs` (`--quick`: cropper), `config-people-episodes-real.mjs` |
 | Dump | `dump-real.mjs` |
-| Intro detection and page | `intro-ui-real.mjs` `<url> <out_dir> <host_media_dir>`; `intro-real.py` `<url> <host_media_dir>` (ffmpeg on the host); without a server `tools/intro-detect/test_detect.py` |
+| Intro detection and page | `intro-ui-real.mjs` `<url> <out_dir> <host_media_dir>`; `intro-real.py` `<url> <host_media_dir>` (ffmpeg on the host) |
 | Photo albums | `albums-real.mjs`, `photos-library-real.mjs` (theme screens), `album-people-real.mjs` (linked people), `people-photos-real.mjs` (People screen, « Photos »): `<url> <out_dir> <host_media_dir>` |
 | Taxonomy | `taxonomy-real.mjs`, `taxonomy-shots.mjs` |
 | Shared UI | `diagnostic-real.mjs`, `improvements-real.mjs`, `shoot.mjs` |

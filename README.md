@@ -96,7 +96,7 @@ Photos/
 
 The **Intros** tab, for any series (no tag or source needed):
 
-1. « Ajouter une intro »: choose a series, the whole series or one season, then either cut the intro out of an episode (put the player at its start, « Ici », same at its end) or send a short video (MP4, WebM or MKV). 5 to 180 seconds; 10 seconds or more is safer.
+1. « Ajouter une intro »: choose a series, the whole series or one season, then either cut the intro out of an episode (put the player at its start, « Ici », same at its end) or send a short video (MP4, WebM or MKV). 3 to 180 seconds; the longer, the safer.
 2. The plugin looks for it in the first 10 minutes of each episode (adjustable), by its sound, then places it on the picture. A season's clip wins over the series'.
 3. Watch, correct or refuse what was found. Jellyfin gets an « Intro » segment: its web player offers « skip intro » by default. **Video files are never modified.**
 

@@ -168,7 +168,7 @@
         (function () {
             var page = document.querySelector('#CustomMetadataIntrosPage');
             var qs = function (selector, root) { return (root || page).querySelector(selector); };
-            var FRAME = 0.04, MIN_CLIP = 5, MAX_CLIP = 180;
+            var FRAME = 0.04, MIN_CLIP = 3, MAX_CLIP = 180;
             var STATES = {
                 found: { label: 'Trouvée', tone: 'ok' }, manual: { label: 'Corrigée', tone: 'ok' }, absent: { label: 'Absente', tone: 'warn' },
                 error: { label: 'Erreur', tone: 'bad' }, pending: { label: 'En attente', tone: 'dim' }, ignored: { label: 'Ignorée', tone: 'dim' }
@@ -477,7 +477,7 @@
                     + '<div class="in-editor"><div data-player></div><div class="in-bounds"><span class="in-muted">Placez la lecture au tout début de l\'intro puis « Ici » ; faites de même à la fin.</span>' + boundsHtml(null, null)
                     + '<div class="in-line"><button type="button" class="in-btn" data-range disabled>▶ Écouter l\'extrait</button></div><div class="in-muted" data-length role="status"></div></div></div></div>'
                     + '<div class="in-step" data-pane="file" hidden><div class="in-drop" data-drop><input type="file" id="inFile" accept=".mp4,.m4v,.mov,.mkv,.webm,video/*" hidden><button type="button" class="in-btn" data-choose>Choisir une vidéo</button>'
-                    + '<div class="in-muted" data-filename>ou déposez-la ici · MP4, WebM ou MKV, de 5 à 180 secondes, 200 Mo au plus</div></div></div></div>'
+                    + '<div class="in-muted" data-filename>ou déposez-la ici · MP4, WebM ou MKV, de 3 à 180 secondes, 200 Mo au plus</div></div></div></div>'
                     + '<div class="in-step" data-step-search hidden><div class="in-line"><label for="inMinutes">Chercher l\'intro dans les</label><input type="number" id="inMinutes" min="0" max="600" step="1" value="10" style="width:90px"><span>premières minutes de chaque épisode</span><span class="in-muted">0 : dans tout l\'épisode (plus long)</span></div></div>'
                     + '<div class="in-progress" data-upload hidden><i></i></div><div class="in-error" data-error role="alert"></div>'
                     + '<div class="in-line"><button type="button" class="in-btn in-main" data-save disabled>Enregistrer et analyser</button><button type="button" class="in-btn" data-cancel>Annuler</button></div></section>';
@@ -607,7 +607,7 @@
                 var b = readBounds(qs('[data-pane="cut"]', section)), length = b.start != null && b.end != null ? b.end - b.start : null;
                 var fits = length != null && length >= MIN_CLIP && length <= MAX_CLIP;
                 var text = qs('[data-length]', section);
-                text.textContent = length == null ? '' : (length <= 0 ? 'La fin doit venir après le début.' : 'Extrait de ' + lengthLabel(length) + (fits ? '' : ' : il faut entre 5 et 180 secondes.'));
+                text.textContent = length == null ? '' : (length <= 0 ? 'La fin doit venir après le début.' : 'Extrait de ' + lengthLabel(length) + (fits ? '' : ' : il faut entre 3 et 180 secondes.'));
                 text.className = length == null || fits ? 'in-muted' : 'in-error';
                 qs('[data-range]', section).disabled = !(adding.player && length > 0);
                 var ready = !!adding.series && !!adding.scopeId && !qs('[data-step-clip]', section).hidden

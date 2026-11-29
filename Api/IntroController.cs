@@ -46,7 +46,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         [ProducesResponseType(StatusCodes.Status200OK)]
         public ActionResult<IntroStatus> Status() => Ok(_intros.Status());
 
-        /// <summary>Gives a series or season its intro clip (body = the video file, MP4, WebM or MKV, 5 to 180 s)</summary>
+        /// <summary>Gives a series or season its intro clip (body = the video file, MP4, WebM or MKV, 3 to 180 s)</summary>
         [HttpPost("{itemId:guid}")]
         [RequestSizeLimit(IntroService.MaxClipBytes + 1024)]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -219,7 +219,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 State = state,
                 Start = manual ? result.ManualStart : (found ? result.Start : null),
                 End = manual ? result.ManualEnd : (found ? result.End : null),
-                BitError = found || state == "absent" ? result.BitError : null,
+                Likeness = found || state == "absent" ? result.Likeness : null,
                 PlacedOnPicture = found && result.PlacedOnPicture,
                 Error = state == "error" ? result.Error : null,
                 ProviderEnabled = _intros.ProviderEnabled(episode)
@@ -282,7 +282,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
         public double? End { get; set; }
 
-        public double? BitError { get; set; }
+        /// <summary>How alike the sounds are (1 = identical)</summary>
+        public double? Likeness { get; set; }
 
         public bool PlacedOnPicture { get; set; }
 

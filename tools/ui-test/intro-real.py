@@ -6,7 +6,7 @@
 <host_media_dir> is the folder mounted as /media in the container (the bench's
 $CM_UI_WORK/media). The script adds a series with generated videos to it, uses
 the REST API of the plugin and Jellyfin's segments, then removes everything.
-Needs ffmpeg (with chromaprint) on the host.
+Needs ffmpeg on the host.
 """
 
 import json
@@ -19,8 +19,8 @@ import urllib.request
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "intro-detect"))
-from test_detect import Segment, encode  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from intro_gen import Segment, encode  # noqa: E402
 
 if len(sys.argv) != 3:
     sys.exit(__doc__)
@@ -157,7 +157,7 @@ with tempfile.TemporaryDirectory(prefix="intro-real-") as tmp:
         make(2, 1, [cold(15.0), intro_b, body])
         clip_a = Path(encode("ffmpeg", work, "clip-a", [intro_a], size="480x270"))
         clip_b = Path(encode("ffmpeg", work, "clip-b", [intro_b]))
-        clip_short = Path(encode("ffmpeg", work, "clip-short", [Segment(4, 3.0)]))
+        clip_short = Path(encode("ffmpeg", work, "clip-short", [Segment(4, 2.0)]))
 
         found = scan(4)
         series = next(s for s in items("Series") if s.get("Path", "").endswith("/Intro Test"))
@@ -173,7 +173,7 @@ with tempfile.TemporaryDirectory(prefix="intro-real-") as tmp:
         status, message = call("POST", f"/CustomMetadata/Intros/{series['Id']}", token=admin, raw=b"not a video" * 20)
         check("not a video: 400 with a French message", status == 400 and "Format non reconnu" in str(message), (status, message))
         status, message = call("POST", f"/CustomMetadata/Intros/{series['Id']}", token=admin, raw=clip_short.read_bytes())
-        check("3 s clip: 400", status == 400 and "entre 5 et 180 secondes" in str(message), (status, message))
+        check("2 s clip: 400", status == 400 and "entre 3 et 180 secondes" in str(message), (status, message))
         status, _ = call("POST", f"/CustomMetadata/Intros/{e1['Id']}", token=admin, raw=clip_a.read_bytes())
         check("clip on an episode: 404", status == 404, status)
 
@@ -239,8 +239,8 @@ with tempfile.TemporaryDirectory(prefix="intro-real-") as tmp:
 
         check("simple user: 403", cut(series["Id"], e2, 37.32, 61.32, plain)[0] == 403)
         check("clip file without a token: 401", call("GET", f"/CustomMetadata/Intros/{series['Id']}/Clip")[0] == 401)
-        status, message = cut(series["Id"], e2, 37, 40)
-        check("3 s cut: 400", status == 400 and "entre 5 et 180 secondes" in str(message), (status, message))
+        status, message = cut(series["Id"], e2, 37, 39)
+        check("2 s cut: 400", status == 400 and "entre 3 et 180 secondes" in str(message), (status, message))
         status, message = cut(series["Id"], e2, 100, 150)
         check("end after the episode: 400", status == 400 and "dépasse" in str(message), (status, message))
         other = next(i for i in items("Episode") if "/Intro Test/" not in i.get("Path", "/Intro Test/"))
@@ -251,6 +251,27 @@ with tempfile.TemporaryDirectory(prefix="intro-real-") as tmp:
         analyze(series["Id"])
         one_segment("cut clip: found in the episode it comes from", e2, 37.32, 61.32, 0.1)
         one_segment("cut clip: found in another episode", found["Intro Test S01E04"], 12, 36, 0.1)
+
+        print("A 3 second clip, on harder files")
+        status, info = cut(series["Id"], e2, 37.32, 40.32)
+        check("3 s cut accepted", status == 200 and abs(info["DurationSeconds"] - 3) < 0.1, (status, info))
+        encode("ffmpeg", seasons[0], "Intro Test S01E05", [cold(51.2), intro_a, body], size="256x144", audio_delay=1.5,
+               audio_args=("-c:a", "libopus", "-b:a", "48k"), video_args=("-crf", "36", "-r", "24000/1001"))
+        make(1, 6, [cold(28.4), intro_a, body])
+        encode("ffmpeg", seasons[0], "Intro Test S01E07", [cold(28.4), intro_a, body], noise={1: 8})
+        encode("ffmpeg", seasons[0], "Intro Test S01E08", [cold(33.0), intro_a, body],
+               audio_args=("-c:a", "aac", "-b:a", "64k", "-af", "volume=-18dB,lowpass=f=1800"), picture_filter="lutyuv=y=val+30,")
+        make(1, 9, [cold(75.0), body])
+        found = scan(10)
+        analyze(series["Id"])
+        table = rows(series["Id"])
+        for number, start, label in ((1, 0.0, "at the very start"), (4, 12.0, "plain"), (5, 51.2, "low resolution, Opus, late audio"),
+                                     (6, 28.4, "plain"), (7, 28.4, "voice-over"), (8, 33.0, "quiet, muffled, brighter")):
+            episode = found[f"Intro Test S01E{number:02d}"]
+            row = table[episode["Id"]]
+            check(f"3 s: E{number:02d} {label}: found at {start}", row["State"] == "found" and abs(row["Start"] - start) <= 0.1, row)
+        row = table[found["Intro Test S01E09"]["Id"]]
+        check("3 s: episode without the intro: absent", row["State"] == "absent", row)
 
         print("Removing clips")
         status, _ = call("DELETE", f"/CustomMetadata/Intros/{season2['Id']}", token=admin)

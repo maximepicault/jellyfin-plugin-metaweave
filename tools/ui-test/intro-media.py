@@ -6,7 +6,7 @@
 Series "Intro Test": the intro of season 1 starts at 0 s (E01), 37.32 s (E02) and
 20 s (E04, whose AC-3 sound a browser cannot play); E03 has none; season 2 has
 another intro at 15 s. Also writes <media_dir>/../intro-clip-b.mkv, the clip of
-season 2, outside the library. Needs ffmpeg (with chromaprint) on the host.
+season 2, outside the library. Needs ffmpeg on the host.
 """
 
 import shutil
@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "intro-detect"))
-from test_detect import Segment, encode  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from intro_gen import Segment, encode  # noqa: E402
 
 if len(sys.argv) < 2:
     sys.exit(__doc__)

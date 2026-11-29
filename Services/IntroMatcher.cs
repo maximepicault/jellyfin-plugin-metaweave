@@ -1,27 +1,35 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 
 namespace Jellyfin.Plugin.CustomMetadata.Services
 {
-    /// <summary>Best position of an intro clip's audio fingerprint inside a video's</summary>
-    public readonly record struct AudioMatch(int Position, double BitError, double? NextBitError);
+    /// <summary>
+    /// Best position (frame) of an intro clip's sound inside a video's, with its likeness (1 = identical) and the best
+    /// likeness found elsewhere
+    /// </summary>
+    public readonly record struct AudioMatch(int Position, double Likeness, double? NextLikeness);
 
     /// <summary>
-    /// Pure comparisons behind the intro detection (no file, no process): Chromaprint fingerprints for the audio,
-    /// small grayscale frames to place the start on the picture. Same method as tools/intro-detect/detect.py.
+    /// Pure comparisons behind the intro detection (no file, no process): sound fingerprints (<see cref="IntroFingerprint"/>)
+    /// to find the clip, small grayscale frames to place the start on the picture.
     /// </summary>
     public static class IntroMatcher
     {
-        /// <summary>Time between two fingerprint values: 4096-sample frames moving by a third (1365 samples at 11025 Hz)</summary>
-        public const double HopSeconds = (4096 / 3) / 11025.0;
-
         /// <summary>
-        /// Share of differing bits above which the clip is considered absent. Unrelated audio sits near 0.5 (0.34 seen
-        /// with a 6 s clip), the same audio re-encoded well below 0.15.
+        /// Likeness from which the sound alone is enough. With 3 to 10 s clips, measured at 0.92 or more when present and
+        /// re-encoded, 0.62 at most on unrelated sound (generated music, synthetic speech, system sounds).
         /// </summary>
-        public const double MaxBitError = 0.25;
+        public const double MinLikeness = 0.65;
+
+        /// <summary>Under <see cref="MinLikeness"/> (a voice over the intro, say) the picture must clearly agree too</summary>
+        public const double MinLikenessWithPicture = 0.45;
+
+        /// <summary>Fewer audible frames than this (about 1.5 s of sound) cannot identify anything</summary>
+        public const int MinAudibleFrames = 64;
+
+        /// <summary>A long clip is compared on this many of its frames, spread over its length: enough, and fast</summary>
+        private const int MaxComparedFrames = 256;
 
         public const int FramesPerSecond = 25;
         public const int FrameWidth = 16;
@@ -37,43 +45,121 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>The best shift must beat the median shift by this factor, otherwise the picture says nothing</summary>
         private const double RefineContrast = 0.8;
 
-        /// <summary>Slides the clip along the video; null when the video is shorter than the clip</summary>
-        public static AudioMatch? FindAudio(uint[] clip, uint[] video)
+        // To confirm a doubtful sound, the picture must have something to show and agree much better than for placing a start
+        private const double ConfirmMinTexture = 10.0;
+        private const double ConfirmMaxDifference = 12.0;
+        private const double ConfirmContrast = 0.6;
+
+        /// <summary>
+        /// Whether a clip's sound can identify anything: enough audible time, and a sound that changes (a held tone or a
+        /// hiss, whose bands stay level, cannot)
+        /// </summary>
+        public static bool IsUsable(IntroFingerprint clip)
         {
-            if (clip == null || video == null || clip.Length == 0 || video.Length < clip.Length)
+            var heard = Enumerable.Range(0, clip.Frames).Where(i => clip.Audible[i]).ToArray();
+            if (heard.Length < MinAudibleFrames)
+            {
+                return false;
+            }
+
+            double variance = 0;
+            for (var band = 0; band < IntroFingerprint.Bands; band++)
+            {
+                var mean = heard.Average(f => (double)clip.Levels[(f * IntroFingerprint.Bands) + band]);
+                variance += heard.Average(f => Math.Pow(clip.Levels[(f * IntroFingerprint.Bands) + band] - mean, 2));
+            }
+
+            return variance / IntroFingerprint.Bands >= 4.0;
+        }
+
+        /// <summary>
+        /// Slides the clip along the video and keeps the most alike position: the correlation of the band levels, each band
+        /// taken around its own average so that volume and equalisation do not count; the clip's silent moments are left
+        /// out. Null when the video is shorter than the clip or the clip has (almost) no sound.
+        /// </summary>
+        public static AudioMatch? FindAudio(IntroFingerprint clip, IntroFingerprint video)
+        {
+            if (clip == null || video == null || video.Frames < clip.Frames)
             {
                 return null;
             }
 
-            var errors = new double[video.Length - clip.Length + 1];
-            var best = 0;
-            for (var start = 0; start < errors.Length; start++)
+            var heard = Enumerable.Range(0, clip.Frames).Where(i => clip.Audible[i]).ToArray();
+            if (heard.Length < MinAudibleFrames)
             {
-                long bits = 0;
-                for (var i = 0; i < clip.Length; i++)
+                return null;
+            }
+
+            const int bands = IntroFingerprint.Bands;
+            var count = Math.Min(heard.Length, MaxComparedFrames);
+            var used = Enumerable.Range(0, count).Select(i => heard[(int)((long)i * heard.Length / count)]).ToArray();
+
+            // The clip, each band centred on its average
+            var reference = new float[count * bands];
+            double referenceNorm = 0;
+            for (var band = 0; band < bands; band++)
+            {
+                var mean = used.Average(f => (double)clip.Levels[(f * bands) + band]);
+                for (var k = 0; k < count; k++)
                 {
-                    bits += BitOperations.PopCount(clip[i] ^ video[start + i]);
+                    var value = (float)(clip.Levels[(used[k] * bands) + band] - mean);
+                    reference[(k * bands) + band] = value;
+                    referenceNorm += value * value;
+                }
+            }
+
+            if (referenceNorm <= 0)
+            {
+                return null;
+            }
+
+            var likeness = new double[video.Frames - clip.Frames + 1];
+            var best = 0;
+            var sums = new double[bands];
+            var squares = new double[bands];
+            for (var start = 0; start < likeness.Length; start++)
+            {
+                Array.Clear(sums);
+                Array.Clear(squares);
+                double product = 0;
+                for (var k = 0; k < count; k++)
+                {
+                    var offset = (start + used[k]) * bands;
+                    for (var band = 0; band < bands; band++)
+                    {
+                        var value = video.Levels[offset + band];
+                        sums[band] += value;
+                        squares[band] += value * value;
+                        product += reference[(k * bands) + band] * value;
+                    }
                 }
 
-                errors[start] = bits / (32.0 * clip.Length);
-                if (errors[start] < errors[best])
+                double videoNorm = 0;
+                for (var band = 0; band < bands; band++)
+                {
+                    videoNorm += squares[band] - (sums[band] * sums[band] / count);
+                }
+
+                // A constant sound (silence, a held tone) has nothing to compare
+                likeness[start] = videoNorm > count ? product / Math.Sqrt(referenceNorm * videoNorm) : 0;
+                if (likeness[start] > likeness[best])
                 {
                     best = start;
                 }
             }
 
             // Best score away from the match: the further from it, the surer the match
-            var away = clip.Length / 2;
+            var away = clip.Frames / 2;
             double? next = null;
-            for (var i = 0; i < errors.Length; i++)
+            for (var i = 0; i < likeness.Length; i++)
             {
-                if (Math.Abs(i - best) > away && (next == null || errors[i] < next))
+                if (Math.Abs(i - best) > away && (next == null || likeness[i] > next))
                 {
-                    next = errors[i];
+                    next = likeness[i];
                 }
             }
 
-            return new AudioMatch(best, errors[best], next);
+            return new AudioMatch(best, likeness[best], next);
         }
 
         /// <summary>
@@ -105,11 +191,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         /// <summary>
         /// Index of the video frame where the clip's frames fit best, searched from 0 to <paramref name="maxShift"/>;
-        /// null when the pictures do not agree (other title card, still picture, other video).
+        /// null when the pictures do not agree (other title card, still picture, other video). With <paramref name="confirm"/>,
+        /// the answer must be sure enough to accept an intro whose sound is doubtful.
         /// </summary>
-        public static int? FindPicture(IReadOnlyList<short[]> clip, IReadOnlyList<short[]> video, int maxShift)
+        public static int? FindPicture(IReadOnlyList<short[]> clip, IReadOnlyList<short[]> video, int maxShift, bool confirm = false)
         {
-            if (clip == null || video == null || clip.Count == 0)
+            if (clip == null || video == null || clip.Count == 0
+                || (confirm && clip.Average(f => f.Average(p => (double)Math.Abs(p))) < ConfirmMinTexture))
             {
                 return null;
             }
@@ -153,7 +241,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             var sorted = scores.OrderBy(s => s).ToList();
             var median = sorted.Count % 2 == 1 ? sorted[sorted.Count / 2] : (sorted[(sorted.Count / 2) - 1] + sorted[sorted.Count / 2]) / 2;
-            if (scores[best] > RefineMaxDifference || scores[best] > RefineContrast * median)
+            if (scores[best] > (confirm ? ConfirmMaxDifference : RefineMaxDifference)
+                || scores[best] > (confirm ? ConfirmContrast : RefineContrast) * median)
             {
                 return null;
             }

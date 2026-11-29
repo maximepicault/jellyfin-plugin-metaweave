@@ -86,10 +86,14 @@ try {
   await sleep(400);
   check('the step buttons move to 37.32 s', Math.abs((await position()) - 37.32) < 0.05, String(await position()));
   await $('[data-here="Start"]').click();
-  await step('+1 s', 3);
+  await step('+1 s', 2);
   await sleep(200);
   await $('[data-here="End"]').click();
-  check('3 s: refused with the reason', (await text('[data-length]')).includes('il faut entre 5 et 180 secondes') && await $('[data-save]').isDisabled(), await text('[data-length]'));
+  check('2 s: refused with the reason', (await text('[data-length]')).includes('il faut entre 3 et 180 secondes') && await $('[data-save]').isDisabled(), await text('[data-length]'));
+  await step('+1 s', 1);
+  await sleep(200);
+  await $('[data-here="End"]').click();
+  check('3 s: accepted', (await text('[data-length]')) === 'Extrait de 3 s' && await $('[data-save]').isEnabled(), await text('[data-length]'));
   await step('+10 s', 2); await step('+1 s', 1);
   await sleep(400);
   await $('[data-here="End"]').click();

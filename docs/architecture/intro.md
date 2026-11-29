@@ -10,17 +10,17 @@ It does not depend on tags or sources: any episode with a local file is covered.
 
 Server ffmpeg (`IMediaEncoder.EncoderPath`), one detection at a time (`IntroService._detection`).
 
-1. Chromaprint fingerprint (raw, 32 bits every 1365 samples at 11025 Hz) of the clip and of the first `SearchMinutes` (+ clip length) of the episode's **first audio track**. `aresample=async=1:first_pts=0` keeps video positions when the audio starts late.
-2. The clip is slid along; the lowest share of differing bits wins, accepted up to `MaxBitError` (0.25). Unrelated audio is near 0.43 with a 24 s clip, 0.34 with a 6 s one.
+1. Sound (`IntroFingerprint`, mono 5512 Hz) of the clip and of the first `SearchMinutes` (+ clip length) of the episode's **first audio track**: every 23 ms (2048-sample Hann frames), the level in dB of 33 logarithmic bands from 300 to 2000 Hz, floored 60 dB under the loudest. `aresample=async=1:first_pts=0` keeps video positions when the audio starts late.
+2. The clip is slid along; the score is the **likeness**: correlation of the band levels, each band taken around its own average (volume and equalisation do not count), the clip's silent frames left out, 256 frames at most compared. From `MinLikeness` (0.65) the sound is enough. Between `MinLikenessWithPicture` (0.45) and it (a voice over the intro, for instance) the picture must clearly agree, else the intro is absent.
 3. Around that position (±1 s), 16×9 gray frames at 25 fps (first 20 s of the clip, each frame's mean removed) place the start to the frame. If the pictures do not agree (difference too high, or no shift stands out), the audio time is kept.
 
-Clip: MP4, WebM or MKV (first bytes, `LocalSourceStore.DetectVideo`), 5 to 180 s, not silent or constant, 200 MB at most. ffmpeg is limited to the `file` and `pipe` protocols.
+Measured when the method was chosen, on generated music, synthetic speech and system sounds (2026-11-29): with the clip present and re-encoded (Opus 48k, MP3 64k, quiet and muffled AAC), likeness 0.92 or more at 3 to 10 s; without it, 0.62 at most from 2 to 5 s and 0.32 at 10 s; with a loud voice over, down to 0.29 (those are missed unless the picture confirms from 0.45). Chromaprint was dropped: a 3 s clip gives it about three values. A first attempt with sign bits (Haitsma-Kalker) was dropped too: on tonal sound most bands are empty and their bits are noise. A change of method raises `IntroDetector.Method`, so stored results are computed again.
+
+Clip: MP4, WebM or MKV (first bytes, `LocalSourceStore.DetectVideo`), 3 to 180 s, with audible and changing sound (`IntroMatcher.IsUsable`), 200 MB at most. ffmpeg is limited to the `file` and `pipe` protocols.
 
 A clip cut from an episode (`IntroDetector.CutAsync`) is re-encoded (H.264, 480 lines at most, AAC, MP4): exact bounds, and it plays in a browser. The episode must belong to the series of the scope.
 
-Known limits: the whole clip is compared (a shortened intro is likely missed); another soundtrack (dub with another music) is not found even with the same picture. The thresholds were tuned on generated videos only (`tools/intro-detect/test_detect.py`).
-
-`tools/intro-detect/detect.py` is the same method as a command-line tool, for trying clips without a server. Change both together.
+Known limits: the whole clip is compared (a shortened intro is likely missed); another soundtrack (dub with another music) is not found even with the same picture. The thresholds were tuned on generated and system sounds only, no real episode.
 
 ## Results and choices (`IntroStore`)
 
@@ -47,7 +47,7 @@ Registered as `IMediaSegmentProvider` in DI (not found by reflection); its name 
 | `POST {seriesOrSeasonId}/Cut` | `{EpisodeId, Start, End, SearchMinutes}`: the clip is cut out of that episode |
 | `GET {itemId}/Clip` | the clip file (Range), `ApiKey` in the address for the page's player |
 | `DELETE {itemId}` | removes the clip and the segments no other clip covers |
-| `GET {itemId}/Episodes` | per episode: state, times, bit error, `ProviderEnabled` |
+| `GET {itemId}/Episodes` | per episode: state, times, likeness, `ProviderEnabled` |
 | `POST {itemId}/Analyze?force=` | background run (queued), detection then segments |
 | `PUT Episodes/{id}` | `{Start, End}` or `{Ignored: true}`; `{}` goes back to the detection |
 
@@ -59,6 +59,6 @@ Variant A chosen by the maintainer on a mockup (cards, then the episodes), clip 
 
 ## Test
 
-`python3 tools/ui-test/intro-real.py <url> <host_media_dir>` against the test bench (ffmpeg on the host): generated series, REST, Jellyfin segments and its segment task; removes what it added.
+`python3 tools/ui-test/intro-real.py <url> <host_media_dir>` against the test bench (ffmpeg on the host): generated series (`intro_gen.py`), REST, Jellyfin segments and its segment task, a 3 s clip on harder files; removes what it added.
 
 `node tools/ui-test/intro-ui-real.mjs <url> <out_dir> <host_media_dir>`: the page in jellyfin-web with real clicks (cut, direct and converted playback, corrections, file upload, three widths); its media come from `intro-media.py`. Logs: `⏭️ [INTRO]`.

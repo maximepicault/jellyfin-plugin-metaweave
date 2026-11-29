@@ -30,6 +30,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         // Detection, valid for one clip, one search length and one version of the episode's file
         public string ClipFile { get; set; }
 
+        /// <summary><see cref="IntroDetector.Method"/> of the detection</summary>
+        public int Method { get; set; }
+
         public int SearchMinutes { get; set; }
 
         public string Path { get; set; }
@@ -44,7 +47,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         public double End { get; set; }
 
-        public double BitError { get; set; }
+        /// <summary>How alike the sounds are (1 = identical)</summary>
+        public double Likeness { get; set; }
 
         public bool PlacedOnPicture { get; set; }
 

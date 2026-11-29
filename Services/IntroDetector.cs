@@ -23,19 +23,25 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
     }
 
     /// <summary>What is read once from an intro clip</summary>
-    public sealed record IntroClip(string Path, double Duration, uint[] Fingerprint, List<short[]> Frames);
+    public sealed record IntroClip(string Path, double Duration, IntroFingerprint Fingerprint, List<short[]> Frames);
 
     /// <summary>Position of the intro in one video; Start/End are in seconds and only meaningful when Found</summary>
-    public sealed record IntroDetection(bool Found, double Start, double End, double BitError, double? NextBitError, bool PlacedOnPicture);
+    public sealed record IntroDetection(bool Found, double Start, double End, double Likeness, double? NextLikeness, bool PlacedOnPicture);
 
     /// <summary>
-    /// Finds an intro clip inside a video with the server's ffmpeg: Chromaprint fingerprints of the audio, then small
-    /// grayscale frames to place the start on the nearest frame. Reads the files only.
+    /// Finds an intro clip inside a video with the server's ffmpeg: the sound's spectrum (<see cref="IntroFingerprint"/>),
+    /// then small grayscale frames to place the start on the nearest frame. Reads the files only.
     /// </summary>
     public class IntroDetector
     {
-        public const double MinClipSeconds = 5;
+        public const double MinClipSeconds = 3;
         public const double MaxClipSeconds = 180;
+
+        /// <summary>Version of the detection: results of another one are computed again</summary>
+        public const int Method = 2;
+
+        /// <summary>An encoded clip of exactly the minimum length may be a few frames short</summary>
+        private const double LengthTolerance = 0.1;
 
         /// <summary>Only the first seconds of a long clip are compared on the picture</summary>
         private const int MaxPictureSeconds = 20;
@@ -61,7 +67,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 throw new IntroDetectionException("Impossible de lire la durée de l'extrait.");
             }
 
-            if (duration < MinClipSeconds || duration > MaxClipSeconds)
+            if (duration < MinClipSeconds - LengthTolerance || duration > MaxClipSeconds + LengthTolerance)
             {
                 throw new IntroDetectionException(string.Format(
                     CultureInfo.InvariantCulture,
@@ -72,8 +78,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
 
             var fingerprint = await FingerprintAsync(path, null, cancellationToken);
-            // A silent or constant sound gives (almost) one value, which would match any silence
-            if (fingerprint.Length < 8 || fingerprint.Distinct().Count() < (fingerprint.Length / 10) + 2)
+            if (!IntroMatcher.IsUsable(fingerprint))
             {
                 throw new IntroDetectionException("Le son de l'extrait est silencieux ou constant : il ne permet pas de reconnaître l'intro.");
             }
@@ -102,16 +107,17 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             if (match == null)
             {
                 // Shorter than the clip: the intro cannot be inside
-                return new IntroDetection(false, 0, 0, 1, null, false);
+                return new IntroDetection(false, 0, 0, 0, null, false);
             }
 
-            var found = match.Value.BitError <= IntroMatcher.MaxBitError;
-            if (!found)
+            var (position, likeness, next) = match.Value;
+            if (likeness < IntroMatcher.MinLikenessWithPicture)
             {
-                return new IntroDetection(false, 0, 0, match.Value.BitError, match.Value.NextBitError, false);
+                return new IntroDetection(false, 0, 0, likeness, next, false);
             }
 
-            var start = match.Value.Position * IntroMatcher.HopSeconds;
+            var doubtful = likeness < IntroMatcher.MinLikeness;
+            var start = position * IntroFingerprint.HopSeconds;
             var onPicture = false;
             if (clip.Frames.Count > 0)
             {
@@ -121,7 +127,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     var before = start - windowStart;
                     var seconds = before + IntroMatcher.RefineWindow + (clip.Frames.Count / (double)IntroMatcher.FramesPerSecond);
                     var frames = await FramesAsync(videoPath, windowStart, seconds, cancellationToken);
-                    var shift = IntroMatcher.FindPicture(clip.Frames, frames, (int)((before + IntroMatcher.RefineWindow) * IntroMatcher.FramesPerSecond));
+                    var shift = IntroMatcher.FindPicture(
+                        clip.Frames, frames, (int)((before + IntroMatcher.RefineWindow) * IntroMatcher.FramesPerSecond), doubtful);
                     if (shift != null)
                     {
                         start = windowStart + (shift.Value / (double)IntroMatcher.FramesPerSecond);
@@ -134,7 +141,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 }
             }
 
-            return new IntroDetection(true, start, start + clip.Duration, match.Value.BitError, match.Value.NextBitError, onPicture);
+            return doubtful && !onPicture
+                ? new IntroDetection(false, 0, 0, likeness, next, false)
+                : new IntroDetection(true, start, start + clip.Duration, likeness, next, onPicture);
         }
 
         /// <summary>
@@ -167,7 +176,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 : null;
         }
 
-        private async Task<uint[]> FingerprintAsync(string path, double? seconds, CancellationToken cancellationToken)
+        private async Task<IntroFingerprint> FingerprintAsync(string path, double? seconds, CancellationToken cancellationToken)
         {
             var args = new List<string> { "-v", "error", "-nostdin", "-protocol_whitelist", "file,pipe" };
             if (seconds != null)
@@ -180,12 +189,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 "-i", "file:" + path, "-map", "0:a:0", "-vn", "-sn",
                 // first_pts=0 pads a late audio track, so that positions stay video positions
                 "-af", "aresample=async=1:first_pts=0",
-                "-ac", "1", "-ar", "11025", "-f", "chromaprint", "-fp_format", "raw", "pipe:1"
+                "-ac", "1", "-ar", IntroFingerprint.SampleRate.ToString(CultureInfo.InvariantCulture), "-f", "s16le", "pipe:1"
             });
             var data = await OutputAsync(args, "Lecture du son impossible", cancellationToken);
-            var values = new uint[data.Length / 4];
-            Buffer.BlockCopy(data, 0, values, 0, values.Length * 4);
-            return values;
+            var samples = new short[data.Length / 2];
+            Buffer.BlockCopy(data, 0, samples, 0, samples.Length * 2);
+            return IntroFingerprint.Compute(samples);
         }
 
         private async Task<List<short[]>> FramesAsync(string path, double start, double seconds, CancellationToken cancellationToken)
