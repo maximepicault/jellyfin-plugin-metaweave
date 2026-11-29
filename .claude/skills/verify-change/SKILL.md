@@ -24,6 +24,7 @@ Goal: map what changed to the cheapest checks that really exercise it, run them,
 | Local sources, images, gallery | `config-local-real.mjs`, `local-gallery-real.mjs <url>`, `local-override-real.mjs <url>`, `local-series-id-real.mjs`, `local-folder-images-real.mjs <url> <series_dir> <images_dir>` |
 | Image persistence / `ApplyImagesAsync` | `refresh-persist-real.mjs <url> <series_root> <images_dir> <jellyfin.db>` (reads the DB read-only) |
 | Preview video of local episodes | `local-preview-video-real.mjs` (needs ffmpeg) |
+| Intro detection, segments and page | `intro-real.py <url> <host_media_dir>`, `intro-ui-real.mjs <url> <out_dir> <host_media_dir>` (both need ffmpeg) and `tools/intro-detect/test_detect.py` |
 | People directory / cast | `config-people-real.mjs`, `config-people-episodes-real.mjs` |
 | Dump sources | `dump-real.mjs` |
 | Chapters | `chapters-real.mjs` |

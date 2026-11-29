@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Intros</title>
+</head>
+<body>
+<div id="CustomMetadataIntrosPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button">
+    <!-- Styles INSIDE the page: jellyfin-web keeps only this div, a <style> in the <head> would be ignored -->
+    <style>
+        #CustomMetadataIntrosPage { --in-border: rgba(255, 255, 255, 0.14); --in-surface: rgba(255, 255, 255, 0.04); --in-muted: rgba(255, 255, 255, 0.7); --in-accent: #00a4dc; --in-ok: #5bc28a; --in-warn: #ffd27f; --in-bad: #ff9a9a; }
+        #CustomMetadataIntrosPage [data-role="content"] { overflow: visible; }
+        #CustomMetadataIntrosPage .in-wrap { container-type: inline-size; max-width: 1340px; }
+        #CustomMetadataIntrosPage .cmn-nav { position: relative; display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
+        #CustomMetadataIntrosPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 16px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
+        #CustomMetadataIntrosPage .cmn-tab:hover { color: #fff; }
+        #CustomMetadataIntrosPage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
+        #CustomMetadataIntrosPage .cmn-tab[aria-current="page"] { color: #fff; border-bottom-color: #00a4dc; }
+        #CustomMetadataIntrosPage .cmn-count { min-width: 20px; box-sizing: border-box; padding: 2px 7px; border-radius: 10px; background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
+        #CustomMetadataIntrosPage .cmn-count:empty { display: none; }
+        #CustomMetadataIntrosPage .cmn-count.cmn-alert { background: #c0392b; }
+        #CustomMetadataIntrosPage .cmn-count.cmn-warn { background: #a8620f; }
+        #CustomMetadataIntrosPage [hidden] { display: none !important; }
+        #CustomMetadataIntrosPage h2 { margin: 0; }
+        #CustomMetadataIntrosPage h3 { margin: 0; font-size: 18px; font-weight: 600; }
+        #CustomMetadataIntrosPage .in-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 0 0 8px; }
+        #CustomMetadataIntrosPage .in-head .in-end { margin-left: auto; }
+        #CustomMetadataIntrosPage .in-lead { margin: 0 0 20px; max-width: 800px; color: var(--in-muted); line-height: 1.5; }
+        #CustomMetadataIntrosPage .in-muted { color: var(--in-muted); font-size: 13px; line-height: 1.45; }
+        #CustomMetadataIntrosPage .in-btn { min-height: 38px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        #CustomMetadataIntrosPage .in-btn:hover { border-color: var(--in-accent); }
+        #CustomMetadataIntrosPage .in-btn[disabled] { opacity: .45; cursor: default; }
+        #CustomMetadataIntrosPage .in-btn.in-main { border-color: #00779f; background: #00779f; }
+        #CustomMetadataIntrosPage .in-btn[aria-pressed="true"] { border-color: var(--in-accent); background: rgba(0, 164, 220, 0.22); }
+        #CustomMetadataIntrosPage .in-btn:focus-visible, #CustomMetadataIntrosPage .in-card:focus-visible, #CustomMetadataIntrosPage .in-pick:focus-visible, #CustomMetadataIntrosPage input:focus-visible, #CustomMetadataIntrosPage select:focus-visible { outline: 2px solid var(--in-accent); outline-offset: 2px; }
+        #CustomMetadataIntrosPage input[type="text"], #CustomMetadataIntrosPage input[type="number"], #CustomMetadataIntrosPage input[type="search"], #CustomMetadataIntrosPage select { box-sizing: border-box; min-height: 38px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: #222; color: #fff; font: inherit; font-size: 14px; max-width: 100%; }
+        #CustomMetadataIntrosPage .in-empty { padding: 28px 20px; border: 1px solid var(--in-border); border-radius: 10px; text-align: center; color: var(--in-muted); line-height: 1.6; }
+        #CustomMetadataIntrosPage .in-empty .in-btn { margin-top: 12px; }
+        #CustomMetadataIntrosPage .in-error { color: var(--in-warn); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+        #CustomMetadataIntrosPage .in-error:empty, #CustomMetadataIntrosPage .in-live:empty { display: none; }
+        #CustomMetadataIntrosPage .in-live { margin: 0 0 14px; padding: 10px 14px; border: 1px solid rgba(0, 164, 220, 0.5); border-radius: 8px; background: rgba(0, 164, 220, 0.1); font-size: 14px; }
+
+        /* Overview cards */
+        #CustomMetadataIntrosPage .in-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+        #CustomMetadataIntrosPage .in-card { display: flex; gap: 14px; min-width: 0; padding: 14px; border: 1px solid var(--in-border); border-radius: 10px; background: var(--in-surface); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+        #CustomMetadataIntrosPage .in-card:hover { border-color: var(--in-accent); }
+        #CustomMetadataIntrosPage .in-poster { flex: none; display: flex; align-items: center; justify-content: center; width: 96px; height: 144px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: var(--in-muted); font-size: 30px; font-weight: 700; overflow: hidden; }
+        #CustomMetadataIntrosPage .in-poster img { width: 100%; height: 100%; object-fit: cover; }
+        #CustomMetadataIntrosPage .in-card-body { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; }
+        #CustomMetadataIntrosPage .in-card-body strong { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+        #CustomMetadataIntrosPage .in-sum { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; }
+        #CustomMetadataIntrosPage .in-ok { color: var(--in-ok); }
+        #CustomMetadataIntrosPage .in-warn { color: var(--in-warn); }
+        #CustomMetadataIntrosPage .in-bad { color: var(--in-bad); }
+        #CustomMetadataIntrosPage .in-dim { color: var(--in-muted); }
+        #CustomMetadataIntrosPage .in-bar { display: flex; height: 8px; margin-top: auto; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.14); }
+        #CustomMetadataIntrosPage .in-bar i { display: block; height: 100%; }
+
+        /* Add / replace a clip */
+        #CustomMetadataIntrosPage .in-add { display: flex; flex-direction: column; gap: 16px; margin: 0 0 22px; padding: 18px; border: 2px dashed rgba(0, 164, 220, 0.6); border-radius: 12px; }
+        #CustomMetadataIntrosPage .in-step { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+        #CustomMetadataIntrosPage .in-who { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 40px; }
+        #CustomMetadataIntrosPage .in-who > [data-step-series] { flex: 1 1 100%; }
+        #CustomMetadataIntrosPage .in-add.in-chosen .in-who > [data-step-series] { flex: 0 1 auto; }
+        #CustomMetadataIntrosPage .in-who strong { line-height: 38px; }
+        /* While a clip is being added, the panel's own button is the only one that matters */
+        #CustomMetadataIntrosPage .in-wrap.in-adding .in-empty, #CustomMetadataIntrosPage .in-wrap.in-adding [data-add] { display: none; }
+        #CustomMetadataIntrosPage .in-step > label, #CustomMetadataIntrosPage .in-step > .in-label { font-weight: 600; }
+        #CustomMetadataIntrosPage .in-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+        #CustomMetadataIntrosPage .in-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; max-height: 270px; overflow-y: auto; }
+        #CustomMetadataIntrosPage .in-pick { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px; border: 1px solid var(--in-border); border-radius: 8px; background: var(--in-surface); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+        #CustomMetadataIntrosPage .in-pick:hover { border-color: var(--in-accent); }
+        #CustomMetadataIntrosPage .in-pick .in-poster { width: 34px; height: 51px; font-size: 16px; }
+        #CustomMetadataIntrosPage .in-pick span:last-child { overflow-wrap: anywhere; }
+        #CustomMetadataIntrosPage .in-search { width: 360px; }
+        #CustomMetadataIntrosPage .in-episode { width: 460px; }
+        #CustomMetadataIntrosPage .in-drop { padding: 24px 16px; border: 1px dashed var(--in-border); border-radius: 8px; background: var(--in-surface); text-align: center; }
+        #CustomMetadataIntrosPage .in-drop.in-over { border-color: var(--in-accent); background: rgba(0, 164, 220, 0.1); }
+        #CustomMetadataIntrosPage .in-progress { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+        #CustomMetadataIntrosPage .in-progress > i { display: block; height: 100%; width: 0; background: var(--in-accent); }
+
+        /* Player */
+        #CustomMetadataIntrosPage .in-editor { display: grid; grid-template-columns: minmax(0, 560px) minmax(240px, 1fr); gap: 18px; align-items: start; }
+        #CustomMetadataIntrosPage .in-player { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+        #CustomMetadataIntrosPage .in-player video { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background: #000; }
+        #CustomMetadataIntrosPage .in-scrub { position: relative; }
+        #CustomMetadataIntrosPage .in-scrub input { width: 100%; margin: 0; accent-color: var(--in-accent); }
+        #CustomMetadataIntrosPage .in-marks { position: relative; height: 6px; margin: 0 8px 2px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); }
+        #CustomMetadataIntrosPage .in-marks i { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 3px; background: var(--in-ok); }
+        #CustomMetadataIntrosPage .in-controls, #CustomMetadataIntrosPage .in-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        #CustomMetadataIntrosPage .in-controls .in-btn { min-height: 34px; padding: 0 10px; font-size: 13px; }
+        #CustomMetadataIntrosPage .in-time { min-width: 150px; font-variant-numeric: tabular-nums; font-size: 14px; }
+        #CustomMetadataIntrosPage .in-bounds { display: flex; flex-direction: column; gap: 12px; }
+        #CustomMetadataIntrosPage .in-bound { display: grid; grid-template-columns: 52px 120px auto; gap: 8px; align-items: center; justify-content: start; }
+        #CustomMetadataIntrosPage .in-bound input { width: 120px; font-variant-numeric: tabular-nums; }
+
+        /* Detail */
+        #CustomMetadataIntrosPage .in-clip { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin: 0 0 16px; padding: 14px; border: 1px solid var(--in-border); border-radius: 10px; background: var(--in-surface); }
+        #CustomMetadataIntrosPage .in-clip video { width: 240px; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; background: #000; }
+        #CustomMetadataIntrosPage .in-clip-info { display: flex; flex-direction: column; gap: 3px; }
+        #CustomMetadataIntrosPage .in-clip-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+        #CustomMetadataIntrosPage .in-alert { margin: 0 0 14px; padding: 10px 14px; border: 1px solid rgba(255, 210, 127, 0.5); border-radius: 8px; background: rgba(255, 210, 127, 0.08); color: var(--in-warn); font-size: 14px; line-height: 1.5; }
+        #CustomMetadataIntrosPage .in-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+        #CustomMetadataIntrosPage .in-season { margin: 18px 0 0; padding: 0 4px 6px; border-bottom: 1px solid var(--in-border); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--in-muted); }
+        #CustomMetadataIntrosPage .in-item { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+        #CustomMetadataIntrosPage .in-item.in-open { margin: 4px 0; border: 1px solid var(--in-accent); border-radius: 10px; }
+        #CustomMetadataIntrosPage .in-row { display: grid; grid-template-columns: minmax(0, 1.3fr) 104px minmax(100px, 1.2fr) minmax(130px, .8fr) 262px; gap: 8px 16px; align-items: center; padding: 10px 8px; }
+        #CustomMetadataIntrosPage .in-name { overflow-wrap: anywhere; }
+        #CustomMetadataIntrosPage .in-state { font-size: 14px; font-weight: 600; }
+        #CustomMetadataIntrosPage .in-line-bar { position: relative; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); }
+        #CustomMetadataIntrosPage .in-line-bar i { position: absolute; top: 0; bottom: 0; min-width: 4px; border-radius: 5px; background: var(--in-accent); }
+        #CustomMetadataIntrosPage .in-times { display: flex; flex-direction: column; min-width: 0; font-variant-numeric: tabular-nums; font-size: 14px; }
+        #CustomMetadataIntrosPage .in-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+        #CustomMetadataIntrosPage .in-actions .in-btn { min-height: 34px; padding: 0 10px; font-size: 13px; }
+        #CustomMetadataIntrosPage .in-panel { padding: 4px 12px 14px; }
+        #CustomMetadataIntrosPage .in-item.in-open [data-act="view"], #CustomMetadataIntrosPage .in-item.in-open [data-act="edit"] { display: none; }
+        #CustomMetadataIntrosPage .in-note { margin: 16px 0 0; max-width: 900px; }
+
+        #CustomMetadataIntrosPage .cmd-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.6); }
+        #CustomMetadataIntrosPage .cmd-box { width: 100%; max-width: 480px; box-sizing: border-box; padding: 22px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; background: #202020; color: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
+        #CustomMetadataIntrosPage .cmd-box h3 { margin: 0 0 8px; font-size: 18px; font-weight: 700; line-height: 1.3; }
+        #CustomMetadataIntrosPage .cmd-box p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, 0.8); }
+        #CustomMetadataIntrosPage .cmd-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+        #CustomMetadataIntrosPage .cmd-actions button { min-height: 44px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+        #CustomMetadataIntrosPage .cmd-actions button:focus-visible { outline: 2px solid #00a4dc; outline-offset: 2px; }
+        #CustomMetadataIntrosPage .cmd-actions [data-cmd="ok"] { border-color: #00779f; background: #00779f; }
+        #CustomMetadataIntrosPage .cmd-actions [data-cmd="ok"].cmd-danger { border-color: #c0392b; background: #c0392b; }
+
+        @container (max-width: 1080px) {
+            #CustomMetadataIntrosPage .in-row { grid-template-columns: minmax(0, 1fr) 104px minmax(130px, auto); }
+            #CustomMetadataIntrosPage .in-line-bar { grid-column: 1 / -1; grid-row: 2; }
+            #CustomMetadataIntrosPage .in-actions { grid-column: 1 / -1; justify-content: flex-start; }
+        }
+        @container (max-width: 900px) {
+            #CustomMetadataIntrosPage .in-editor { grid-template-columns: minmax(0, 1fr); }
+            #CustomMetadataIntrosPage .in-clip-actions { margin-left: 0; }
+        }
+        @container (max-width: 560px) {
+            #CustomMetadataIntrosPage .in-row { grid-template-columns: minmax(0, 1fr) auto; }
+            #CustomMetadataIntrosPage .in-times { grid-column: 1 / -1; grid-row: 3; }
+            #CustomMetadataIntrosPage .in-search, #CustomMetadataIntrosPage .in-episode { width: 100%; }
+            #CustomMetadataIntrosPage .in-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+            #CustomMetadataIntrosPage .in-btn, #CustomMetadataIntrosPage .in-actions .in-btn, #CustomMetadataIntrosPage .in-controls .in-btn { min-height: 44px; }
+            #CustomMetadataIntrosPage .in-poster { width: 76px; height: 114px; }
+        }
+    </style>
+    <div data-role="content">
+        <div class="content-primary">
+            <div class="in-wrap">
+                <nav class="cmn-nav" aria-label="Pages du plugin">
+                    <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Configuration <span class="cmn-count" data-cmn-count="sources"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDownloads">Téléchargements <span class="cmn-count" data-cmn-count="downloads"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes <span class="cmn-count" data-cmn-count="people"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros" aria-current="page">Intros <span class="cmn-count" data-cmn-count="intros"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags <span class="cmn-count" data-cmn-count="taxonomy"></span></a>
+                </nav>
+
+                <div class="in-head" id="inHead"></div>
+                <p class="in-lead" id="inLead">Donnez un court extrait de l'intro d'une série : le plugin le retrouve dans chaque épisode, et le lecteur de Jellyfin propose de la passer. Vos fichiers vidéo ne sont jamais modifiés.</p>
+                <div id="inAdd"></div>
+                <div class="in-live" id="inLive" role="status" aria-live="polite"></div>
+                <div id="inContent"></div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var page = document.querySelector('#CustomMetadataIntrosPage');
+            var qs = function (selector, root) { return (root || page).querySelector(selector); };
+            var FRAME = 0.04, MIN_CLIP = 5, MAX_CLIP = 180;
+            var STATES = {
+                found: { label: 'Trouvée', tone: 'ok' }, manual: { label: 'Corrigée', tone: 'ok' }, absent: { label: 'Absente', tone: 'warn' },
+                error: { label: 'Erreur', tone: 'bad' }, pending: { label: 'En attente', tone: 'dim' }, ignored: { label: 'Ignorée', tone: 'dim' }
+            };
+            var overview = null;          // last answer of GET Intros
+            var detail = null;            // { id, rows, filter, json }
+            var adding = null;            // state of the "add a clip" panel
+            var editor = null;            // { episodeId, player }
+            var timer = null, lastProgress = '', shown = false, visit = 0;
+
+            // ---------- Helpers ----------
+            // Counters of the shared tab bar (same code in the pages)
+            function loadNavStatus() {
+                // On a phone the bar scrolls sideways: centre the current tab (again once the counters have their width)
+                var centre = function() {
+                    var current = document.querySelector('#CustomMetadataIntrosPage .cmn-tab[aria-current="page"]');
+                    if (current) { current.parentNode.scrollLeft = current.offsetLeft - (current.parentNode.clientWidth - current.offsetWidth) / 2; }
+                };
+                centre();
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Status')).then(function(s) {
+                    var set = function(name, value, tone, title) {
+                        var el = document.querySelector('#CustomMetadataIntrosPage [data-cmn-count="' + name + '"]');
+                        if (!el) { return; }
+                        el.textContent = value == null ? '' : String(value);
+                        el.className = 'cmn-count' + (tone ? ' cmn-' + tone : '');
+                        el.title = title || '';
+                    };
+                    var n = function(count, one, many) { return count + ' ' + (count > 1 ? many : one); };
+                    set('sources', s.Sources, '', n(s.Sources, 'source', 'sources'));
+                    set('missing', s.MissingEpisodes, s.MissingEpisodes > 0 ? 'alert' : (s.SourceErrors > 0 ? 'warn' : ''),
+                        s.MissingEpisodes == null ? '' : n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants') + (s.SourceErrors > 0 ? ', ' + n(s.SourceErrors, 'source en erreur', 'sources en erreur') : ''));
+                    set('people', s.People, '', n(s.People, 'personne', 'personnes'));
+                    set('downloads', s.Downloads > 0 ? s.Downloads : (s.DownloadsFailed > 0 ? s.DownloadsFailed : null), s.Downloads > 0 ? '' : 'alert', s.Downloads > 0 ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : (s.DownloadsFailed > 0 ? n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec') : ''));
+                    set('intros', s.Intros || null, '', s.Intros ? n(s.Intros, 'intro', 'intros') : '');
+                    set('diagnostic', s.NotEnriched, s.NotEnriched > 0 ? 'warn' : '', s.NotEnriched == null ? '' : n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
+                    set('taxonomy', s.TaxonomyRules, '', s.TaxonomyRules == null ? '' : n(s.TaxonomyRules, 'règle', 'règles'));
+                    centre();
+                }, function() { /* counters are a comfort: the page works without them */ });
+            }
+
+            function escapeHtml(text) {
+                return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+
+            function plural(n, one, many) { return n + ' ' + (n > 1 ? many : one); }
+            function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+            // 37.32 -> "0:37,32" ; 3723 -> "1:02:03,00" (exact: false drops the hundredths)
+            function timecode(seconds, exact) {
+                var hundredths = Math.max(0, Math.round(seconds * (exact === false ? 1 : 100))) * (exact === false ? 100 : 1);
+                var s = Math.floor(hundredths / 100), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+                var text = (h ? h + ':' + pad(m) : String(m)) + ':' + pad(s % 60);
+                return exact === false ? text : text + ',' + pad(hundredths % 100);
+            }
+
+            // "1:02,5", "62.5" or "1:02:03" -> seconds; null when it is not a time
+            function parseTime(text) {
+                var parts = String(text).trim().replace(',', '.').split(':');
+                if (parts.length > 3 || !parts.every(function (p, i) { return (i === parts.length - 1 ? /^\d+(\.\d+)?$/ : /^\d+$/).test(p); })) { return null; }
+                return parts.reduce(function (total, p) { return total * 60 + Number(p); }, 0);
+            }
+
+            function lengthLabel(seconds) { return (Math.round(seconds * 10) / 10).toString().replace('.', ',') + ' s'; }
+
+            function episodeLabel(e) {
+                var number = e.Season != null && e.Number != null ? 'S' + pad(e.Season) + 'E' + pad(e.Number) + ' · ' : (e.Number != null ? 'É' + e.Number + ' · ' : '');
+                return number + (e.Name || '');
+            }
+
+            function authorization() { return 'MediaBrowser Token="' + ApiClient.accessToken() + '"'; }
+
+            // Calls the plugin; a refusal rejects with the server's own (French) sentence
+            function api(method, path, body, query) {
+                var options = { method: method, headers: { Authorization: authorization() } };
+                if (body !== undefined && body !== null) { options.body = JSON.stringify(body); options.headers['Content-Type'] = 'application/json'; }
+                return fetch(ApiClient.getUrl('CustomMetadata/' + path, query), options).then(function (response) {
+                    return response.text().then(function (text) {
+                        var value = text;
+                        try { value = text ? JSON.parse(text) : null; } catch (e) { /* a plain sentence */ }
+                        if (!response.ok) { throw new Error(typeof value === 'string' && value ? value : 'Le serveur a refusé la demande (' + response.status + ').'); }
+                        return value;
+                    });
+                });
+            }
+
+            function userId() { return ApiClient.getCurrentUserId(); }
+
+            function imageHtml(itemId, fallbackId, name) {
+                var initial = escapeHtml((name || '?').trim().charAt(0).toUpperCase() || '?');
+                if (!itemId) { return '<span class="in-poster" aria-hidden="true">' + initial + '</span>'; }
+                return '<span class="in-poster" aria-hidden="true" data-initial="' + initial + '"><img alt="" loading="lazy" src="' + escapeHtml(ApiClient.getUrl('Items/' + itemId + '/Images/Primary', { maxHeight: 290 }))
+                    + '"' + (fallbackId ? ' data-fallback="' + escapeHtml(ApiClient.getUrl('Items/' + fallbackId + '/Images/Primary', { maxHeight: 290 })) + '"' : '') + '></span>';
+            }
+
+            // A missing picture: the series' one for a season, else the initial
+            page.addEventListener('error', function (e) {
+                var img = e.target;
+                if (!img || img.tagName !== 'IMG' || !img.parentNode.classList.contains('in-poster')) { return; }
+                var fallback = img.getAttribute('data-fallback');
+                if (fallback) { img.removeAttribute('data-fallback'); img.src = fallback; return; }
+                img.parentNode.textContent = img.parentNode.getAttribute('data-initial');
+            }, true);
+
+            function clipTitle(clip) {
+                if (clip.Type === 'Missing') { return 'Élément introuvable'; }
+                return clip.Type === 'Season' ? clip.SeriesName : clip.Name;
+            }
+
+            function clipScope(clip) { return clip.Type === 'Season' ? clip.Name : (clip.Type === 'Missing' ? 'retiré de la médiathèque' : 'Toute la série'); }
+            function findClip(id) { return ((overview && overview.Clips) || []).filter(function (c) { return c.ItemId === id; })[0]; }
+
+            // ---------- Player ----------
+            // Plays an episode and tells where it is, in the episode's own seconds. The file is read directly when the browser
+            // can; otherwise Jellyfin converts it from the wanted position (a converted stream cannot be searched: it is restarted).
+            function createPlayer(host, episodeId, onTime) {
+                host.innerHTML = '<div class="in-player"><video playsinline preload="auto" aria-label="Épisode"></video>'
+                    + '<div class="in-scrub"><div class="in-marks" aria-hidden="true"><i hidden></i></div><input type="range" min="0" max="0" step="0.04" value="0" aria-label="Position dans l\'épisode" disabled></div>'
+                    + '<div class="in-controls"><button type="button" class="in-btn" data-p="toggle">▶ Lecture</button><span class="in-time">Chargement…</span><span class="in-steps">'
+                    + [[-10, '−10 s'], [-1, '−1 s'], [-FRAME, '‹ image'], [FRAME, 'image ›'], [1, '+1 s'], [10, '+10 s']].map(function (s) {
+                        return '<button type="button" class="in-btn" data-step="' + s[0] + '">' + s[1] + '</button>';
+                    }).join('') + '</span></div><div class="in-muted" data-p="note" role="status"></div></div>';
+                var video = qs('video', host), range = qs('input[type="range"]', host), note = qs('[data-p="note"]', host);
+                var source = null, direct = true, offset = 0, wanted = 0, duration = 0, session = null, stopAt = null, dragging = false, dead = false, frame = null;
+                var device = ApiClient.deviceId() + '-intros';
+                var pendingPlay = false;
+
+                function now() { return video.readyState === 0 ? wanted : offset + video.currentTime; }
+
+                function show() {
+                    // The video still sends events while it is being removed
+                    if (dead) { return; }
+                    var t = dragging ? Number(range.value) : now();
+                    if (!dragging) { range.value = t; }
+                    qs('.in-time', host).textContent = timecode(t) + ' / ' + timecode(duration, false);
+                    qs('[data-p="toggle"]', host).textContent = video.paused ? '▶ Lecture' : '❚❚ Pause';
+                    if (onTime) { onTime(t); }
+                }
+
+                function stopEncoding() {
+                    if (!session) { return; }
+                    fetch(ApiClient.getUrl('Videos/ActiveEncodings', { deviceId: device, playSessionId: session }), { method: 'DELETE', headers: { Authorization: authorization() }, keepalive: true }).catch(function () { });
+                    session = null;
+                }
+
+                function play() { var started = video.play(); if (started && started.catch) { started.catch(function () { show(); }); } }
+
+                function seek(position, andPlay) {
+                    if (!source || dead) { return; }
+                    wanted = Math.max(0, Math.min(duration, position));
+                    pendingPlay = andPlay || (andPlay === undefined && !video.paused);
+                    if (direct) {
+                        if (!video.getAttribute('src')) {
+                            video.src = ApiClient.getUrl('Videos/' + episodeId + '/stream', { static: true, MediaSourceId: source.Id, ApiKey: ApiClient.accessToken() });
+                        } else if (video.readyState > 0) {
+                            video.currentTime = wanted;
+                            if (pendingPlay) { play(); }
+                        }
+                    } else {
+                        var local = wanted - offset, buffered = false;
+                        for (var i = 0; i < video.buffered.length; i++) { if (local >= video.buffered.start(i) && local <= video.buffered.end(i)) { buffered = true; } }
+                        if (video.getAttribute('src') && buffered) {
+                            video.currentTime = local;
+                            if (pendingPlay) { play(); }
+                        } else {
+                            stopEncoding();
+                            offset = wanted;
+                            session = 'intros' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+                            video.src = ApiClient.getUrl('Videos/' + episodeId + '/stream.mp4', {
+                                Static: false, MediaSourceId: source.Id, DeviceId: device, PlaySessionId: session, VideoCodec: 'h264', AudioCodec: 'aac',
+                                MaxHeight: 480, VideoBitRate: 1500000, AudioBitRate: 128000, TranscodingMaxAudioChannels: 2,
+                                AllowVideoStreamCopy: false, AllowAudioStreamCopy: false, StartTimeTicks: Math.round(offset * 10000000), ApiKey: ApiClient.accessToken()
+                            });
+                            video.load();
+                            if (pendingPlay) { play(); }
+                        }
+                    }
+                    show();
+                }
+
+                video.addEventListener('loadedmetadata', function () {
+                    if (direct) { video.currentTime = wanted; if (pendingPlay) { play(); } }
+                });
+                ['timeupdate', 'seeked', 'pause', 'play', 'loadeddata'].forEach(function (name) { video.addEventListener(name, show); });
+                // While playing, watch the position closely enough to stop at the end of a passage
+                video.addEventListener('playing', function tick() {
+                    cancelAnimationFrame(frame);
+                    (function loop() {
+                        if (dead || video.paused) { return; }
+                        if (stopAt != null && now() >= stopAt) { stopAt = null; video.pause(); return; }
+                        frame = requestAnimationFrame(loop);
+                    })();
+                });
+                video.addEventListener('error', function () {
+                    if (dead || !video.getAttribute('src')) { return; }
+                    if (direct) {
+                        direct = false;
+                        video.removeAttribute('src');
+                        note.textContent = 'Lecture convertie par le serveur : chaque saut prend un instant.';
+                        seek(wanted, pendingPlay);
+                    } else {
+                        note.textContent = 'Lecture impossible. Vous pouvez saisir les temps à la main.';
+                    }
+                });
+                range.addEventListener('input', function () { dragging = true; show(); });
+                range.addEventListener('change', function () { dragging = false; stopAt = null; seek(Number(range.value)); });
+                // On the player's own element: the host is reused for the next episode
+                qs('.in-player', host).addEventListener('click', function (e) {
+                    var button = e.target.closest('button');
+                    if (!button || !source) { return; }
+                    if (button.getAttribute('data-p') === 'toggle') {
+                        stopAt = null;
+                        if (video.paused) { if (video.getAttribute('src')) { play(); } else { seek(wanted, true); } } else { video.pause(); }
+                    } else if (button.hasAttribute('data-step')) {
+                        stopAt = null; video.pause(); seek(now() + Number(button.getAttribute('data-step')), false);
+                    }
+                });
+
+                var ready = ApiClient.getItem(userId(), episodeId).then(function (item) {
+                    if (dead) { return; }
+                    source = (item.MediaSources || [])[0];
+                    if (!source) { throw new Error('no source'); }
+                    duration = (source.RunTimeTicks || item.RunTimeTicks || 0) / 10000000;
+                    var streams = source.MediaStreams || [];
+                    var first = function (type) { return streams.filter(function (s) { return s.Type === type; })[0] || {}; };
+                    var has = function (list, value) { return list.indexOf(String(value || '').toLowerCase()) >= 0; };
+                    direct = String(source.Container || '').split(',').some(function (c) { return has(['mp4', 'm4v', 'mov', 'webm', 'mkv'], c); })
+                        && has(['h264', 'vp8', 'vp9', 'av1'], first('Video').Codec) && has(['aac', 'mp3', 'opus', 'vorbis', 'flac'], first('Audio').Codec);
+                    if (!direct) { note.textContent = 'Lecture convertie par le serveur : chaque saut prend un instant.'; }
+                    range.max = duration; range.disabled = false;
+                    seek(wanted, pendingPlay);
+                }).catch(function () { if (!dead) { note.textContent = 'Impossible de lire cet épisode. Vous pouvez saisir les temps à la main.'; qs('.in-time', host).textContent = ''; } });
+
+                return {
+                    time: now,
+                    ready: ready,
+                    // Before the episode is known, only remember where to go
+                    goTo: function (position, andPlay) { stopAt = null; if (source) { seek(position, andPlay); } else { wanted = position; pendingPlay = !!andPlay; } },
+                    playRange: function (start, end) { if (source) { seek(start, true); stopAt = end; } },
+                    mark: function (start, end) {
+                        var mark = qs('.in-marks i', host);
+                        mark.hidden = !(duration && start != null && end != null && end > start);
+                        if (!mark.hidden) { mark.style.left = (start / duration * 100) + '%'; mark.style.width = (Math.min(end, duration) - start) / duration * 100 + '%'; }
+                    },
+                    destroy: function () {
+                        dead = true; cancelAnimationFrame(frame);
+                        video.pause(); video.removeAttribute('src'); video.load();
+                        stopEncoding();
+                        host.innerHTML = '';
+                    }
+                };
+            }
+
+            // Start and end fields tied to a player: used to cut a clip and to correct an episode
+            function boundsHtml(start, end) {
+                var line = function (name, label, value) {
+                    return '<div class="in-bound"><label for="in' + name + '">' + label + '</label><input type="text" id="in' + name + '" data-bound="' + name + '" inputmode="decimal" autocomplete="off" placeholder="0:00,00" value="' + (value == null ? '' : timecode(value)) + '">'
+                        + '<button type="button" class="in-btn" data-here="' + name + '">Ici</button></div>';
+                };
+                return line('Start', 'Début', start) + line('End', 'Fin', end);
+            }
+
+            function readBounds(root) {
+                var read = function (name) { var field = qs('[data-bound="' + name + '"]', root); return field && field.value.trim() ? parseTime(field.value) : null; };
+                return { start: read('Start'), end: read('End') };
+            }
+
+            function wireBounds(root, getPlayer, changed) {
+                var update = function () {
+                    var b = readBounds(root);
+                    if (getPlayer()) { getPlayer().mark(b.start, b.end); }
+                    changed(b);
+                };
+                root.addEventListener('input', function (e) { if (e.target.hasAttribute('data-bound')) { update(); } });
+                root.addEventListener('click', function (e) {
+                    var here = e.target.closest('[data-here]');
+                    if (here && getPlayer()) { qs('[data-bound="' + here.getAttribute('data-here') + '"]', root).value = timecode(getPlayer().time()); update(); }
+                    if (e.target.closest('[data-range]') && getPlayer()) {
+                        var b = readBounds(root);
+                        if (b.start != null && b.end > b.start) { getPlayer().playRange(b.start, b.end); }
+                    }
+                });
+                return update;
+            }
+
+            // ---------- Add or replace a clip ----------
+            function closeAdd() {
+                if (adding && adding.player) { adding.player.destroy(); }
+                if (adding && adding.request) { adding.request.abort(); }
+                adding = null;
+                qs('#inAdd').innerHTML = '';
+                qs('.in-wrap').classList.remove('in-adding');
+            }
+
+            // preset: { seriesId, seriesName, scopeId } to replace the clip of an element
+            function openAdd(preset) {
+                closeEditor();
+                closeAdd();
+                adding = { series: preset ? { Id: preset.seriesId, Name: preset.seriesName } : null, scopeId: preset ? preset.scopeId : null, mode: 'cut', player: null, episodes: [], file: null, busy: false };
+                var host = qs('#inAdd');
+                host.innerHTML = '<section class="in-add" aria-labelledby="inAddTitle"><h3 id="inAddTitle">' + (preset ? 'Remplacer l\'extrait' : 'Ajouter une intro') + '</h3>'
+                    + '<div class="in-who"><div class="in-step" data-step-series></div>'
+                    + '<div class="in-step" data-step-scope hidden><label for="inScope">Pour</label><div class="in-line"><select id="inScope"></select><span class="in-muted" data-replaces></span></div></div></div>'
+                    + '<div class="in-step" data-step-clip hidden><span class="in-label">Extrait de l\'intro</span><div class="in-line" role="group" aria-label="Origine de l\'extrait">'
+                    + '<button type="button" class="in-btn" data-mode="cut" aria-pressed="true">Découper dans un épisode</button><button type="button" class="in-btn" data-mode="file" aria-pressed="false">Envoyer un fichier</button></div>'
+                    + '<div class="in-step" data-pane="cut"><div class="in-line"><label for="inEpisode">Épisode</label><select id="inEpisode" class="in-episode"></select></div>'
+                    + '<div class="in-editor"><div data-player></div><div class="in-bounds"><span class="in-muted">Placez la lecture au tout début de l\'intro puis « Ici » ; faites de même à la fin.</span>' + boundsHtml(null, null)
+                    + '<div class="in-line"><button type="button" class="in-btn" data-range disabled>▶ Écouter l\'extrait</button></div><div class="in-muted" data-length role="status"></div></div></div></div>'
+                    + '<div class="in-step" data-pane="file" hidden><div class="in-drop" data-drop><input type="file" id="inFile" accept=".mp4,.m4v,.mov,.mkv,.webm,video/*" hidden><button type="button" class="in-btn" data-choose>Choisir une vidéo</button>'
+                    + '<div class="in-muted" data-filename>ou déposez-la ici · MP4, WebM ou MKV, de 5 à 180 secondes, 200 Mo au plus</div></div></div></div>'
+                    + '<div class="in-step" data-step-search hidden><div class="in-line"><label for="inMinutes">Chercher l\'intro dans les</label><input type="number" id="inMinutes" min="0" max="600" step="1" value="10" style="width:90px"><span>premières minutes de chaque épisode</span><span class="in-muted">0 : dans tout l\'épisode (plus long)</span></div></div>'
+                    + '<div class="in-progress" data-upload hidden><i></i></div><div class="in-error" data-error role="alert"></div>'
+                    + '<div class="in-line"><button type="button" class="in-btn in-main" data-save disabled>Enregistrer et analyser</button><button type="button" class="in-btn" data-cancel>Annuler</button></div></section>';
+                qs('.in-wrap').classList.add('in-adding');
+                var section = qs('.in-add', host);
+                var current = adding;
+                if (preset && findClip(preset.scopeId)) { qs('#inMinutes', section).value = findClip(preset.scopeId).SearchMinutes; }
+                current.updateBounds = wireBounds(qs('[data-pane="cut"]', section), function () { return current.player; }, refreshSave);
+                section.addEventListener('click', function (e) {
+                    if (adding !== current) { return; }
+                    if (e.target.closest('[data-cancel]')) { closeAdd(); return; }
+                    var pick = e.target.closest('[data-series]');
+                    if (pick) { chooseSeries({ Id: pick.getAttribute('data-series'), Name: pick.getAttribute('data-name') }); return; }
+                    if (e.target.closest('[data-change]')) { current.series = null; current.scopeId = null; resetPlayer(); showSeriesStep(); return; }
+                    var mode = e.target.closest('[data-mode]');
+                    if (mode) {
+                        current.mode = mode.getAttribute('data-mode');
+                        section.querySelectorAll('[data-mode]').forEach(function (b) { b.setAttribute('aria-pressed', b === mode ? 'true' : 'false'); });
+                        section.querySelectorAll('[data-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== current.mode; });
+                        if (current.mode === 'file') { resetPlayer(); } else { loadPlayer(); }
+                        refreshSave();
+                        return;
+                    }
+                    if (e.target.closest('[data-choose]')) { qs('#inFile', section).click(); return; }
+                    if (e.target.closest('[data-save]')) { save(); }
+                });
+                qs('#inScope', section).addEventListener('change', function () { current.scopeId = this.value; loadEpisodes(); });
+                qs('#inEpisode', section).addEventListener('change', function () { loadPlayer(true); });
+                qs('#inFile', section).addEventListener('change', function () { chooseFile(this.files[0]); });
+                var drop = qs('[data-drop]', section);
+                ['dragenter', 'dragover'].forEach(function (name) { drop.addEventListener(name, function (e) { e.preventDefault(); drop.classList.add('in-over'); }); });
+                drop.addEventListener('dragleave', function () { drop.classList.remove('in-over'); });
+                drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('in-over'); chooseFile(e.dataTransfer.files[0]); });
+                if (adding.series) { chooseSeries(adding.series); } else { showSeriesStep(); }
+                section.scrollIntoView({ block: 'nearest' });
+            }
+
+            function addSection() { return qs('#inAdd .in-add'); }
+
+            function showSeriesStep() {
+                var section = addSection(), current = adding, step = qs('[data-step-series]', section), pending = null, query = 0;
+                ['scope', 'clip', 'search'].forEach(function (name) { qs('[data-step-' + name + ']', section).hidden = true; });
+                section.classList.remove('in-chosen');
+                step.innerHTML = '<label for="inSearch">Série</label><input type="search" id="inSearch" class="in-search" placeholder="Chercher une série…" autocomplete="off"><div class="in-picks"></div>';
+                refreshSave();
+                var search = function (term) {
+                    var mine = ++query;
+                    var options = { userId: userId(), IncludeItemTypes: 'Series', Recursive: true, Limit: 12, SortBy: 'SortName' };
+                    if (term) { options.SearchTerm = term; }
+                    ApiClient.getJSON(ApiClient.getUrl('Items', options)).then(function (result) {
+                        if (adding !== current || mine !== query || current.series) { return; }
+                        qs('.in-picks', step).innerHTML = result.Items.length ? result.Items.map(function (s) {
+                            return '<button type="button" class="in-pick" data-series="' + escapeHtml(s.Id) + '" data-name="' + escapeHtml(s.Name) + '">' + imageHtml(s.Id, null, s.Name)
+                                + '<span>' + escapeHtml(s.Name) + (s.ProductionYear ? ' <span class="in-muted">' + s.ProductionYear + '</span>' : '') + '</span></button>';
+                        }).join('') : '<span class="in-muted">Aucune série ne correspond.</span>';
+                    }, function () { if (adding === current) { showAddError('La liste des séries n\'a pas pu être lue.'); } });
+                };
+                qs('#inSearch', step).addEventListener('input', function () { var term = this.value.trim(); clearTimeout(pending); pending = setTimeout(function () { search(term); }, 250); });
+                search('');
+                qs('#inSearch', step).focus({ preventScroll: true });
+            }
+
+            function chooseSeries(series) {
+                var section = addSection(), current = adding;
+                current.series = series;
+                section.classList.add('in-chosen');
+                qs('[data-step-series]', section).innerHTML = '<span class="in-label">Série</span><div class="in-line"><strong data-chosen>' + escapeHtml(series.Name) + '</strong><button type="button" class="in-btn" data-change>Changer</button></div>';
+                ApiClient.getJSON(ApiClient.getUrl('Shows/' + series.Id + '/Seasons', { userId: userId() })).then(function (result) {
+                    if (adding !== current || current.series !== series) { return; }
+                    var select = qs('#inScope', section);
+                    var seasons = result.Items.filter(function (s) { return s.LocationType !== 'Virtual' || s.Id === current.scopeId; });
+                    select.innerHTML = '<option value="' + escapeHtml(series.Id) + '">Toute la série</option>' + seasons.map(function (s) { return '<option value="' + escapeHtml(s.Id) + '">' + escapeHtml(s.Name) + ' seulement</option>'; }).join('');
+                    if (current.scopeId) { select.value = current.scopeId; }
+                    current.scopeId = select.value || series.Id;
+                    ['scope', 'clip', 'search'].forEach(function (name) { qs('[data-step-' + name + ']', section).hidden = false; });
+                    loadEpisodes();
+                }, function () { if (adding === current) { showAddError('Les saisons de la série n\'ont pas pu être lues.'); } });
+            }
+
+            function loadEpisodes() {
+                var section = addSection(), current = adding, scope = current.scopeId;
+                var clip = findClip(scope);
+                qs('[data-replaces]', section).textContent = clip ? 'A déjà un extrait de ' + lengthLabel(clip.DurationSeconds) + ' : il sera remplacé.' : '';
+                resetPlayer();
+                qs('#inEpisode', section).innerHTML = '<option value="">Chargement…</option>';
+                current.episodes = [];
+                refreshSave();
+                api('GET', 'Intros/' + scope + '/Episodes').then(function (episodes) {
+                    if (adding !== current || current.scopeId !== scope) { return; }
+                    current.episodes = episodes;
+                    qs('#inEpisode', section).innerHTML = episodes.length ? episodes.map(function (e) { return '<option value="' + e.Id + '">' + escapeHtml(episodeLabel(e)) + '</option>'; }).join('') : '<option value="">Aucun épisode avec un fichier</option>';
+                    if (current.mode === 'cut') { loadPlayer(); }
+                }, function (error) { if (adding === current) { showAddError(error.message); } });
+            }
+
+            function resetPlayer() {
+                if (adding && adding.player) { adding.player.destroy(); adding.player = null; }
+            }
+
+            function loadPlayer(newEpisode) {
+                var section = addSection(), current = adding;
+                if (!section || current.mode !== 'cut') { return; }
+                var id = qs('#inEpisode', section).value;
+                if (current.player && !newEpisode) { return; }
+                resetPlayer();
+                if (newEpisode) { qs('[data-bound="Start"]', section).value = ''; qs('[data-bound="End"]', section).value = ''; }
+                if (id) {
+                    current.player = createPlayer(qs('[data-player]', section), id);
+                    current.player.ready.then(function () { if (adding === current) { current.updateBounds(); } });
+                }
+                current.updateBounds();
+            }
+
+            function chooseFile(file) {
+                if (!adding || !file) { return; }
+                adding.file = file;
+                qs('[data-filename]', addSection()).textContent = file.name + ' · ' + Math.max(0.1, file.size / 1048576).toFixed(1).replace('.', ',') + ' Mo';
+                showAddError('');
+                refreshSave();
+            }
+
+            function showAddError(text) { var box = qs('[data-error]', addSection()); if (box) { box.textContent = text; } }
+
+            function refreshSave() {
+                var section = addSection();
+                if (!section) { return; }
+                var b = readBounds(qs('[data-pane="cut"]', section)), length = b.start != null && b.end != null ? b.end - b.start : null;
+                var fits = length != null && length >= MIN_CLIP && length <= MAX_CLIP;
+                var text = qs('[data-length]', section);
+                text.textContent = length == null ? '' : (length <= 0 ? 'La fin doit venir après le début.' : 'Extrait de ' + lengthLabel(length) + (fits ? '' : ' : il faut entre 5 et 180 secondes.'));
+                text.className = length == null || fits ? 'in-muted' : 'in-error';
+                qs('[data-range]', section).disabled = !(adding.player && length > 0);
+                var ready = !!adding.series && !!adding.scopeId && !qs('[data-step-clip]', section).hidden
+                    && (adding.mode === 'file' ? !!adding.file : fits && !!qs('#inEpisode', section).value);
+                qs('[data-save]', section).disabled = adding.busy || !ready;
+            }
+
+            function save() {
+                var section = addSection(), current = adding, scope = current.scopeId;
+                var minutes = Math.max(0, Math.min(600, parseInt(qs('#inMinutes', section).value, 10) || 0));
+                current.busy = true;
+                refreshSave();
+                showAddError('');
+                var done = function () {
+                    // The analysis is asked for first: the detail then finds it running and follows it
+                    var open = function () { if (adding === current) { closeAdd(); openDetail(scope); loadNavStatus(); } };
+                    api('POST', 'Intros/' + scope + '/Analyze').then(open, open);
+                };
+                var failed = function (message) {
+                    if (adding !== current) { return; }
+                    current.busy = false;
+                    qs('[data-upload]', section).hidden = true;
+                    qs('[data-save]', section).textContent = 'Enregistrer et analyser';
+                    showAddError(message);
+                    refreshSave();
+                };
+                if (current.mode === 'cut') {
+                    var b = readBounds(qs('[data-pane="cut"]', section));
+                    qs('[data-save]', section).textContent = 'Découpe en cours…';
+                    api('POST', 'Intros/' + scope + '/Cut', { EpisodeId: qs('#inEpisode', section).value, Start: b.start, End: b.end, SearchMinutes: minutes })
+                        .then(function () { if (adding === current) { done(); } }, function (error) { failed(error.message); });
+                    return;
+                }
+                // XMLHttpRequest for the progress bar (fetch has none)
+                var bar = qs('[data-upload]', section), request = new XMLHttpRequest();
+                current.request = request;
+                bar.hidden = false;
+                qs('[data-save]', section).textContent = 'Envoi en cours…';
+                request.open('POST', ApiClient.getUrl('CustomMetadata/Intros/' + scope, { searchMinutes: minutes }));
+                request.setRequestHeader('Authorization', authorization());
+                request.setRequestHeader('Content-Type', 'application/octet-stream');
+                request.upload.addEventListener('progress', function (e) { if (e.lengthComputable) { bar.firstChild.style.width = (e.loaded / e.total * 100) + '%'; } });
+                request.addEventListener('load', function () {
+                    current.request = null;
+                    if (request.status === 200) { if (adding === current) { done(); } return; }
+                    var message = request.responseText;
+                    try { message = JSON.parse(message); } catch (e) { /* a plain sentence */ }
+                    failed(typeof message === 'string' && message ? message : 'Envoi refusé (' + request.status + ').');
+                });
+                request.addEventListener('error', function () { failed('Envoi interrompu.'); });
+                request.send(current.file);
+            }
+
+            // ---------- Overview ----------
+            function tally(counts) {
+                var n = function (k) { return counts[k] || 0; };
+                return { found: n('found') + n('manual'), absent: n('absent'), error: n('error'), pending: n('pending'), ignored: n('ignored') };
+            }
+
+            function summaryHtml(clip) {
+                var t = tally(clip.Counts), parts = [];
+                if (t.found) { parts.push('<span class="in-ok">' + plural(t.found, 'trouvée', 'trouvées') + '</span>'); }
+                if (t.absent) { parts.push('<span class="in-warn">' + plural(t.absent, 'absente', 'absentes') + '</span>'); }
+                if (t.error) { parts.push('<span class="in-bad">' + plural(t.error, 'erreur', 'erreurs') + '</span>'); }
+                if (t.ignored) { parts.push('<span class="in-dim">' + plural(t.ignored, 'ignorée', 'ignorées') + '</span>'); }
+                if (t.pending) { parts.push('<span class="in-dim">' + t.pending + ' en attente</span>'); }
+                return '<span class="in-sum">' + (parts.join('') || '<span class="in-dim">Aucun épisode à analyser</span>') + '</span>';
+            }
+
+            function barHtml(clip) {
+                var t = tally(clip.Counts), total = clip.Episodes || 1;
+                var part = function (n, colour) { return n ? '<i style="width:' + (n / total * 100) + '%;background:var(--in-' + colour + ')"></i>' : ''; };
+                return '<span class="in-bar" aria-hidden="true">' + part(t.found, 'ok') + part(t.absent, 'warn') + part(t.error, 'bad') + '</span>';
+            }
+
+            function renderOverview() {
+                qs('#inHead').innerHTML = '<h2>Intros</h2><button type="button" class="in-btn in-main in-end" data-add>＋ Ajouter une intro</button>';
+                qs('#inLead').hidden = false;
+                var clips = (overview.Clips || []).slice().sort(function (a, b) { return String(clipTitle(a)).localeCompare(String(clipTitle(b))) || (a.SeasonNumber || 0) - (b.SeasonNumber || 0); });
+                var running = overview.Status && overview.Status.Running ? overview.Status : null;
+                qs('#inContent').innerHTML = clips.length ? '<div class="in-cards">' + clips.map(function (c) {
+                    var live = running && running.ItemId === c.ItemId ? '<span class="in-muted">Analyse en cours : ' + running.Done + ' / ' + running.Total + '</span>' : '';
+                    return '<button type="button" class="in-card" data-open="' + c.ItemId + '">' + imageHtml(c.Type === 'Missing' ? null : c.ItemId, c.SeriesId, clipTitle(c))
+                        + '<span class="in-card-body"><strong>' + escapeHtml(clipTitle(c)) + '</strong><span class="in-muted">' + escapeHtml(clipScope(c)) + ' · extrait de ' + lengthLabel(c.DurationSeconds) + '</span>'
+                        + summaryHtml(c) + live + barHtml(c) + '</span></button>';
+                }).join('') + '</div>' : '<div class="in-empty">Aucune intro pour le moment.<br>Ajoutez-en une : choisissez une série, puis découpez son intro dans l\'un de ses épisodes.<br><button type="button" class="in-btn in-main" data-add>＋ Ajouter une intro</button></div>';
+            }
+
+            function failure() {
+                qs('#inContent').innerHTML = '<div class="in-empty">Le serveur n\'a pas répondu. Consultez le journal de Jellyfin (lignes « INTRO »).<br><button type="button" class="in-btn" data-retry>Réessayer</button></div>';
+            }
+
+            function openList() {
+                closeEditor();
+                detail = null;
+                visit++;
+                qs('#inLive').textContent = '';
+                qs('#inHead').innerHTML = '<h2>Intros</h2>';
+                qs('#inLead').hidden = false;
+                qs('#inContent').innerHTML = '<div class="in-empty">Chargement…</div>';
+                return refresh();
+            }
+
+            // ---------- Detail of one clip ----------
+            function openDetail(id) {
+                closeEditor();
+                detail = { id: id, rows: null, filter: '', json: '' };
+                visit++;
+                qs('#inHead').innerHTML = '<button type="button" class="in-btn" data-back>← Intros</button><h2></h2>';
+                qs('#inLead').hidden = true;
+                qs('#inContent').innerHTML = '<div class="in-empty">Chargement…</div>';
+                window.scrollTo(0, 0);
+                return refresh();
+            }
+
+            function renderDetail() {
+                var clip = findClip(detail.id);
+                if (!clip) { openList(); return; }
+                var title = clipTitle(clip) + (clip.Type === 'Season' ? ' · ' + clip.Name : '');
+                qs('#inHead').innerHTML = '<button type="button" class="in-btn" data-back>← Intros</button><h2>' + escapeHtml(title) + '</h2>';
+                var host = qs('#inContent');
+                if (!qs('[data-clipbox]', host)) {
+                    var url = ApiClient.getUrl('CustomMetadata/Intros/' + clip.ItemId + '/Clip', { ApiKey: ApiClient.accessToken(), v: clip.AddedUtc });
+                    host.innerHTML = '<div class="in-clip" data-clipbox><video controls preload="metadata" aria-label="Extrait de référence" src="' + escapeHtml(url) + '"></video>'
+                        + '<div class="in-clip-info"><strong>Extrait de ' + lengthLabel(clip.DurationSeconds) + '</strong><span class="in-muted">' + (clip.SearchMinutes ? 'Cherché dans les ' + plural(clip.SearchMinutes, 'première minute', 'premières minutes') : 'Cherché dans tout l\'épisode') + '</span></div>'
+                        + '<div class="in-clip-actions">' + (clip.Type === 'Missing' ? '' : '<button type="button" class="in-btn" data-replace>Remplacer</button>') + '<button type="button" class="in-btn" data-delete>Supprimer</button>'
+                        + (clip.Type === 'Missing' ? '' : '<button type="button" class="in-btn" data-analyze="force" title="Analyse à nouveau tous les épisodes">Tout refaire</button><button type="button" class="in-btn in-main" data-analyze="new" title="Analyse les épisodes en attente ou en erreur">Analyser</button>') + '</div></div>'
+                        + '<div data-warning></div><div class="in-chips" role="group" aria-label="Filtrer les épisodes"></div><div data-rows></div>'
+                        + '<p class="in-note in-muted">Pendant l\'intro, le lecteur web propose par défaut un bouton « Passer Générique » ; chaque utilisateur peut préférer le saut automatique dans ses réglages de lecture. Les nouveaux épisodes sont analysés par la tâche Jellyfin d\'analyse des segments multimédias.</p>';
+                    qs('video', host).addEventListener('error', function () { qs('.in-clip-info', host).insertAdjacentHTML('beforeend', '<span class="in-muted">Ce format ne se lit pas dans le navigateur ; la détection, elle, fonctionne.</span>'); }, { once: true });
+                }
+                renderRows();
+            }
+
+            function rowGroup(row) { return row.State === 'manual' ? 'found' : row.State; }
+
+            function rowHtml(row, clip) {
+                var state = STATES[row.State] || STATES.pending;
+                var span = clip.SearchMinutes ? Math.min(clip.SearchMinutes * 60, row.RunTimeSeconds || clip.SearchMinutes * 60) : row.RunTimeSeconds;
+                if (row.End != null && span && row.End > span) { span = row.RunTimeSeconds || row.End; }
+                var bar = row.Start != null && span ? '<i style="left:' + (row.Start / span * 100) + '%;width:' + ((row.End - row.Start) / span * 100) + '%"></i>' : '';
+                var times = row.Start != null ? timecode(row.Start) + ' → ' + timecode(row.End) : '—';
+                var note = row.State === 'found' ? (row.PlacedOnPicture ? 'calée sur l\'image' : 'repérée au son')
+                    : row.State === 'manual' ? 'temps saisis' : row.State === 'absent' ? 'intro non reconnue' : row.State === 'ignored' ? 'rien n\'est proposé' : row.State === 'error' ? row.Error : 'pas encore analysé';
+                var other = row.ClipItemId && row.ClipItemId !== detail.id ? '<div class="in-muted">utilise l\'extrait de sa saison</div>' : '';
+                var choice = row.State === 'manual' || row.State === 'ignored'
+                    ? '<button type="button" class="in-btn" data-act="reset" title="Revenir à ce que la détection trouve">Rétablir</button>'
+                    : '<button type="button" class="in-btn" data-act="ignore" title="Ne rien proposer pour cet épisode">Ignorer</button>';
+                return '<div class="in-row"><div class="in-name">' + escapeHtml(episodeLabel(row)) + other + '</div><div class="in-state in-' + state.tone + '">● ' + state.label + '</div>'
+                    + '<div class="in-line-bar" title="Position dans ' + (clip.SearchMinutes ? 'le début de l\'épisode' : 'l\'épisode') + '">' + bar + '</div>'
+                    + '<div class="in-times"><span>' + times + '</span><span class="' + (row.State === 'error' ? 'in-error' : 'in-muted') + '">' + escapeHtml(note) + '</span></div>'
+                    + '<div class="in-actions"><button type="button" class="in-btn" data-act="view">▶ Voir</button><button type="button" class="in-btn" data-act="edit">Corriger</button>' + choice + '</div></div>';
+            }
+
+            function renderRows() {
+                var host = qs('#inContent'), clip = findClip(detail.id), rows = detail.rows;
+                var counts = {};
+                rows.forEach(function (r) { counts[rowGroup(r)] = (counts[rowGroup(r)] || 0) + 1; });
+                if (detail.filter && !counts[detail.filter]) { detail.filter = ''; }
+                var chip = function (value, label, n) { return '<button type="button" class="in-btn" data-filter="' + value + '" aria-pressed="' + (detail.filter === value) + '">' + label + ' ' + n + '</button>'; };
+                qs('.in-chips', host).innerHTML = rows.length ? chip('', 'Tous les épisodes', rows.length) + [['found', 'Trouvées'], ['absent', 'Absentes'], ['error', 'Erreurs'], ['pending', 'En attente'], ['ignored', 'Ignorées']]
+                    .filter(function (g) { return counts[g[0]]; }).map(function (g) { return chip(g[0], g[1], counts[g[0]]); }).join('') : '';
+                qs('[data-warning]', host).innerHTML = rows.some(function (r) { return !r.ProviderEnabled; })
+                    ? '<div class="in-alert">Le fournisseur de segments « Custom Metadata - intro » est désactivé dans les réglages d\'une médiathèque : les intros trouvées ne sont pas proposées au lecteur. Réactivez-le dans Tableau de bord → Médiathèques, puis relancez « Analyser ».</div>' : '';
+                var visible = rows.filter(function (r) { return !detail.filter || rowGroup(r) === detail.filter; });
+                var seasons = {};
+                rows.forEach(function (r) { seasons[r.Season == null ? '' : r.Season] = true; });
+                var several = Object.keys(seasons).length > 1, last = null, html = '';
+                visible.forEach(function (row) {
+                    if (several && row.Season !== last) { html += '<div class="in-season">' + (row.Season == null ? 'Sans saison' : row.Season === 0 ? 'Hors saison' : 'Saison ' + row.Season) + '</div>'; last = row.Season; }
+                    html += '<div class="in-item" data-episode="' + row.Id + '">' + rowHtml(row, clip) + '</div>';
+                });
+                qs('[data-rows]', host).innerHTML = html || '<div class="in-empty">' + (clip.Type === 'Missing' ? 'Cet élément n\'est plus dans la médiathèque : vous pouvez supprimer son extrait.' : 'Aucun épisode avec un fichier vidéo ici.') + '</div>';
+            }
+
+            function closeEditor() {
+                if (!editor) { return; }
+                editor.player.destroy();
+                var item = qs('[data-episode="' + editor.episodeId + '"]');
+                if (item) { item.classList.remove('in-open'); var panel = qs('.in-panel', item); if (panel) { item.removeChild(panel); } }
+                editor = null;
+            }
+
+            function openEditor(episodeId, play) {
+                closeEditor();
+                closeAdd();
+                var row = detail.rows.filter(function (r) { return r.Id === episodeId; })[0], item = qs('[data-episode="' + episodeId + '"]');
+                if (!row || !item) { return; }
+                item.classList.add('in-open');
+                item.insertAdjacentHTML('beforeend', '<div class="in-panel"><div class="in-editor"><div data-player></div><div class="in-bounds">' + boundsHtml(row.Start, row.End)
+                    + '<div class="in-line"><button type="button" class="in-btn" data-range>▶ Jouer le passage</button></div><div class="in-error" data-error role="alert"></div>'
+                    + '<div class="in-line"><button type="button" class="in-btn in-main" data-store>Enregistrer ces temps</button><button type="button" class="in-btn" data-close>Fermer</button></div></div></div></div>');
+                var panel = qs('.in-panel', item);
+                var player = createPlayer(qs('[data-player]', panel), episodeId);
+                editor = { episodeId: episodeId, player: player };
+                var update = wireBounds(panel, function () { return player; }, function (b) {
+                    qs('[data-range]', panel).disabled = !(b.start != null && b.end > b.start);
+                    qs('[data-store]', panel).disabled = !(b.start != null && b.end > b.start);
+                });
+                // "Voir" starts three seconds before the intro, so that the cut can be judged
+                player.goTo(row.Start != null ? Math.max(0, row.Start - (play ? 3 : 0)) : 0, play);
+                player.ready.then(update);
+                update();
+                panel.addEventListener('click', function (e) {
+                    if (e.target.closest('[data-close]')) { closeEditor(); refresh(); return; }
+                    if (e.target.closest('[data-store]')) {
+                        var b = readBounds(panel);
+                        choose(episodeId, { Start: b.start, End: b.end }, function (message) { qs('[data-error]', panel).textContent = message; });
+                    }
+                });
+                if (!play) { qs('[data-bound="Start"]', panel).focus({ preventScroll: true }); }
+                item.scrollIntoView({ block: 'nearest' });
+            }
+
+            function choose(episodeId, choice, onError) {
+                var current = detail;
+                return api('PUT', 'Intros/Episodes/' + episodeId, choice).then(function () {
+                    if (detail !== current) { return; }
+                    closeEditor();
+                    current.json = '';
+                    refresh();
+                }, function (error) { if (onError) { onError(error.message); } else { qs('#inLive').textContent = error.message; } });
+            }
+
+            // ---------- Loading and following the analysis ----------
+            function liveText(status) {
+                if (!status.Running) { return ''; }
+                var clip = findClip(status.ItemId);
+                return 'Analyse en cours' + (clip ? ' (' + clipTitle(clip) + ')' : '') + ' : ' + status.Done + ' / ' + status.Total + (status.Queued ? ' · ' + status.Queued + ' en attente' : '');
+            }
+
+            function refresh() {
+                var mine = visit;
+                clearTimeout(timer);
+                return api('GET', 'Intros').then(function (result) {
+                    if (mine !== visit) { return; }
+                    overview = result;
+                    var status = result.Status;
+                    lastProgress = [status.Running, status.ItemId, status.Done, status.Queued].join();
+                    qs('#inLive').textContent = liveText(status);
+                    if (!detail) { renderOverview(); follow(status); return; }
+                    return api('GET', 'Intros/' + detail.id + '/Episodes').catch(function (error) { if (findClip(detail.id) && findClip(detail.id).Type === 'Missing') { return []; } throw error; }).then(function (rows) {
+                        if (mine !== visit) { return; }
+                        // An open editor is left alone: the list is redrawn once it is closed
+                        var json = JSON.stringify(rows);
+                        if (!editor && json !== detail.json) { detail.rows = rows; detail.json = json; renderDetail(); }
+                        follow(status);
+                    });
+                }).catch(function () { if (mine === visit) { failure(); } });
+            }
+
+            function follow(status) {
+                clearTimeout(timer);
+                if (!shown || !(status.Running || status.Queued)) { return; }
+                timer = setTimeout(function () {
+                    var mine = visit;
+                    api('GET', 'Intros/Status').then(function (next) {
+                        if (mine !== visit || !shown) { return; }
+                        // The lists are read again only when something moved (counting every episode has a cost)
+                        if ([next.Running, next.ItemId, next.Done, next.Queued].join() !== lastProgress) { refresh(); } else { follow(next); }
+                    }, function () { follow(status); });
+                }, 2000);
+            }
+
+            // ---------- In-page confirmation (same code as the other pages) ----------
+            function ask(message, options) {
+                options = options || {};
+                return new Promise(function(resolve) {
+                    var previous = document.activeElement;
+                    var parts = String(message).split('\n');
+                    var back = document.createElement('div');
+                    back.className = 'cmd-backdrop';
+                    var box = document.createElement('div');
+                    box.className = 'cmd-box';
+                    box.setAttribute('role', 'alertdialog');
+                    box.setAttribute('aria-modal', 'true');
+                    box.setAttribute('aria-labelledby', 'inCmdTitle');
+                    var title = document.createElement('h3');
+                    title.id = 'inCmdTitle';
+                    title.textContent = parts[0];
+                    box.appendChild(title);
+                    parts.slice(1).forEach(function(text) { if (text.trim()) { var p = document.createElement('p'); p.textContent = text; box.appendChild(p); } });
+                    var actions = document.createElement('div');
+                    actions.className = 'cmd-actions';
+                    var cancel = document.createElement('button');
+                    cancel.type = 'button'; cancel.setAttribute('data-cmd', 'cancel'); cancel.textContent = options.cancel || 'Annuler';
+                    var ok = document.createElement('button');
+                    ok.type = 'button'; ok.setAttribute('data-cmd', 'ok'); ok.textContent = options.ok || 'Continuer';
+                    if (options.danger) { ok.className = 'cmd-danger'; }
+                    actions.appendChild(cancel); actions.appendChild(ok);
+                    box.appendChild(actions); back.appendChild(box); page.appendChild(back);
+                    var done = function(answer) {
+                        back.removeEventListener('keydown', onKey);
+                        page.removeChild(back);
+                        if (previous && previous.focus && document.contains(previous)) { previous.focus(); }
+                        resolve(answer);
+                    };
+                    var onKey = function(e) {
+                        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
+                        // Two buttons only: Tab goes from one to the other and stays in the box
+                        if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === ok ? cancel : ok).focus(); }
+                    };
+                    back.addEventListener('keydown', onKey);
+                    back.addEventListener('click', function(e) {
+                        var button = e.target.closest('[data-cmd]');
+                        if (button) { done(button.getAttribute('data-cmd') === 'ok'); } else if (e.target === back) { done(false); }
+                    });
+                    // A destructive action starts on "Annuler": Enter must not delete by reflex
+                    (options.danger ? cancel : ok).focus();
+                });
+            }
+
+            // ---------- Events ----------
+            qs('#inHead').addEventListener('click', function (e) {
+                if (e.target.closest('[data-add]')) { openAdd(); }
+                if (e.target.closest('[data-back]')) { closeAdd(); openList(); }
+            });
+
+            qs('#inContent').addEventListener('click', function (e) {
+                if (e.target.closest('[data-add]')) { openAdd(); return; }
+                if (e.target.closest('[data-retry]')) { refresh(); return; }
+                var card = e.target.closest('[data-open]');
+                if (card) { closeAdd(); openDetail(card.getAttribute('data-open')); return; }
+                if (!detail) { return; }
+                var clip = findClip(detail.id);
+                var filter = e.target.closest('[data-filter]');
+                if (filter) { closeEditor(); detail.filter = filter.getAttribute('data-filter'); renderRows(); return; }
+                if (e.target.closest('[data-replace]')) {
+                    openAdd({ seriesId: clip.Type === 'Season' ? clip.SeriesId : clip.ItemId, seriesName: clipTitle(clip), scopeId: clip.ItemId });
+                    return;
+                }
+                var analyze = e.target.closest('[data-analyze]');
+                if (analyze) {
+                    closeEditor();
+                    api('POST', 'Intros/' + detail.id + '/Analyze', null, { force: analyze.getAttribute('data-analyze') === 'force' })
+                        .then(function () { refresh(); }, function (error) { qs('#inLive').textContent = error.message; });
+                    return;
+                }
+                if (e.target.closest('[data-delete]')) {
+                    var id = detail.id;
+                    ask('Supprimer cet extrait ?\nLes intros qu\'il avait trouvées ne seront plus proposées au lecteur, et les corrections de ces épisodes sont oubliées. Vos fichiers vidéo ne changent pas.', { ok: 'Supprimer', danger: true }).then(function (yes) {
+                        if (!yes) { return; }
+                        closeAdd();
+                        api('DELETE', 'Intros/' + id).then(function () { openList(); loadNavStatus(); }, function (error) { qs('#inLive').textContent = error.message; });
+                    });
+                    return;
+                }
+                var act = e.target.closest('[data-act]');
+                if (!act) { return; }
+                var episodeId = act.closest('[data-episode]').getAttribute('data-episode'), name = act.getAttribute('data-act');
+                if (name === 'view' || name === 'edit') { openEditor(episodeId, name === 'view'); return; }
+                act.disabled = true;
+                closeEditor();
+                choose(episodeId, name === 'ignore' ? { Ignored: true } : {});
+            });
+
+            function leave() {
+                shown = false;
+                visit++;
+                clearTimeout(timer);
+                closeEditor();
+                closeAdd();
+            }
+
+            page.addEventListener('pageshow', function () {
+                shown = true;
+                loadNavStatus();
+                closeAdd();
+                openList();
+            });
+            page.addEventListener('pagehide', leave);
+            page.addEventListener('viewhide', leave);
+        })();
+    </script>
+</div>
+</body>
+</html>

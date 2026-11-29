@@ -28,9 +28,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         private readonly ILibraryManager _library;
         private readonly TaxonomyStore _taxonomy;
         private readonly VideoDownloadService _downloads;
+        private readonly IntroStore _intros;
 
-        public DiagnosticController(DiagnosticService diagnostic, MissingEpisodeService missing, PeopleStore people, ILibraryManager library, TaxonomyStore taxonomy, VideoDownloadService downloads)
+        public DiagnosticController(DiagnosticService diagnostic, MissingEpisodeService missing, PeopleStore people, ILibraryManager library, TaxonomyStore taxonomy, VideoDownloadService downloads, IntroStore intros)
         {
+            _intros = intros;
             _downloads = downloads;
             _library = library;
             _taxonomy = taxonomy;
@@ -85,7 +87,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 TaggedSeries = CountTaggedSeries(),
                 Downloads = _downloads.ActiveCount,
                 DownloadsFailed = _downloads.FailedCount,
-                TaxonomyRules = _taxonomy.Load().Rules.Count(r => r.Ignored || r.ReplaceWith != null)
+                TaxonomyRules = _taxonomy.Load().Rules.Count(r => r.Ignored || r.ReplaceWith != null),
+                Intros = _intros.References().Count
             });
         }
 
@@ -135,6 +138,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
         /// <summary>Rules of the "Genres et tags" screen that ignore or rename a term</summary>
         public int TaxonomyRules { get; set; }
+
+        /// <summary>Series and seasons that have an intro clip</summary>
+        public int Intros { get; set; }
 
         /// <summary>Downloads of missing episodes waiting or running</summary>
         public int Downloads { get; set; }

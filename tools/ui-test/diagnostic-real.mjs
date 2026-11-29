@@ -37,7 +37,7 @@ try {
   for (const [name, root, label] of [['Custom%20Metadata%20Provider', C, 'Configuration'], ['CustomMetadataMissingEpisodes', M, 'Épisodes manquants'], ['CustomMetadataPeople', P, 'Personnes'], ['CustomMetadataDiagnostic', D, 'Diagnostic'], ['CustomMetadataTaxonomy', '#CustomMetadataTaxonomyPage', 'Genres et tags']]) {
     await open(name, root);
     const tabs = await page.$$eval(`${root} .cmn-tab`, els => els.map(e => e.firstChild.textContent.trim()));
-    check(`tab bar on ${label}: six tabs`, tabs.join('|') === 'Configuration|Épisodes manquants|Téléchargements|Personnes|Diagnostic|Genres et tags', tabs.join('|'));
+    check(`tab bar on ${label}: seven tabs`, tabs.join('|') === 'Configuration|Épisodes manquants|Téléchargements|Personnes|Intros|Diagnostic|Genres et tags', tabs.join('|'));
     check(`tab bar on ${label}: current tab marked`, (await page.$eval(`${root} .cmn-tab[aria-current="page"]`, e => e.firstChild.textContent.trim())) === label);
   }
   await open('CustomMetadataMissingEpisodes', M);

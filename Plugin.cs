@@ -56,6 +56,13 @@ namespace Jellyfin.Plugin.CustomMetadata
                 },
                 new PluginPageInfo
                 {
+                    // "Intros" screen: intro clips of series and what was found in their episodes. Reached from the tab bar, not from the left menu.
+                    Name = "CustomMetadataIntros",
+                    DisplayName = "Intros",
+                    EmbeddedResourcePath = GetType().Namespace + ".Configuration.intros.html"
+                },
+                new PluginPageInfo
+                {
                     // "Diagnostic" screen: why an element is not enriched. Reached from the tab bar of the other pages,
                     // not from the left menu (three shortcuts are enough there).
                     Name = "CustomMetadataDiagnostic",

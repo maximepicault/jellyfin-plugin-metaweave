@@ -6,6 +6,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
+- **Intros** (new tab « Intros »): cut a series' or season's intro out of one of its episodes (or send a short video); the plugin finds it in the other episodes (sound, then picture) and Jellyfin gets an « Intro » segment, so players offer to skip it. Found times can be watched, corrected or refused per episode; new episodes are covered by Jellyfin's media segment scan; video files are never modified.
 - **Local albums: see and change several photos at once.** In « Photos et vidéos » of an album, the thumbnails now show as soon as the tab opens, and the chosen file appears large beside its form. Tick several files (or Ctrl and Shift clicks, « Tout sélectionner ») to change them together: title (with `{n}` numbering), date, rating and studio are applied with a button; tags, genres and people are added or removed for all of them. On screens narrower than a very wide one, the album tree now sits above the sheet.
 - **People of photos: someone given by an album or a source can be taken off chosen files.** In « Photos » of the People screen, the inherited chips of the selected photos and videos have a cross; those taken off are listed with « Rétablir ». The other files, and the album, keep them.
 - **People of photos: one person, one chip.** Someone a source names (an episode's cast on its linked album, for example) who is in the directory is that person: the directory's spelling and picture, merged with the same person given by an album above.

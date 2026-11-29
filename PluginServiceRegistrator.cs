@@ -135,6 +135,20 @@ namespace Jellyfin.Plugin.CustomMetadata
             serviceCollection.AddSingleton<VideoDownloadService>();
             serviceCollection.AddHostedService(sp => sp.GetRequiredService<VideoDownloadService>());
 
+            // Intros: a clip per series or season, searched in the episodes and given to Jellyfin as "Intro" segments
+            serviceCollection.AddSingleton(sp => new IntroStore(sp.GetRequiredService<ILogger<IntroStore>>()));
+            serviceCollection.AddSingleton(sp => new IntroDetector(
+                sp.GetRequiredService<MediaBrowser.Controller.MediaEncoding.IMediaEncoder>(),
+                sp.GetRequiredService<ILogger<IntroDetector>>()));
+            serviceCollection.AddSingleton(sp => new IntroService(
+                sp.GetRequiredService<IntroStore>(),
+                sp.GetRequiredService<IntroDetector>(),
+                sp.GetRequiredService<MediaBrowser.Controller.Library.ILibraryManager>(),
+                () => sp.GetRequiredService<MediaBrowser.Controller.MediaSegments.IMediaSegmentManager>(),
+                sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostApplicationLifetime>(),
+                sp.GetRequiredService<ILogger<IntroService>>()));
+            serviceCollection.AddSingleton<MediaBrowser.Controller.MediaSegments.IMediaSegmentProvider, Providers.IntroSegmentProvider>();
+
             serviceCollection.AddSingleton<MissingEpisodeService>();
             serviceCollection.AddSingleton<TaxonomyService>();
             // Applies the rules to a managed item each time it is saved

@@ -9,7 +9,7 @@
 | Folder | What is in it |
 |---|---|
 | `Plugin.cs`, `PluginServiceRegistrator.cs`, `PluginConfiguration.cs` | Entry point (pages list), DI registrations, global config (+ legacy single-source fields, `FieldMapping`) |
-| `Configuration/` | `SourceConfiguration.cs` (one source: endpoints, mappings, options, `DumpSettings`, person mappings) and the 6 embedded pages `*.html` (csproj: `EmbeddedResource Include="Configuration\*.html"`) |
+| `Configuration/` | `SourceConfiguration.cs` (one source: endpoints, mappings, options, `DumpSettings`, person mappings) and the 7 embedded pages `*.html` (csproj: `EmbeddedResource Include="Configuration\*.html"`) |
 | `Providers/` | Everything Jellyfin discovers by reflection: metadata/image providers, external id, ignore rule, media source provider, person link providers |
 | `Api/` | REST controllers (`CustomMetadata/...`), plus the HTTP layer: `CustomApiClient`, `ResilientHttp`, `SourceHeaders` |
 | `Services/` | Stores (JSON files), background services, pure helpers (parsers, mappers, converters) |
@@ -30,6 +30,7 @@
 | `CustomPhotoAlbumProvider`, `CustomFolderProvider` | `IRemoteMetadataProvider<PhotoAlbum / Folder, ItemLookupInfo>` | Tagged album folders (`photo-albums.md`) |
 | `CustomPhotoProvider` | `ICustomMetadataProvider<Photo>` (late order, forced) | One photo, after Jellyfin's EXIF provider |
 | `EpisodePhotoImageProvider` | `IRemoteImageProvider` | Offers an episode’s photos in the interactive image search only |
+| `IntroSegmentProvider` | `IMediaSegmentProvider` (registered in DI, not found by reflection) | « Intro » segments of episodes (`intro.md`) |
 | `CustomExternalId` | `IExternalId` | Shows `ProviderIds["custom"]` in the metadata editor; `Key` is always `"custom"` |
 | `ImageFolderIgnoreRule` | `IResolverIgnoreRule` | Keeps image sub-folders (`Primary/`, `Backdrop/`…) of a tagged series/season out of the library, and numbered photo folders when the photo gallery is on |
 | `PreviewMediaSourceProvider` | `IMediaSourceProvider` | Makes a virtual episode playable through its preview trailer (`PreviewMapper`) |
@@ -59,6 +60,7 @@
 | `SourceRefreshService` | library, `CustomApiClient`, `SourceResolver`, `IProviderManager`, `DumpStore` | SourceRefresh controller |
 | `EpisodePositionService` | `CustomApiClient`, `SourceResolver` | `CustomEpisodeProvider` (number of an unnumbered real episode, D014) |
 | `VideoDownloadService` (hosted, `BackgroundService`, D015) | `IMediaEncoder` (ffmpeg), library, `ITaskManager` | `MissingEpisodeService` (queues), Downloads controller |
+| `IntroStore`, `IntroDetector`, `IntroService` | `IMediaEncoder` (ffmpeg), library, `IMediaSegmentManager` (resolved late) | `IntroSegmentProvider`, Intro controller (`intro.md`) |
 | `MissingEpisodeService` | library, providers manager, API client, stores, `VideoDownloadService`, `DumpCoverageService` | task, MissingEpisodes/Diagnostic controllers, `CustomEpisodeProvider` (static `TryGetAssignedNumber`) |
 | `ChapterService` (hosted) | `IChapterManager` | fed by `CustomEpisodeProvider` through static `ChapterService.Remember` |
 | `DumpCoverageCache` (hosted), `DumpCoverageService` | library, `DumpStore` | Dump controller, `MissingEpisodeService` (dump seasons) |
@@ -111,6 +113,7 @@ Each provider keeps its own small wrapper around `TagParser` (`ExtractSeriesIdFr
 | Cast propagation (`CastApplyService`) | `POST People/Apply`; `SyncUntaggedAsync` from the daily task | static `RunLock` | `people-cast.md` |
 | Taxonomy apply (`TaxonomyService`) | `POST Taxonomy/Apply`; every `ItemAdded/ItemUpdated` of a managed item | static `RunLock` | `taxonomy.md` |
 | Video downloads (`VideoDownloadService`) | queued by the analysis | `MaxParallelDownloads`; queue then `QueueLibraryScan` then `MissingEpisodesTask` | `missing-episodes.md` |
+| Intro analysis (`IntroService.Enqueue`) | `POST Intros/{id}/Analyze`, removal of a clip; Jellyfin's Media Segment Scan detects through the provider | queued, one ffmpeg detection at a time (semaphore) | `intro.md` |
 | Chapters (`ChapterService`) | `ItemAdded/ItemUpdated` of an episode remembered by the provider | static `Pending` map | `episode-media.md` |
 | Dump coverage cache (`DumpCoverageCache`) | invalidated by `ItemAdded/Updated/Removed` | — | `dump-sources.md` |
 
@@ -132,6 +135,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `missing-episodes.json` (report), `missing-ignored.json` | `MissingEpisodeService` |
 | `missing-episodes-cache/{seasonId}.json` | `MissingEpisodeCache` |
 | `{CachePath}/custom-metadata/photo-thumbs/` (Jellyfin’s cache folder) | `EpisodePhotoThumbnails` |
+| `intros.json`, `intro-clips/` | `IntroStore` |
 | `taxonomy.json`, `taxonomy-seen.json` | `TaxonomyStore` |
 | `diagnostic.json` | `DiagnosticService` |
 | memory only: dump catalogues, download history, refresh status, CORS choice, image origins | `DumpStore`, `VideoDownloadService`, `SourceRefreshService`, `SourceHeaders.OriginMemory`, `CustomImageProvider.ImageSourcePrefixes` |
@@ -159,6 +163,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `Dump/Test`, `Reload`, `Sources`, `Coverage`, `Series`, `Export`, `Image` | `DumpController` → `DumpStore`, `DumpCoverageService` | `config.html`, `missing.html` (Catalogues) |
 | `People`, `Networks/*`, `EpisodeCast`, `Merge`, `Apply`, `Children`, `Library`, `Albums`, `Albums/{id}/Files`, `Fetch`, `Photo/{file}` | `PeopleController` → `PeopleStore`, `PersonNetworkStore`, `CastOverlayStore`, `CastCatalog`, `AlbumCatalog`, `CastApplyService` | `people.html`, `config.html` |
 | `AlbumCast/Item/{id}`, `People`, `Items` (any signed-in user, over what that user sees) | `AlbumCastController` → `AlbumCastStore` | theme photo screens |
+| `Intros`, `/Status`, `/{itemId}` (POST clip, DELETE), `/{itemId}/Cut`, `/{itemId}/Clip`, `/{itemId}/Episodes`, `/{itemId}/Analyze`, `/Episodes/{id}` | `IntroController` → `IntroService`, `IntroStore` | `intros.html` (clip count: `Status`) |
 | `Taxonomy`, `Names`, `Impact`, `Apply`, `Apply/Status` | `TaxonomyController` → `TaxonomyStore`, `TaxonomyService` | `taxonomy.html`, `config.html` (term suggestions) |
 | `Downloads`, `/Cancel`, `/Retry`, `/Clear` | `DownloadsController` → `VideoDownloadService` | `downloads.html` |
 
@@ -171,6 +176,7 @@ Plugin config itself goes through Jellyfin's own `Plugins/{id}/Configuration` (`
 | `Custom Metadata` (menu) | `config.html` (~4.6k lines, never read whole) | styles inside the page div; one `<script>`: setup/library check (`checkLibraryProviders`, `renderSetupGuide`), list/editor views (`showTab`, `readSourceFromForm`, `persistSources`), test + click-to-fill (`renderTestResult`, `buildPickRows`, `pathFor`), in-page confirm (`ask`, `needConfirm`), targeted refresh (`pollRefresh`), dump form (`fillDumpFields`, `readDumpSettings`), people source form (`fillPersonFields`), local editor (`renderLocalTree`, `renderLocalDetail`, `galleryBlock`, `detectGalleryType`, `uploadGallery`, `importFolderImages`), episode cast (`castBlock`), post-save notice |
 | `CustomMetadataMissingEpisodes` (menu) | `missing.html` | series/season cards, list view, ignore; Catalogues view of dumps (`#dumpView`, own script) |
 | `CustomMetadataPeople` (menu) | `people.html` | directory, photo cropper (`openCropper`), networks tab, distribution tab |
+| `CustomMetadataIntros` | `intros.html` | cards per clip, detail rows, add panel, episode player (`createPlayer`), `intro.md` |
 | `CustomMetadataDiagnostic` | `diagnostic.html` | six-step replay, library check |
 | `CustomMetadataTaxonomy` | `taxonomy.html` | rules table, impact, apply |
 | `CustomMetadataDownloads` | `downloads.html` | download queue |
@@ -204,6 +210,7 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Missing episodes | `missing-number-real.mjs` (D009), `episode-number-real.mjs`, `download-real.mjs`, `download-parallel-real.mjs`, `downloads-real.mjs`, `local-preview-video-real.mjs`, `chapters-real.mjs` |
 | People and cast | `config-people-real.mjs` (`--quick`: cropper), `config-people-episodes-real.mjs` |
 | Dump | `dump-real.mjs` |
+| Intro detection and page | `intro-ui-real.mjs` `<url> <out_dir> <host_media_dir>`; `intro-real.py` `<url> <host_media_dir>` (ffmpeg on the host); without a server `tools/intro-detect/test_detect.py` |
 | Photo albums | `albums-real.mjs`, `photos-library-real.mjs` (theme screens), `album-people-real.mjs` (linked people), `people-photos-real.mjs` (People screen, « Photos »): `<url> <out_dir> <host_media_dir>` |
 | Taxonomy | `taxonomy-real.mjs`, `taxonomy-shots.mjs` |
 | Shared UI | `diagnostic-real.mjs`, `improvements-real.mjs`, `shoot.mjs` |
