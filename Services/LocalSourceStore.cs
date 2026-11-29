@@ -276,6 +276,63 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return content;
         }
 
+        /// <summary>
+        /// Lists in a local source the albums, and the files of those albums, that it does not list yet. A new album gets the
+        /// id (the full "prefix-id") and the title given, a new file only its name; nothing already there is changed or
+        /// removed. Returns what was added. Throws when the content cannot be read: it must then not be written over.
+        /// </summary>
+        public (int Albums, int Files) AddAlbums(SourceConfiguration source, IEnumerable<(string Id, string Title, IReadOnlyList<string> Files)> albums)
+        {
+            if (!IsValidDataId(source?.LocalDataId))
+            {
+                return (0, 0);
+            }
+
+            // read and written under one lock: a save of the editor cannot fall in between
+            lock (_lock)
+            {
+                // read from the file: the content Load keeps in memory must not be changed
+                var path = FilePath(source.LocalDataId);
+                var content = (File.Exists(path) ? JsonSerializer.Deserialize<LocalContent>(File.ReadAllText(path), FileOptions) : null) ?? new LocalContent();
+                content.Albums ??= new List<LocalAlbum>();
+                var (addedAlbums, addedFiles) = (0, 0);
+                foreach (var (id, title, files) in albums)
+                {
+                    // an id the plugin would replace (a free text typed as external id) would be added again at each run
+                    if (string.IsNullOrEmpty(id) || !ValidId.IsMatch(id))
+                    {
+                        continue;
+                    }
+
+                    var bare = id.StartsWith(source.Prefix + "-", StringComparison.OrdinalIgnoreCase) ? id.Substring(source.Prefix.Length + 1) : id;
+                    var album = AllAlbums(content.Albums).FirstOrDefault(a => IdEquals(a.Id, id) || IdEquals(a.Id, bare));
+                    if (album == null)
+                    {
+                        content.Albums.Add(album = new LocalAlbum { Id = id, Title = title });
+                        addedAlbums++;
+                    }
+
+                    album.Photos ??= new List<LocalPhoto>();
+                    var listed = new HashSet<string>(album.Photos.Select(p => p.File ?? string.Empty), StringComparer.OrdinalIgnoreCase);
+                    foreach (var file in files.Where(f => !string.IsNullOrWhiteSpace(f) && listed.Add(f)))
+                    {
+                        if (album.Photos.Count < MaxPhotosPerAlbum)
+                        {
+                            album.Photos.Add(new LocalPhoto { File = file });
+                            addedFiles++;
+                        }
+                    }
+                }
+
+                if (addedAlbums + addedFiles > 0)
+                {
+                    Save(source.LocalDataId, content);
+                }
+
+                return (addedAlbums, addedFiles);
+            }
+        }
+
         // ---- Uploaded images (stored next to the content) -----------------------------------------------------------
 
         private static string ImagesFolder(string dataId) => Path.Combine(Folder(), dataId + "-images");

@@ -1,7 +1,8 @@
 // Episodes and photo albums sharing an identifier (SourceConfiguration.LinkEpisodeAlbums) on a real Jellyfin: which
 // albums and photos reach the episode's gallery, who may see them, the image search, the "Photos" button, the source
 // editor's check boxes, and what an album takes from its episode (SyncEpisodeAlbums): title, date, "date number title"
-// sort title, people, and the release date on its photos and videos. node episode-albums-real.mjs <url> <out_dir> <host_media_dir>
+// sort title, people, and the release date on its photos and videos. Then the listing of the linked albums in a local
+// source of the same prefix. node episode-albums-real.mjs <url> <out_dir> <host_media_dir>
 // <host_media_dir> is the folder the container mounts as /media. Needs the demo series of ui-test.sh. Writes its own
 // albums and library, a temporary user; restores the plugin configuration and removes everything.
 import fs from 'node:fs';
@@ -63,7 +64,7 @@ const configure = async (linked, extra = {}, sync = false) => {
     Object.assign(config.Sources.find(s => s.Prefix === 'dm'), { LinkEpisodeAlbums: linked, SyncEpisodeAlbums: sync });
     await api('POST', `/Plugins/${plugin.Id}/Configuration`, config);
 };
-let guest = null, browser = null;
+let guest = null, browser = null, localData = null;
 try {
     await configure(false);
     try { await api('DELETE', `/Library/VirtualFolders?name=${encodeURIComponent(LIBRARY)}&refreshLibrary=true`); await idle(); } catch { /* not there */ }
@@ -279,11 +280,51 @@ try {
     check('page: unticking the first also saves the second off', await storedSync() === false, await storedSync());
     check('page: still no script error', errors.filter(e => !/player cannot be null|reading 'selectedIndex'/.test(e)).length === 0, errors);
 
+    // ---- a local source of the same prefix lists the linked albums and their files
+    const LOCAL = 'e9a1b2c3d4e5f607';
+    const listing = async (linked = true) => {
+        const config = structuredClone(saved);
+        config.Sources.find(s => s.Prefix === 'dm').LinkEpisodeAlbums = linked;
+        config.Sources.push({ Name: 'Albums locaux liés (test)', Prefix: 'dm', SourceType: 'Local', Enabled: true, BaseUrl: 'local://local', LocalDataId: LOCAL, ContentVideo: false, ContentAlbums: true });
+        await api('POST', `/Plugins/${plugin.Id}/Configuration`, config);
+    };
+    localData = LOCAL;
+    const content = () => api('GET', `/CustomMetadata/Local/${LOCAL}`);
+    const files = album => (album?.Photos || []).map(p => p.File).sort().join('|');
+    await listing(false);
+    await sleep(8000);
+    check('local: nothing listed without the link', (await content()).Albums.length === 0, (await content()).Albums);
+    await listing();
+    const all = ['clip.mp4', 'deuxieme.jpg', 'img10.jpg', 'img2.jpg', 'saisi.jpg'].join('|');
+    check('local: the linked albums appear, one entry per identifier', await until(async () => files((await content()).Albums[0]) === all), await content());
+    let local = await content();
+    const entry = local.Albums[0];
+    check('local: same identifier, the episode\'s title, nothing else; no entry for the unrelated album',
+        local.Albums.length === 1 && entry.Id === 'dm-a1v1' && entry.Title === (await item(episode.Id)).Name && !entry.PremiereDate && entry.Photos.every(p => !p.Title), local.Albums);
+    entry.Title = 'Mon titre';
+    entry.Overview = 'Écrit à la main';
+    entry.Photos = [{ File: 'IMG2.JPG', Title: 'Ma photo' }, { File: 'disparue.jpg', Title: 'Gardée' }];
+    await api('PUT', `/CustomMetadata/Local/${LOCAL}`, local);
+    await listing();
+    check('local: the missing files come back to the list', await until(async () => (await content()).Albums[0].Photos.length === 6), await content());
+    local = await content();
+    check('local: what was typed is kept, no file twice', local.Albums.length === 1 && local.Albums[0].Title === 'Mon titre' && local.Albums[0].Overview === 'Écrit à la main'
+        && local.Albums[0].Photos.find(p => p.File === 'IMG2.JPG')?.Title === 'Ma photo' && local.Albums[0].Photos.some(p => p.File === 'disparue.jpg' && p.Title === 'Gardée')
+        && !local.Albums[0].Photos.some(p => p.File === 'img2.jpg'), local.Albums[0]);
+    picture(`${TAGGED}/tardive.jpg`, 'yellow');
+    await api('POST', '/Library/Refresh');
+    check('local: a file added later joins the list after the scan', await until(async () => (await content()).Albums[0].Photos.some(p => p.File === 'tardive.jpg'), 90), files((await content()).Albums[0]));
+    await idle();
+    await api('PUT', `/CustomMetadata/Local/${LOCAL}`, { Version: 1, Series: [], Albums: [] });
+    await listing();
+    check('local: a deleted entry comes back while the album stays linked', await until(async () => (await content()).Albums[0]?.Id === 'dm-a1v1'), await content());
+
     await configure(true, { EnableEpisodePhotos: false });
     check('gallery off: nothing served', (await list(episode)).length === 0 && (await raw(first.ImageUrl)).status === 404);
 } finally {
     await browser?.close();
     if (guest) { await api('DELETE', `/Users/${guest.Id}`); }
+    if (localData) { try { await api('DELETE', `/CustomMetadata/Local/${localData}`); } catch { /* nothing stored */ } }
     await api('POST', `/Plugins/${plugin.Id}/Configuration`, saved);
     try { await api('DELETE', `/Library/VirtualFolders?name=${encodeURIComponent(LIBRARY)}&refreshLibrary=true`); } catch { /* not created */ }
     fs.rmSync(ROOT, { recursive: true, force: true });

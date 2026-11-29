@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,11 +17,13 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.CustomMetadata.Services
 {
     /// <summary>
-    /// Gives an album linked to an episode (same identifier, SourceConfiguration.SyncEpisodeAlbums) the episode's title and
-    /// release date, a sort title "date number title" (albums then list in release order whatever their season) and its
-    /// people (kept by <see cref="AlbumCastService"/>), and the release date to the album's photos and videos. Applied each
-    /// time such an episode, album, photo or video is saved, and to all of them when the plugin's settings are saved. Only a
-    /// differing value is written, which also ends the event this very write raises. A locked item or name is left alone.
+    /// What happens to an album linked to an episode (same identifier, SourceConfiguration.LinkEpisodeAlbums):
+    /// with SyncEpisodeAlbums it takes the episode's title and release date, a sort title "date number title" (albums then
+    /// list in release order whatever their season) and its people (kept by <see cref="AlbumCastService"/>), and its photos
+    /// and videos take the release date (only a differing value is written, which also ends the event this very write raises;
+    /// a locked item or name is left alone). With a local source of the same prefix holding albums, the album and its files
+    /// are also listed there, to be described (<see cref="LocalSourceStore.AddAlbums"/>). Applied each time such an episode,
+    /// album, photo or video is saved or added, and to all of them when the plugin's settings are saved.
     /// </summary>
     public class EpisodeAlbumSync : IHostedService
     {
@@ -29,6 +32,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         private readonly ILibraryManager _library;
         private readonly AlbumCastService _cast;
+        private readonly LocalSourceStore _local;
         private readonly ILogger<EpisodeAlbumSync> _logger;
         private readonly CancellationTokenSource _stopping = new CancellationTokenSource();
         private readonly object _lock = new object();
@@ -36,10 +40,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private bool _everything;
         private bool _working;
 
-        public EpisodeAlbumSync(ILibraryManager library, AlbumCastService cast, ILogger<EpisodeAlbumSync> logger)
+        public EpisodeAlbumSync(ILibraryManager library, AlbumCastService cast, LocalSourceStore local, ILogger<EpisodeAlbumSync> logger)
         {
             _library = library;
             _cast = cast;
+            _local = local;
             _logger = logger;
         }
 
@@ -78,7 +83,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 return;
             }
 
-            var sources = SyncingSources();
+            var sources = ActiveSources();
             if (sources.Count == 0)
             {
                 return;
@@ -102,7 +107,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         private void OnConfigurationChanged(object sender, BasePluginConfiguration configuration)
         {
-            if (SyncingSources().Count > 0)
+            if (ActiveSources().Count > 0)
             {
                 Queue(new List<string>(), true);
             }
@@ -163,7 +168,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning(ex, "📷 [ALBUM SYNC] ⚠️ Could not copy the episodes' titles and dates to their albums");
+                    _logger.LogWarning(ex, "📷 [ALBUM SYNC] ⚠️ Could not handle the albums linked to episodes");
                 }
             }
         }
@@ -171,7 +176,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <param name="ids">The identifiers to handle; null: all of them</param>
         private async Task ApplyAsync(HashSet<string> ids, CancellationToken cancellationToken)
         {
-            var sources = SyncingSources();
+            var sources = ActiveSources();
             if (sources.Count == 0 || !(Plugin.Instance?.Configuration.EnableMetadata ?? false))
             {
                 return;
@@ -192,9 +197,24 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
 
             var episodes = EpisodesById(_library);
+            var syncing = SyncingSources();
+            var listed = new List<(Configuration.SourceConfiguration Target, string Id, string Title, IReadOnlyList<string> Files)>();
             foreach (var (album, id) in albums)
             {
                 if (!episodes.TryGetValue(id, out var episode))
+                {
+                    continue;
+                }
+
+                var media = _library.GetItemList(new InternalItemsQuery { ParentId = album.Id, IncludeItemTypes = new[] { BaseItemKind.Photo, BaseItemKind.Video } })
+                    .Where(i => SourceRefreshService.IsAlbumMedia(i) && !i.IsVirtualItem && !string.IsNullOrEmpty(i.Path))
+                    .ToList();
+                if (ListingSource(id) is { } target)
+                {
+                    listed.Add((target, id, episode.Name?.Trim(), media.Select(i => Path.GetFileName(i.Path)).OrderBy(f => f, Comparer<string>.Create(EpisodePhotoFolders.CompareNatural)).ToList()));
+                }
+
+                if (!EpisodeAlbumPhotos.BelongsTo(id, syncing))
                 {
                     continue;
                 }
@@ -212,26 +232,45 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                         await _cast.ApplyAsync(album, cancellationToken, episode).ConfigureAwait(false);
                     }
 
-                    await DateMediaAsync(episode, album, cancellationToken).ConfigureAwait(false);
+                    await DateMediaAsync(episode, album.Name, media, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     _logger.LogWarning(ex, "📷 [ALBUM SYNC] ⚠️ {Id}: the album '{Album}' could not follow its episode", id, album.Name);
                 }
             }
+
+            ListLocally(listed);
+        }
+
+        private void ListLocally(List<(Configuration.SourceConfiguration Target, string Id, string Title, IReadOnlyList<string> Files)> albums)
+        {
+            foreach (var group in albums.GroupBy(a => a.Target))
+            {
+                try
+                {
+                    var (added, files) = _local.AddAlbums(group.Key, group.Select(a => (a.Id, a.Title, a.Files)));
+                    if (added + files > 0)
+                    {
+                        _logger.LogInformation("📷 [ALBUM SYNC] 🗂️ Local source '{Source}': {Albums} linked album(s) and {Files} file(s) added", group.Key.Name, added, files);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "📷 [ALBUM SYNC] ⚠️ Could not list the linked albums in the local source '{Source}'", group.Key.Name);
+                }
+            }
         }
 
         // The photos and videos directly in the album take the episode's release date
-        private async Task DateMediaAsync(Episode episode, BaseItem album, CancellationToken cancellationToken)
+        private async Task DateMediaAsync(Episode episode, string albumName, List<BaseItem> files, CancellationToken cancellationToken)
         {
             if (episode.PremiereDate is not DateTime date)
             {
                 return;
             }
 
-            var media = _library.GetItemList(new InternalItemsQuery { ParentId = album.Id, IncludeItemTypes = new[] { BaseItemKind.Photo, BaseItemKind.Video } })
-                .Where(i => SourceRefreshService.IsAlbumMedia(i) && !i.IsVirtualItem && !i.IsLocked && i.PremiereDate?.Ticks != date.Ticks)
-                .ToList();
+            var media = files.Where(i => !i.IsLocked && i.PremiereDate?.Ticks != date.Ticks).ToList();
             foreach (var item in media)
             {
                 item.PremiereDate = date;
@@ -241,7 +280,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             if (media.Count > 0)
             {
-                _logger.LogInformation("📷 [ALBUM SYNC] ✅ Album '{Album}': {Count} photo(s) and video(s) dated {Date:yyyy-MM-dd}", album.Name, media.Count, date);
+                _logger.LogInformation("📷 [ALBUM SYNC] ✅ Album '{Album}': {Count} photo(s) and video(s) dated {Date:yyyy-MM-dd}", albumName, media.Count, date);
             }
         }
 
@@ -333,5 +372,18 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         private static List<Configuration.SourceConfiguration> SyncingSources()
             => EpisodeAlbumPhotos.LinkingSources().Where(s => s.SyncEpisodeAlbums).ToList();
+
+        /// <summary>The linking sources whose linked albums have something to receive: the episode's data, or a local listing</summary>
+        private static List<Configuration.SourceConfiguration> ActiveSources()
+            => EpisodeAlbumPhotos.LinkingSources().Where(s => s.SyncEpisodeAlbums || ListingSource(s.Prefix + "-") != null).ToList();
+
+        /// <summary>The local source with albums that lists the linked albums of this identifier's prefix, or null</summary>
+        private static Configuration.SourceConfiguration ListingSource(string id)
+        {
+            var linking = EpisodeAlbumPhotos.LinkingSources();
+            return Plugin.Instance?.Configuration?.Sources?.FirstOrDefault(s => s.Enabled && s.IsLocal && s.ContentAlbums && !string.IsNullOrEmpty(s.Prefix)
+                && id.StartsWith(s.Prefix + "-", StringComparison.OrdinalIgnoreCase)
+                && linking.Any(l => string.Equals(l.Prefix, s.Prefix, StringComparison.OrdinalIgnoreCase)));
+        }
     }
 }
