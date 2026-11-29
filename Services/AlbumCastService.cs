@@ -7,7 +7,9 @@ using System.Threading.Tasks;
 using Jellyfin.Plugin.CustomMetadata.Api;
 using Jellyfin.Plugin.CustomMetadata.Configuration;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.CustomMetadata.Services
@@ -16,7 +18,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
     /// Who is linked to an album, a photo or a video of an album. Three origins, added together: the source (the "cast" of the
     /// API's album or of its list entry; the cast typed in a local album or on one of its files), the People screen (by tag),
     /// and the albums above that give their people to their whole content (local: ticked per person; API: the source's option;
-    /// People screen: the "cascade" box). A video also gets them in Jellyfin's own cast.
+    /// People screen: the "cascade" box). An album that follows an episode (<see cref="EpisodeAlbumSync"/>) also gets that
+    /// episode's people, shown as a source's. A video also gets them in Jellyfin's own cast.
     /// </summary>
     public class AlbumCastService
     {
@@ -59,7 +62,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// did not answer: the list may then miss people who are still linked. <paramref name="fromSource"/> receives the keys of
         /// those a source links, whether or not the People screen links them too.
         /// </summary>
-        public async Task<(List<CastMember> Members, bool Complete)> ResolveAsync(BaseItem item, CancellationToken cancellationToken, ISet<string> fromSource = null)
+        public async Task<(List<CastMember> Members, bool Complete)> ResolveAsync(BaseItem item, CancellationToken cancellationToken, ISet<string> fromSource = null, Episode followed = null)
         {
             var result = new List<CastMember>();
             var complete = true;
@@ -110,6 +113,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 }
 
                 Add(_people.ResolveCast(_overlay.Get("album", AlbumCatalog.ScreenKeys(item))));
+
+                if ((followed ?? EpisodeAlbumSync.EpisodeOf(_library, item)) is { } episode)
+                {
+                    Add(PeopleOf(episode), source: true);
+                }
             }
             else
             {
@@ -169,6 +177,20 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return (result, complete);
         }
 
+        // The episode's cast as Jellyfin holds it, each with the picture of Jellyfin's person when there is one
+        private IEnumerable<CastMember> PeopleOf(Episode episode)
+            => (_library.GetPeople(episode) ?? new List<PersonInfo>()).Select(p =>
+            {
+                var person = string.IsNullOrWhiteSpace(p.Name) ? null : _library.GetPerson(p.Name);
+                return new CastMember
+                {
+                    Name = p.Name,
+                    Role = p.Role,
+                    Type = p.Type.ToString(),
+                    Image = person != null && person.HasImage(ImageType.Primary, 0) ? $"Items/{person.Id:N}/Images/Primary" : null
+                };
+            });
+
         /// <summary>True when the People screen gives the people of at least one album to its whole content</summary>
         private bool ScreenCascades()
             => _overlay.Load().Episodes.Any(e => e.Cascade && e.Cast != null && e.Cast.Count > 0 && CastOverlayStore.NormalizeType(e.Type) == "album");
@@ -182,7 +204,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private static string Key(PersonInfo person) => (person.Name ?? string.Empty).Trim().ToLowerInvariant() + "|" + person.Type;
 
         /// <summary>Records the people of an item (and writes a video's into Jellyfin). Never throws: a link must not stop a refresh.</summary>
-        public async Task ApplyAsync(BaseItem item, CancellationToken cancellationToken)
+        /// <param name="followed">The episode the album follows, when the caller already knows it</param>
+        public async Task ApplyAsync(BaseItem item, CancellationToken cancellationToken, Episode followed = null)
         {
             if (!(Plugin.Instance?.Configuration?.EnableCasting ?? true) || string.IsNullOrEmpty(item?.Path) || item.IsLocked)
             {
@@ -199,7 +222,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 }
 
                 var fromSource = new HashSet<string>(StringComparer.Ordinal);
-                var (members, complete) = await ResolveAsync(item, cancellationToken, fromSource);
+                var (members, complete) = await ResolveAsync(item, cancellationToken, fromSource, followed);
                 if (!complete && known != null)
                 {
                     // A source that does not answer takes nobody away: the links already known stay until it answers

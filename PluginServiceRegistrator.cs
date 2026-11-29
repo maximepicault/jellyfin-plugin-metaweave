@@ -50,6 +50,8 @@ namespace Jellyfin.Plugin.CustomMetadata
 
             // Episode photo gallery: numbered folders and local "Photo" images, thumbnails, signed links for the image search
             serviceCollection.AddSingleton<EpisodeAlbumPhotos>();
+            serviceCollection.AddSingleton<EpisodeAlbumSync>();
+            serviceCollection.AddHostedService(sp => sp.GetRequiredService<EpisodeAlbumSync>());
             serviceCollection.AddSingleton<EpisodePhotoService>();
             serviceCollection.AddSingleton<EpisodePhotoThumbnails>();
             serviceCollection.AddSingleton<EpisodePhotoLinks>();

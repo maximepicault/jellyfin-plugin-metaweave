@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Jellyfin.Data.Enums;
+using Jellyfin.Plugin.CustomMetadata.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
@@ -14,7 +15,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
     /// The photos an episode takes from the photo albums carrying its identifier (SourceConfiguration.LinkEpisodeAlbums).
     /// An episode's identifiers are every tag of its file name and its "custom" id; an album's is the tag of its folder's
     /// own name, else its "custom" id. Only the photos directly inside the album count (no sub-album, no video). Reads the
-    /// library only: no source is asked, nothing is written.
+    /// library only: no source is asked, nothing is written (<see cref="EpisodeAlbumSync"/> does that, when asked for).
     /// </summary>
     public class EpisodeAlbumPhotos
     {
@@ -98,20 +99,24 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>The episode's identifiers whose prefix belongs to an enabled source that links albums</summary>
         private static List<string> LinkedIds(Episode episode)
         {
-            var sources = Plugin.Instance?.Configuration?.Sources?
-                .Where(s => s.Enabled && !s.IsPeople && s.LinkEpisodeAlbums && !string.IsNullOrEmpty(s.Prefix))
-                .ToList();
-            if (sources == null || sources.Count == 0)
-            {
-                return new List<string>();
-            }
-
-            return EpisodePhotoService.IdentifiersOf(episode)
-                .Where(id => sources.Any(s => id.StartsWith(s.Prefix + "-", StringComparison.OrdinalIgnoreCase)))
-                .ToList();
+            var sources = LinkingSources();
+            return sources.Count == 0
+                ? new List<string>()
+                : EpisodePhotoService.IdentifiersOf(episode).Where(id => BelongsTo(id, sources)).ToList();
         }
 
-        private static string IdentifierOf(BaseItem album)
+        /// <summary>The enabled sources that link albums to episodes</summary>
+        internal static List<SourceConfiguration> LinkingSources()
+            => Plugin.Instance?.Configuration?.Sources?
+                .Where(s => s.Enabled && !s.IsPeople && s.LinkEpisodeAlbums && !string.IsNullOrEmpty(s.Prefix))
+                .ToList() ?? new List<SourceConfiguration>();
+
+        /// <summary>The identifier carries the prefix of one of these sources</summary>
+        internal static bool BelongsTo(string id, List<SourceConfiguration> sources)
+            => !string.IsNullOrEmpty(id) && sources.Any(s => id.StartsWith(s.Prefix + "-", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>An album's identifier: the tag of its folder's own name, else its "custom" id</summary>
+        internal static string IdentifierOf(BaseItem album)
         {
             var tag = string.IsNullOrEmpty(album.Path) ? null : TagParser.Extract(TagParser.GetOwnName(album.Path));
             return tag ?? CustomId.Get(album.ProviderIds);

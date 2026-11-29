@@ -71,9 +71,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly IProviderManager _providerManager;
 
         private readonly AlbumCastService _albumCast;
+        private readonly EpisodeAlbumSync _albumSync;
 
         public CastApplyService(
             AlbumCastService albumCast,
+            EpisodeAlbumSync albumSync,
             IProviderManager providerManager,
             ILibraryManager libraryManager,
             IFileSystem fileSystem,
@@ -85,6 +87,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             ILogger<CastApplyService> logger)
         {
             _albumCast = albumCast;
+            _albumSync = albumSync;
             _providerManager = providerManager;
             _people = people;
             _resolver = resolver;
@@ -227,6 +230,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 {
                     await RefreshAsync(episodes);
                     await ApplyDirectAsync(direct, System.Threading.CancellationToken.None);
+                    _albumSync.ApplyAll();   // the albums following these episodes take their new people
                 });
             }
 
@@ -473,6 +477,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             lock (RecordLock)
             {
                 SaveRecord(record);
+            }
+
+            if (changed > 0)
+            {
+                _albumSync.ApplyAll();   // writing people saves no item: nothing else would tell the albums
             }
 
             _logger.LogInformation("👥 [CAST APPLY] ✅ Inherited cast written on {Changed}/{Total} items without an identifier", changed, items.Count);

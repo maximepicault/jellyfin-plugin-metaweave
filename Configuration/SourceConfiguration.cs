@@ -42,6 +42,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Configuration
         /// </summary>
         public bool LinkEpisodeAlbums { get; set; }
 
+        /// <summary>
+        /// With <see cref="LinkEpisodeAlbums"/>: a linked album takes its episode's title and release date, and a sort title
+        /// "date number title". Off by default: it replaces the album's own values.
+        /// </summary>
+        public bool SyncEpisodeAlbums { get; set; }
+
         /// <summary>Albums: endpoint of ONE album. {id} = the folder's tag without its prefix</summary>
         public string AlbumEndpoint { get; set; } = "/albums/{id}";
 

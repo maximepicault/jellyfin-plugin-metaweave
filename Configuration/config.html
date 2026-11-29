@@ -332,6 +332,7 @@
         /* Content of a source: what is not ticked in « Général » is hidden (the .cm-nav-item display would otherwise win over [hidden]) */
         #CustomMetadataConfigPage #editorView [data-content][hidden], #CustomMetadataConfigPage #navAdvanced[hidden] { display: none !important; }
         #CustomMetadataConfigPage .cm-contents { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+        #CustomMetadataConfigPage .cm-contents[hidden] { display: none; }
         #CustomMetadataConfigPage .cm-content-choice { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--cm-border); border-radius: 8px; cursor: pointer; }
         #CustomMetadataConfigPage .cm-content-choice.cm-sel { border-color: var(--cm-accent); background: rgba(0, 164, 220, 0.1); }
         #CustomMetadataConfigPage .cm-content-choice input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--cm-accent); }
@@ -738,6 +739,9 @@
                         </div>
                         <div class="cm-contents" data-types="api local dump">
                             <label class="cm-content-choice"><input type="checkbox" id="srcLinkEpisodeAlbums" /><span><strong>Photos des albums sur les épisodes</strong><small>Un album portant le même identifiant qu'un épisode ({préfixe-123} dans le nom du dossier, sinon son identifiant externe) ajoute ses photos au bouton « Photos » de l'épisode. Demande « Galerie photos des épisodes » (onglet Réglages). À laisser décoché si les vidéos et les albums sont numérotés séparément.</small></span></label>
+                        </div>
+                        <div class="cm-contents" data-types="api local dump" id="rowSyncEpisodeAlbums" hidden>
+                            <label class="cm-content-choice"><input type="checkbox" id="srcSyncEpisodeAlbums" /><span><strong>L'album suit son épisode</strong><small>L'album lié prend le titre, la date de sortie et les personnes de l'épisode, et un titre de tri « date numéro titre » (« 20260501 003 Titre ») ; ses photos et vidéos prennent la date de sortie. Remplace les valeurs existantes, sauf sur un élément verrouillé ; décocher ne rétablit pas les anciennes. Les personnes demandent « Importer le casting ».</small></span></label>
                         </div>
                         <div class="cm-danger" id="dangerZone">
                             <div><strong>Supprimer cette source</strong><span id="dangerText">Les médias qui portent son tag ne seront plus enrichis. Les métadonnées déjà enregistrées restent.</span></div>
@@ -2778,6 +2782,7 @@
                 qs('#srcContentVideo').checked = source.ContentVideo !== false;
                 qs('#srcContentAlbums').checked = !!source.ContentAlbums;
                 qs('#srcLinkEpisodeAlbums').checked = !!source.LinkEpisodeAlbums;
+                qs('#srcSyncEpisodeAlbums').checked = !!source.SyncEpisodeAlbums;
                 qs('#srcAlbumEndpoint').value = source.AlbumEndpoint === undefined ? '/albums/{id}' : (source.AlbumEndpoint || '');
                 qs('#srcPhotoEndpoint').value = source.PhotoEndpoint === undefined ? '/photos/{id}' : (source.PhotoEndpoint || '');
                 qs('#srcPhotoList').value = source.PhotoListPath === undefined ? 'photos' : (source.PhotoListPath || '');
@@ -2800,6 +2805,7 @@
                 source.ContentVideo = choice ? true : qs('#srcContentVideo').checked;
                 source.ContentAlbums = choice ? false : qs('#srcContentAlbums').checked;
                 source.LinkEpisodeAlbums = isPeopleForm() ? false : qs('#srcLinkEpisodeAlbums').checked;
+                source.SyncEpisodeAlbums = source.LinkEpisodeAlbums && qs('#srcSyncEpisodeAlbums').checked;
                 source.AlbumEndpoint = qs('#srcAlbumEndpoint').value.trim() || '/albums/{id}';
                 source.PhotoEndpoint = qs('#srcPhotoEndpoint').value.trim();
                 source.PhotoListPath = qs('#srcPhotoList').value.trim();
@@ -2821,6 +2827,7 @@
                 var on = { video: !choosable || qs('#srcContentVideo').checked, albums: choosable && qs('#srcContentAlbums').checked };
                 Array.prototype.forEach.call(document.querySelectorAll('#editorView [data-content]'), function(el) { el.hidden = !on[el.getAttribute('data-content')]; });
                 Array.prototype.forEach.call(document.querySelectorAll('#editorView .cm-content-choice'), function(label) { label.classList.toggle('cm-sel', label.querySelector('input').checked); });
+                qs('#rowSyncEpisodeAlbums').hidden = !qs('#srcLinkEpisodeAlbums').checked;
                 // A local source without videos has nothing under « Avancé »
                 qs('#navAdvanced').hidden = type === 'local' && !on.video;
                 var select = qs('#testItemType');
@@ -2846,7 +2853,7 @@
                 });
             });
 
-            document.querySelector('#srcLinkEpisodeAlbums').addEventListener('change', updateContentUi);
+            ['#srcLinkEpisodeAlbums', '#srcSyncEpisodeAlbums'].forEach(function(selector) { document.querySelector(selector).addEventListener('change', updateContentUi); });
 
             // A new source starts with the standard paths: an empty field is IGNORED by the plugin,
             // whereas before it stayed empty behind a placeholder that looked like a default value.

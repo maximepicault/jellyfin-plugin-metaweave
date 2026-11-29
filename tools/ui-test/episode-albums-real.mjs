@@ -1,6 +1,7 @@
 // Episodes and photo albums sharing an identifier (SourceConfiguration.LinkEpisodeAlbums) on a real Jellyfin: which
-// albums and photos reach the episode's gallery, who may see them, the image search, the "Photos" button and the source
-// editor's check box. node episode-albums-real.mjs <url> <out_dir> <host_media_dir>
+// albums and photos reach the episode's gallery, who may see them, the image search, the "Photos" button, the source
+// editor's check boxes, and what an album takes from its episode (SyncEpisodeAlbums): title, date, "date number title"
+// sort title, people, and the release date on its photos and videos. node episode-albums-real.mjs <url> <out_dir> <host_media_dir>
 // <host_media_dir> is the folder the container mounts as /media. Needs the demo series of ui-test.sh. Writes its own
 // albums and library, a temporary user; restores the plugin configuration and removes everything.
 import fs from 'node:fs';
@@ -55,11 +56,11 @@ const items = async query => (await api('GET', `/Items?userId=${admin.User.Id}&R
 
 const plugin = (await api('GET', '/Plugins')).find(p => /custom ?metadata/i.test(p.Name));
 const saved = await api('GET', `/Plugins/${plugin.Id}/Configuration`);
-const configure = async (linked, extra = {}) => {
+const configure = async (linked, extra = {}, sync = false) => {
     const config = structuredClone(saved);
     config.EnableEpisodePhotos = true;
     Object.assign(config, extra);
-    config.Sources.find(s => s.Prefix === 'dm').LinkEpisodeAlbums = linked;
+    Object.assign(config.Sources.find(s => s.Prefix === 'dm'), { LinkEpisodeAlbums: linked, SyncEpisodeAlbums: sync });
     await api('POST', `/Plugins/${plugin.Id}/Configuration`, config);
 };
 let guest = null, browser = null;
@@ -185,6 +186,98 @@ try {
     const wide = await page.$eval(`${root} #srcLinkEpisodeAlbums`, e => { const r = e.closest('label').getBoundingClientRect(); return [r.left, r.right, innerWidth]; });
     check('page: the box fits the mobile screen', wide[0] >= 0 && wide[1] <= wide[2] + 1, wide);
     check('page: no script error', errors.filter(e => !/player cannot be null|reading 'selectedIndex'/.test(e)).length === 0, errors);
+
+    // ---- the album takes its episode's title and date, and sorts by the episode's number
+    const pad = (n, w) => String(n).padStart(w, '0');
+    const item = id => api('GET', `/Items/${id}?userId=${admin.User.Id}`);
+    const sortName = async id => (await api('GET', `/Items?userId=${admin.User.Id}&Ids=${id}&Fields=SortName`)).Items[0].SortName;
+    const until = async (test, seconds = 25) => { for (let i = 0; i < seconds; i++) { if (await test()) { return true; } await sleep(1000); } return false; };
+    const tagged = library.find(i => (i.Path || '').endsWith('/Séance {DM-A1V1}'));
+    const unrelated = library.find(i => (i.Path || '').endsWith('/Autre {dm-zzz}'));
+    const source = await item(episode.Id);
+    const original = await item(tagged.Id);
+    check('without the second box: the album keeps its own title', original.Name !== source.Name, [original.Name, source.Name]);
+
+    await configure(true, {}, true);
+    const followed = await until(async () => (await item(tagged.Id)).Name === source.Name);
+    const album = await item(tagged.Id);
+    check('saving the settings: the album takes the episode\'s title', followed, [album.Name, source.Name]);
+    check('and its release date', !!source.PremiereDate && album.PremiereDate === source.PremiereDate && album.ProductionYear === new Date(source.PremiereDate).getUTCFullYear(), [album.PremiereDate, source.PremiereDate, album.ProductionYear]);
+    const sortTitle = (date, number, name) => `${date.slice(0, 10).replace(/-/g, '')} ${pad(number, 3)} ${name}`;
+    const expected = sortTitle(source.PremiereDate, source.IndexNumber, source.Name);
+    check('and a sort title "date number title"', album.ForcedSortName === expected, [album.ForcedSortName, expected]);
+    const sorted = await sortName(tagged.Id);
+    check('which Jellyfin sorts by', /^\d{10} \d{10} /.test(sorted), sorted);
+    check('the album linked by its external id follows too', (await item(untagged.Id)).Name === source.Name);
+    // ---- the photos and videos take the episode's date, the album its people
+    const fileId = async name => (await items('IncludeItemTypes=Photo,Video')).find(i => (i.Path || '').endsWith('/' + name)).Id;
+    const ids = { first: await fileId('img2.jpg'), second: await fileId('img10.jpg'), clip: await fileId('clip.mp4'), sub: await fileId('sous-album.jpg'), other: await fileId('etranger.jpg') };
+    const dated = async (key, date) => (await item(ids[key])).PremiereDate === date;
+    check('the photos and the video of the album take the release date', await until(async () => await dated('first', source.PremiereDate) && await dated('second', source.PremiereDate) && await dated('clip', source.PremiereDate)),
+        [(await item(ids.first)).PremiereDate, (await item(ids.clip)).PremiereDate, source.PremiereDate]);
+    check('a photo of a sub-album and one of an unrelated album do not', !(await dated('sub', source.PremiereDate)) && !(await dated('other', source.PremiereDate)));
+    await api('POST', `/Items/${ids.first}`, { ...(await item(ids.first)), PremiereDate: '2001-02-03T00:00:00.0000000Z' });
+    check('a photo whose date is changed takes the episode\'s again', await until(() => dated('first', source.PremiereDate)), (await item(ids.first)).PremiereDate);
+    await api('POST', `/Items/${ids.second}`, { ...(await item(ids.second)), PremiereDate: '2001-02-03T00:00:00.0000000Z', LockData: true });
+    await sleep(8000);
+    check('a locked photo keeps its date', (await item(ids.second)).PremiereDate.startsWith('2001-02-03'), (await item(ids.second)).PremiereDate);
+    await api('POST', `/Items/${ids.second}`, { ...(await item(ids.second)), LockData: false });
+
+    const cast = async id => (await api('GET', `/CustomMetadata/AlbumCast/Item/${id}`)).map(m => `${m.Name}:${m.Type}:${m.Role || ''}`);
+    await api('POST', `/Items/${episode.Id}`, { ...source, People: [{ Name: 'Camille Essai', Type: 'Actor', Role: 'Guide' }, { Name: 'Zoé Essai', Type: 'Director' }] });
+    const linkedCast = async () => { const c = await cast(tagged.Id); return c.includes('Camille Essai:Actor:Guide') && c.some(m => m.startsWith('Zoé Essai:Director')); };
+    check('the episode\'s people are linked to the album', await until(linkedCast), await cast(tagged.Id));
+    check('not to the unrelated album, nor to the photos', (await cast(unrelated.Id)).length === 0 && (await cast(ids.first)).length === 0, [await cast(unrelated.Id), await cast(ids.first)]);
+    await api('POST', `/Items/${episode.Id}`, { ...source, People: [{ Name: 'Camille Essai', Type: 'Actor', Role: 'Guide' }] });
+    check('someone taken off the episode leaves the album', await until(async () => !(await cast(tagged.Id)).some(m => m.startsWith('Zoé Essai'))), await cast(tagged.Id));
+
+    check('an unrelated album is left alone', (await item(unrelated.Id)).Name === unrelated.Name && !(await item(unrelated.Id)).ForcedSortName);
+
+    await api('POST', `/Items/${episode.Id}`, { ...source, Name: 'Titre corrigé', PremiereDate: '2021-03-04T00:00:00.0000000Z' });
+    check('an edited episode: its albums follow', await until(async () => {
+        const a = await item(tagged.Id);
+        return a.Name === 'Titre corrigé' && a.PremiereDate.startsWith('2021-03-04') && a.ForcedSortName === sortTitle('2021-03-04', source.IndexNumber, 'Titre corrigé');
+    }), await item(tagged.Id));
+    check('and their photos', await until(async () => (await item(ids.first)).PremiereDate.startsWith('2021-03-04')), (await item(ids.first)).PremiereDate);
+
+    await api('POST', `/Items/${tagged.Id}`, { ...(await item(tagged.Id)), Name: 'Saisi à la main' });
+    check('an unlocked album edited by hand takes the episode\'s title again', await until(async () => (await item(tagged.Id)).Name === 'Titre corrigé'));
+    await api('POST', `/Items/${tagged.Id}`, { ...(await item(tagged.Id)), Name: 'Nom verrouillé', LockedFields: ['Name'] });
+    await sleep(8000);
+    const locked = await item(tagged.Id);
+    check('a locked name is kept, the sort title built on it', locked.Name === 'Nom verrouillé' && locked.ForcedSortName.endsWith(' Nom verrouillé'), [locked.Name, locked.ForcedSortName]);
+    await api('POST', `/Items/${tagged.Id}`, { ...locked, Name: 'Album verrouillé', ForcedSortName: 'zzz', LockedFields: [], LockData: true });
+    await sleep(8000);
+    const whole = await item(tagged.Id);
+    check('a locked album is left alone', whole.Name === 'Album verrouillé' && whole.ForcedSortName === 'zzz', [whole.Name, whole.ForcedSortName]);
+    await api('POST', `/Items/${episode.Id}`, source);
+
+    await api('POST', `/Items/${untagged.Id}`, { ...(await item(untagged.Id)), LockData: false });
+    await api('POST', `/Items/${episode.Id}`, { ...source, ParentIndexNumber: 2 });
+    await sleep(8000);
+    check('the season number does not enter the sort title', (await item(untagged.Id)).ForcedSortName === expected, (await item(untagged.Id)).ForcedSortName);
+    await api('POST', `/Items/${episode.Id}`, source);
+
+    await configure(true);
+    await openSource();
+    const syncBox = page.locator(`${root} #srcSyncEpisodeAlbums`);
+    check('page: the second box shows under the first, unticked', await syncBox.isVisible() && !(await syncBox.isChecked()));
+    await box.uncheck();
+    check('page: it hides when the first is unticked', !(await syncBox.isVisible()));
+    await box.check();
+    await syncBox.check();
+    await syncBox.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${out}/5-sync-mobile.png` });
+    await page.click(`${root} #btnSaveStay`); await sleep(2500);
+    const storedSync = async () => (await api('GET', `/Plugins/${plugin.Id}/Configuration`)).Sources.find(s => s.Prefix === 'dm').SyncEpisodeAlbums;
+    check('page: the second box is saved', await storedSync() === true, await storedSync());
+    await page.setViewportSize({ width: 1440, height: 900 }); await sleep(600);
+    await syncBox.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${out}/6-sync-1440.png` });
+    await box.uncheck();
+    await page.click(`${root} #btnSaveStay`); await sleep(2500);
+    check('page: unticking the first also saves the second off', await storedSync() === false, await storedSync());
+    check('page: still no script error', errors.filter(e => !/player cannot be null|reading 'selectedIndex'/.test(e)).length === 0, errors);
 
     await configure(true, { EnableEpisodePhotos: false });
     check('gallery off: nothing served', (await list(episode)).length === 0 && (await raw(first.ImageUrl)).status === 404);
