@@ -1,5 +1,5 @@
 # État du projet
-Dernière mise à jour : 2026-11-29 (D035, D036 linked albums follow their episode: committed in 15e5357, pushed and deployed in 7335985, to be tried on the real server; D037 local listing of linked albums: committed in 4b2efd4)
+Dernière mise à jour : 2026-11-29 (D035, D036 linked albums follow their episode: committed in 15e5357, pushed and deployed in 7335985, to be tried on the real server; D037 local listing of linked albums: committed in 4b2efd4, pushed and deployed in f1bcb63; D038 people taken off photos, one identity per person, episode pictures: committed in fd769f0 and 8c18b02, not pushed nor deployed)
 
 ## Objectif
 Jellyfin 12.4 (only, D026; 10.11.6 up to 0.0.8) metadata/image provider plugin (`Jellyfin.Plugin.CustomMetadata`, version 0.0.8 alpha) enriching media from user-configured sources (REST API, Local, People, Dump). The `{PREFIX-ID}` tag in a file or folder name selects the source.
@@ -15,12 +15,13 @@ Jellyfin 12.4 (only, D026; 10.11.6 up to 0.0.8) metadata/image provider plugin (
 - Test results and what was not verified: see each decision.
 
 ## Déployé
-- Last successful deployment: 7335985, develop, 2026-11-29
+- Last successful deployment: f1bcb63, develop, 2026-11-29
 - e585b7a includes D027 (f265ba3) and 0cd0284 (missing episodes hidden by default on the Index screens): both are on the server since that deployment (Check and Deploy reported successful, backup /var/backups/metaweave/20261128-003546). Plugin loading in the server log not checked.
 - 04bab89 (`perf(theme)`, pictures show sooner; `docs/architecture/photo-albums.md` « Pictures sooner »): gain not measured on the real server; a first visit still waited for the server (follow-up: D031).
 
 ## En cours
-- D037 (maintainer chose « Automatique »: albums linked to an episode are listed with their files in the local source of the same prefix with « Albums photo » ticked): committed on develop in 4b2efd4. Reported 2026-11-29 (12.4 bench): build 0 warnings, `episode-albums-real` 63/0, `albums-real` 37/0, `local-override-real` all pass, `config-local-ui` 173/0.
+- D038 (maintainer's requests on the People screen's « Photos » view: inherited people removable from chosen photos, a source's person is the directory's, episode pictures shown): committed on develop in fd769f0 and 8c18b02, not pushed nor deployed. Reported 2026-11-29 (12.4 bench, before the commits): `people-photos-real` 62/0, `album-people-real` 51/0, `episode-albums-real` 63/0, `config-people-episodes-real` 52/0, `config-people-real` 41/0. Open: the episode's people do not reach the album's photos.
+- D037 (maintainer chose « Automatique »: albums linked to an episode are listed with their files in the local source of the same prefix with « Albums photo » ticked): committed on develop in 4b2efd4, pushed and deployed (f1bcb63); not tried on the real server. Reported 2026-11-29 (12.4 bench): build 0 warnings, `episode-albums-real` 63/0, `albums-real` 37/0, `local-override-real` all pass, `config-local-ui` 173/0.
 - D035 + D036 (maintainer's decisions: a linked album takes the episode's title, date, a sort title « yyyyMMdd number title » and its people, its photos the release date; per-source box « L'album suit son épisode », off by default): committed on develop in 15e5357, pushed and deployed (7335985); not tried on the real server. Reported 2026-11-29 (12.4 bench): build 0 warnings, `episode-albums-real` 56/0, `album-people-real` 51/0, `people-photos-real` 45/0, `albums-real` 37/0, `photos-real` all pass, `config-local-ui` 173/0.
 - D034 (maintainer: « Oui, ajoute-le »; per-source setting « Photos des albums sur les épisodes », off by default): committed on develop in 0849d91, pushed and deployed (bb7290a); not tried on the real server. Reported: build 0 warnings, `episode-albums-real` 31/0 and `photos-real` all pass (12.4 bench), `config-local-ui` 173/0.
 - D032 (no stock page before the theme's screens, screens sooner): committed on develop (a346c26, 8d0c71f, b87edab); the maintainer asked to push and deploy it, to test on their server. Reported on cm-uitest12 (port 8098): `index-real` 99/99, `photos-library-real` 52/52, `album-people-real` 51/51.
