@@ -426,6 +426,59 @@ with tempfile.TemporaryDirectory(prefix="intro-cut-") as tmp:
         found = wait("the episodes back", lambda: tasks_idle() and (e := episodes()) and len(e) == 4 and e, 180)
         e2 = found[f2.name]
 
+        print("Files found on the disk")
+
+        def found_files():
+            return call("GET", "/CustomMetadata/Intros/FileCut/Files", token=admin)[1]
+
+        def resolve(item, what):
+            status, message = call("POST", f"/CustomMetadata/Intros/FileCut/Files/{item['Id']}/{what}", token=admin)
+            return status, message
+
+        check("simple user: 403", call("GET", "/CustomMetadata/Intros/FileCut/Files", token=plain)[0] == 403)
+        for record in cuts()["Pending"]:
+            act(record, "Restore")
+        check("nothing found on a clean disk", found_files() == [], found_files())
+        status, job = cut(e1, 20.3, 27.2, "fast")
+        wait("cut", finished)
+        check("a waiting cut's original is not listed", found_files() == [], found_files())
+        act(pending(e1), "Restore")
+
+        # A cut nobody tracks any more: a shorter video, its original and its subtitle's original beside it
+        orphan, side_backup, working = Path(str(f2) + BACKUP), Path(str(side) + BACKUP), Path(str(f1) + ".intro-cut")
+        shutil.copy(o2, orphan)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(o2), "-t", "60", "-map", "0", "-c", "copy", str(f2)], check=True)
+        shutil.copy(originals / side.name, side_backup)
+        side.write_text("1\n00:00:01,000 --> 00:00:02,000\nautre\n")
+        working.write_bytes(b"x" * 1000)
+        listed = {i["File"]: i for i in found_files()}
+        check("found: the original and the work file", sorted(listed) == sorted([orphan.name, working.name]), listed)
+        item = listed.get(orphan.name, {})
+        check("the original tells its length and the video's, and takes its subtitle",
+              item.get("Kind") == "video" and item.get("TargetExists") and abs(item["OriginalDuration"] - duration(o2)) < 0.2
+              and abs(item["VideoDuration"] - 60) < 2.5 and item["Subtitles"] == [side_backup.name] and item["EpisodeId"] == e2["Id"], item)
+        check("the search changes nothing", orphan.exists() and working.exists() and side_backup.exists())
+        status, message = cut(e2, 5, 12, "fast")
+        check("no new cut while an original is there, with where to look", status == 400 and "Fichiers coupés" in str(message), (status, message))
+        check("simple user cannot act: 403", call("POST", f"/CustomMetadata/Intros/FileCut/Files/{item['Id']}/Delete", token=plain)[0] == 403)
+        check("unknown file: 400", resolve({"Id": "0" * 32}, "Delete")[0] == 400)
+        check("a work file cannot be restored", resolve(listed[working.name], "Restore")[0] == 400 and working.exists())
+        status, message = resolve(item, "Restore")
+        check("original restored, with its subtitle",
+              status == 200 and digest(f2) == digest(o2) and side.read_bytes() == (originals / side.name).read_bytes()
+              and not orphan.exists() and not side_backup.exists(), (status, message))
+        wait("Jellyfin's length back", lambda: abs(runtime(e2) - duration(o2)) < 0.5, 60)
+        status, message = resolve(listed[working.name], "Delete")
+        check("work file deleted", status == 200 and not working.exists() and found_files() == [], (status, message))
+        alone = Path(str(f4) + BACKUP)
+        f4.rename(alone)
+        item = found_files()[0]
+        check("an original whose video is gone is found", item["File"] == alone.name and not item["TargetExists"], item)
+        check("and put back", resolve(item, "Restore")[0] == 200 and digest(f4) == digest(originals / f4.name) and not alone.exists())
+        shutil.copy(o2, orphan)
+        check("an original can be deleted, the video untouched",
+              resolve(found_files()[0], "Delete")[0] == 200 and not orphan.exists() and digest(f2) == digest(o2))
+
         print("Cancelling")
         status, job = cut(e2, 10.3, 17.2, "precise")
         cancelled = call("POST", "/CustomMetadata/Intros/FileCut/Cancel", token=admin)[0]

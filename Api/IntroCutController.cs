@@ -98,6 +98,26 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public ActionResult Dismiss(Guid episodeId) => _cuts.Dismiss(episodeId.ToString("N")) ? Ok() : NotFound();
 
+        /// <summary>Originals and work files found beside the videos that no waiting cut accounts for (nothing is changed)</summary>
+        [HttpGet("Files")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<List<CutLeftover>>> Files(CancellationToken cancellationToken) =>
+            Ok(await _cuts.LeftoversAsync(true, cancellationToken));
+
+        /// <summary>Puts a found original back in place of the video (or subtitle) at its name</summary>
+        [HttpPost("Files/{id}/Restore")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public Task<ActionResult> RestoreFile(string id, CancellationToken cancellationToken) =>
+            Act(() => _cuts.ResolveLeftoverAsync(id, true, cancellationToken));
+
+        /// <summary>Deletes a found file for good</summary>
+        [HttpPost("Files/{id}/Delete")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public Task<ActionResult> DeleteFile(string id, CancellationToken cancellationToken) =>
+            Act(() => _cuts.ResolveLeftoverAsync(id, false, cancellationToken));
+
         /// <summary>Puts the original back</summary>
         [HttpPost("{id:guid}/Restore")]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -147,7 +167,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 CutUtc = record.CutUtc,
                 OriginalSize = record.OriginalSize,
                 Size = record.Size,
-                Changed = !System.IO.File.Exists(record.Path) || new System.IO.FileInfo(record.Path).Length != record.Size
+                Changed = !System.IO.File.Exists(record.Path) || new System.IO.FileInfo(record.Path).Length != record.Size,
+                OriginalMissing = !System.IO.File.Exists(record.Path + CutService.BackupSuffix)
             };
         }
     }
@@ -193,6 +214,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
         /// <summary>The video is no longer the file the plugin wrote (replaced or removed)</summary>
         public bool Changed { get; set; }
+
+        /// <summary>The kept original is no longer beside the video: the cut cannot be undone</summary>
+        public bool OriginalMissing { get; set; }
     }
 
     public class CutRequest

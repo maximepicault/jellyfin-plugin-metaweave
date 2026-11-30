@@ -3,9 +3,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Data.Enums;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaSegments;
@@ -48,6 +51,45 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         public CutChoice Precise { get; set; }
 
         public List<string> Warnings { get; set; } = new List<string>();
+    }
+
+    /// <summary>
+    /// A file a cut left on the disk that no waiting cut accounts for. Kind: "video" (an original beside its video),
+    /// "subtitle" (a subtitle's original alone) or "work" (an unfinished file).
+    /// </summary>
+    public sealed class CutLeftover
+    {
+        /// <summary>Derived from the path: what the actions are asked with</summary>
+        public string Id { get; set; }
+
+        public string Kind { get; set; }
+
+        public string File { get; set; }
+
+        public string Folder { get; set; }
+
+        public long Size { get; set; }
+
+        public DateTime ModifiedUtc { get; set; }
+
+        /// <summary>Whether the file the original came from is there</summary>
+        public bool TargetExists { get; set; }
+
+        public string EpisodeId { get; set; }
+
+        public string Episode { get; set; }
+
+        /// <summary>Lengths in seconds, to tell whether the video beside is shorter than the original (null: not read)</summary>
+        public double? OriginalDuration { get; set; }
+
+        public double? VideoDuration { get; set; }
+
+        /// <summary>Subtitle originals that go with a video's</summary>
+        public List<string> Subtitles { get; set; } = new List<string>();
+
+        internal string Path { get; set; }
+
+        internal List<string> SubtitlePaths { get; set; } = new List<string>();
     }
 
     /// <summary>The cut being made, or the last one; State is "running", "done", "failed" or "cancelled"</summary>
@@ -215,7 +257,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             if (File.Exists(path + BackupSuffix))
             {
-                throw new CutException($"Un fichier « {Path.GetFileName(path)}{BackupSuffix} » existe déjà à côté de la vidéo : déplacez-le d'abord.");
+                throw new CutException($"Un fichier « {Path.GetFileName(path)}{BackupSuffix} » existe déjà à côté de la vidéo : remettez-le ou supprimez-le d'abord (onglet « Fichiers coupés »).");
             }
 
             if (_sessions.Sessions.Any(s => s.NowPlayingItem?.Id == episode.Id))
@@ -614,6 +656,199 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             record.Size = new FileInfo(record.Path).Length;
             record.Sidecars.Clear();
             _store.Save(record);
+        }
+
+        // ---------- What is on the disk ----------
+
+        private const string ProbeSuffix = ".intro-probe";
+
+        /// <summary>
+        /// Looks beside every episode (and every recorded cut) for originals and work files that no waiting cut accounts
+        /// for: a cut from an earlier version, an interrupted one, a lost record. Nothing is changed.
+        /// </summary>
+        public async Task<List<CutLeftover>> LeftoversAsync(bool withDurations, CancellationToken cancellationToken)
+        {
+            var episodes = new Dictionary<string, Episode>(StringComparer.Ordinal);
+            foreach (var episode in _library.GetItemList(new InternalItemsQuery { IncludeItemTypes = new[] { BaseItemKind.Episode }, IsVirtualItem = false, Recursive = true }).OfType<Episode>())
+            {
+                if (!string.IsNullOrEmpty(episode.Path) && episode.IsFileProtocol)
+                {
+                    episodes[episode.Path] = episode;
+                }
+            }
+
+            var records = _store.Records();
+            var known = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var record in records.Where(r => r.State != CutRecord.Validated))
+            {
+                known.Add(record.Path + BackupSuffix);
+                known.UnionWith(record.Sidecars.Select(s => s + BackupSuffix));
+            }
+
+            var job = Job;
+            var busy = job?.State == "running" ? episodes.Values.FirstOrDefault(e => e.Id.ToString("N") == job.EpisodeId)?.Path : null;
+            var found = new List<CutLeftover>();
+            var folders = episodes.Keys.Concat(records.Select(r => r.Path)).Select(Path.GetDirectoryName).Where(f => !string.IsNullOrEmpty(f)).Distinct(StringComparer.Ordinal);
+            foreach (var folder in folders)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                List<string> files;
+                try
+                {
+                    files = Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*.intro-*").ToList() : new List<string>();
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    _logger.LogWarning("✂️ [CUT] ⚠️ '{Folder}' cannot be read: {Error}", folder, ex.Message);
+                    continue;
+                }
+
+                var loose = new List<CutLeftover>();
+                foreach (var file in files.Where(f => !known.Contains(f)))
+                {
+                    var suffix = new[] { BackupSuffix, WorkSuffix, ProbeSuffix }.FirstOrDefault(s => file.EndsWith(s, StringComparison.Ordinal));
+                    if (suffix == null)
+                    {
+                        continue;
+                    }
+
+                    var target = file.Substring(0, file.Length - suffix.Length);
+                    if (suffix != BackupSuffix && target == busy)
+                    {
+                        continue;
+                    }
+
+                    var info = new FileInfo(file);
+                    episodes.TryGetValue(target, out var episode);
+                    loose.Add(new CutLeftover
+                    {
+                        Id = Identify(file),
+                        Kind = suffix != BackupSuffix ? "work" : (Format(target) != null ? "video" : "subtitle"),
+                        File = Path.GetFileName(file),
+                        Folder = folder,
+                        Size = info.Length,
+                        ModifiedUtc = info.LastWriteTimeUtc,
+                        TargetExists = File.Exists(target),
+                        EpisodeId = episode?.Id.ToString("N"),
+                        Episode = episode == null ? null : string.Format(CultureInfo.InvariantCulture, "{0} S{1:00}E{2:00}", episode.SeriesName, episode.ParentIndexNumber ?? 0, episode.IndexNumber ?? 0),
+                        Path = file
+                    });
+                }
+
+                // A video's subtitles go with it
+                foreach (var video in loose.Where(l => l.Kind == "video").ToList())
+                {
+                    var prefix = Path.Combine(folder, Path.GetFileNameWithoutExtension(video.Path.Substring(0, video.Path.Length - BackupSuffix.Length))) + ".";
+                    foreach (var subtitle in loose.Where(l => l.Kind == "subtitle" && l.Path.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+                    {
+                        video.Subtitles.Add(subtitle.File);
+                        video.SubtitlePaths.Add(subtitle.Path);
+                        loose.Remove(subtitle);
+                    }
+                }
+
+                found.AddRange(loose);
+            }
+
+            if (withDurations)
+            {
+                foreach (var video in found.Where(l => l.Kind == "video"))
+                {
+                    video.OriginalDuration = await DurationAsync(video.Path, cancellationToken);
+                    video.VideoDuration = video.TargetExists ? await DurationAsync(video.Path.Substring(0, video.Path.Length - BackupSuffix.Length), cancellationToken) : null;
+                }
+            }
+
+            return found.OrderBy(l => l.Folder, StringComparer.OrdinalIgnoreCase).ThenBy(l => l.File, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        private static string Identify(string path) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path))).Substring(0, 32).ToLowerInvariant();
+
+        private async Task<double?> DurationAsync(string path, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return (await _cutter.ProbeAsync(path, cancellationToken)).Duration;
+            }
+            catch (CutException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Acts on a file found on the disk: puts an original back in place of what is at its name, or deletes it. Only
+        /// files the search itself finds can be named.
+        /// </summary>
+        public async Task ResolveLeftoverAsync(string id, bool restore, CancellationToken cancellationToken)
+        {
+            string refresh = null;
+            await _files.WaitAsync(cancellationToken);
+            try
+            {
+                var leftover = (await LeftoversAsync(false, cancellationToken)).FirstOrDefault(l => string.Equals(l.Id, id, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new CutException("Ce fichier n'est plus là, ou une coupe en attente s'en occupe.");
+                if (Job?.State == "running" && Job.EpisodeId == leftover.EpisodeId)
+                {
+                    throw new CutException("Une coupe de cet épisode est en cours.");
+                }
+
+                if (!restore)
+                {
+                    foreach (var file in leftover.SubtitlePaths.Prepend(leftover.Path).Where(File.Exists))
+                    {
+                        File.Delete(file);
+                    }
+
+                    _logger.LogInformation("✂️ [CUT] 🗑️ '{Path}' deleted at the administrator's request", leftover.Path);
+                    return;
+                }
+
+                if (leftover.Kind == "work")
+                {
+                    throw new CutException("Un fichier de travail ne peut pas être remis : il est incomplet.");
+                }
+
+                var target = leftover.Path.Substring(0, leftover.Path.Length - BackupSuffix.Length);
+                var playing = Guid.TryParse(leftover.EpisodeId, out var episodeId) && _sessions.Sessions.Any(s => s.NowPlayingItem?.Id == episodeId);
+                if (playing)
+                {
+                    throw new CutException("L'épisode est en cours de lecture.");
+                }
+
+                _monitor.ReportFileSystemChangeBeginning(target);
+                try
+                {
+                    File.Move(leftover.Path, target, true);
+                    foreach (var subtitle in leftover.SubtitlePaths.Where(File.Exists))
+                    {
+                        File.Move(subtitle, subtitle.Substring(0, subtitle.Length - BackupSuffix.Length), true);
+                    }
+
+                    // What was recorded about the file no longer describes it
+                    var record = _store.ForPath(target);
+                    if (record != null)
+                    {
+                        _store.Remove(record.Id);
+                    }
+                }
+                finally
+                {
+                    _monitor.ReportFileSystemChangeComplete(target, false);
+                }
+
+                _logger.LogInformation("✂️ [CUT] ↩️ '{Path}' restored from the file found beside it", target);
+                refresh = leftover.EpisodeId;
+            }
+            finally
+            {
+                _files.Release();
+            }
+
+            if (Guid.TryParse(refresh, out var restored))
+            {
+                await RefreshAsync(restored, cancellationToken);
+            }
         }
 
         // ---------- Restore, validate ----------

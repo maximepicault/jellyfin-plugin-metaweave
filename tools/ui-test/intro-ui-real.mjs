@@ -428,6 +428,42 @@ try {
   await row(e4.Id).locator('[data-cut-dismiss]').click();
   check('"Masquer" removes it', !!(await until(async () => !(await row(e4.Id).textContent()).includes('Coupe échouée') && !(await text('#inLive')).includes('a échoué'))));
   check('nothing was left beside the video', !fs.existsSync(e4File + '.intro-original') && !fs.existsSync(e4File + '.intro-cut'));
+
+  console.log('An original left on the disk by an earlier cut');
+  const e4Original = fs.readFileSync(e4File);
+  fs.copyFileSync(e4File, e4File + '.intro-original');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', e4File + '.intro-original', '-f', 'matroska', '-t', '30', '-map', '0', '-c', 'copy', e4File]);
+  await page.reload();
+  await $('[data-cuts-show]').first().waitFor({ timeout: 30000 });
+  check('the first screen says a file was found', (await text('#inLive')).includes('1 fichier de coupe trouvé'), await text('#inLive'));
+  check('the cut files tab counts it', (await text('[data-tab="cuts"]')) === 'Fichiers coupés 1');
+  await $('.in-card').filter({ hasText: 'Opening A' }).click();
+  await $('[data-rows] .in-item').first().waitFor();
+  check('the episode\'s line points at it', !!(await until(async () => (await row(e4.Id).textContent()).includes('original de coupe est resté'))), await row(e4.Id).textContent());
+  await row(e4.Id).locator('[data-cuts-show]').click();
+  await $('[data-left]').waitFor({ timeout: 30000 });
+  const found = await text('[data-left]');
+  check('listed with both lengths', /Original : 1:4\d · vidéo à côté : 0:(29|30|31)/.test(found), found);
+  await shot('c12-disk-1440', true);
+  await $('[data-left-view]').click();
+  check('the video at that name plays', !!(await until(async () => video('[data-left]', v => v.readyState >= 2), 60000)));
+  await $('[data-left] [data-cut-hide]').click();
+  check('closing removes the player and its panel', (await $('[data-left] .in-panel').count()) === 0);
+  await page.setViewportSize({ width: 412, height: 900 });
+  await sleep(600);
+  await shot('c13-disk-412', true);
+  const small = await page.evaluate(sel => { const w = document.querySelector(sel + ' .in-wrap'); return [w.scrollWidth - w.clientWidth, document.documentElement.scrollWidth - innerWidth]; }, P);
+  check('412px files on the disk: nothing overflows sideways', small[0] <= 0 && small[1] <= 0, small);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await $('[data-left-restore]').click();
+  await $('.cmd-box').waitFor();
+  check('restoring says what is replaced', (await text('.cmd-box')).includes('remplace le fichier actuel'), await text('.cmd-box'));
+  await $('.cmd-box [data-cmd="ok"]').click();
+  check('restored from the page', !!(await until(async () => (await $('[data-left]').count()) === 0 && !fs.existsSync(e4File + '.intro-original') && e4Original.equals(fs.readFileSync(e4File)), 60000)));
+  check('and the disk is said clean', !!(await until(async () => (await text('.in-disk')).includes('Aucun autre fichier de coupe'))), await text('.in-disk'));
+  await $('[data-tab="intros"]').click();
+  await $('.in-card').filter({ hasText: 'Opening A' }).click();
+  await $('[data-rows] .in-item').first().waitFor();
   await $('[data-back]').click();
 
 

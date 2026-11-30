@@ -154,6 +154,8 @@
         /* No bar to show once cut: the passage is gone */
         #CustomMetadataIntrosPage .in-row-cut .in-line-bar:empty { visibility: hidden; }
         #CustomMetadataIntrosPage .in-small-btn { min-height: 28px; padding: 0 10px; font-size: 12px; }
+        #CustomMetadataIntrosPage .in-disk { margin: 26px 0 0; }
+        #CustomMetadataIntrosPage .in-disk .in-name { overflow-wrap: anywhere; }
 
         #CustomMetadataIntrosPage .cmd-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.6); }
         #CustomMetadataIntrosPage .cmd-box { width: 100%; max-width: 480px; box-sizing: border-box; padding: 22px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; background: #202020; color: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
@@ -179,6 +181,8 @@
         @container (max-width: 560px) {
             #CustomMetadataIntrosPage .in-row { grid-template-columns: minmax(0, 1fr) auto; }
             #CustomMetadataIntrosPage .in-times { grid-column: 1 / -1; grid-row: 3; }
+            /* A cut file reads in order: which file, what was done, then the buttons */
+            #CustomMetadataIntrosPage .in-cut-row .in-times { grid-row: auto; }
             #CustomMetadataIntrosPage .in-search, #CustomMetadataIntrosPage .in-episode, #CustomMetadataIntrosPage .in-name-field { width: 100%; }
             #CustomMetadataIntrosPage .in-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
             #CustomMetadataIntrosPage .in-btn, #CustomMetadataIntrosPage .in-actions .in-btn, #CustomMetadataIntrosPage .in-controls .in-btn { min-height: 44px; }
@@ -223,6 +227,8 @@
             var picker = null;            // state of the "choose the series" panel
             var editor = null;            // { episodeId, introId, player }
             var cuts = { Job: null, Pending: [], Failed: [] };   // cuts of video files (GET Intros/FileCut)
+            var leftovers = null;         // files cuts left on the disk (GET Intros/FileCut/Files); null: not looked yet
+            var scanning = false, scanError = '';
             var cutPlayer = null;         // { id, player } under a row of the cut files
             var cutSeen = '';             // job whose running state was seen here, to tell how it ended
             var timer = null, lastProgress = '', shown = false, visit = 0;
@@ -920,7 +926,7 @@
                     return '<button type="button" role="tab" class="in-tab" data-tab="' + name + '" aria-selected="' + (tab === name) + '">' + label + (count == null ? '' : ' <span>' + count + '</span>') + '</button>';
                 };
                 qs('#inTabs').innerHTML = button('intros', 'Intros', intros) + button('series', 'Séries', series)
-                    + (cuts.Pending.length || cutRunning() || tab === 'cuts' ? button('cuts', 'Fichiers coupés', cuts.Pending.length) : '');
+                    + button('cuts', 'Fichiers coupés', cuts.Pending.length + (leftovers ? leftovers.length : 0));
                 qs('#inTabs').hidden = false;
             }
 
@@ -1022,16 +1028,21 @@
                 return failed ? { kind: 'failed', job: failed } : null;
             }
 
+            // Why a waiting cut cannot be undone; '' when it can
+            function cutTrouble(cut) {
+                return cut.OriginalMissing ? 'original introuvable sur le disque' : (cut.Changed ? 'la vidéo a été remplacée depuis la coupe' : '');
+            }
+
             // The line of an episode whose file is being cut or waits for a decision: it takes the place of what detection says
             function cutRowHtml(row, name, state) {
                 var waiting = state.kind === 'pending', cut = state.cut;
                 return '<div class="in-row in-row-cut"><div class="in-name">' + name + '</div><div class="in-state in-cutting">✂ ' + (waiting ? 'À valider' : 'Coupe…') + '</div>'
                     + '<div class="in-line-bar">' + (waiting ? '' : '<i data-cutbar style="left:0;width:' + (state.job.Progress * 100) + '%"></i>') + '</div>'
                     + '<div class="in-times">' + (waiting
-                        ? '<span>Retiré : ' + timecode(cut.Start) + ' → ' + timecode(cut.End) + '</span><span class="' + (cut.Changed ? 'in-warn' : 'in-muted') + '">' + (cut.Changed ? 'la vidéo a été remplacée depuis la coupe' : 'coupe ' + methodName(cut.Mode) + ' · original conservé') + '</span>'
+                        ? '<span>Retiré : ' + timecode(cut.Start) + ' → ' + timecode(cut.End) + '</span><span class="' + (cutTrouble(cut) ? 'in-warn' : 'in-muted') + '">' + (cutTrouble(cut) || 'coupe ' + methodName(cut.Mode) + ' · original conservé') + '</span>'
                         : '<span data-cutpercent>' + Math.floor(state.job.Progress * 100) + ' %</span><span class="in-muted">coupe ' + methodName(state.job.Mode) + ' en cours</span>') + '</div>'
                     + '<div class="in-actions">' + (waiting
-                        ? '<button type="button" class="in-btn" data-cut-view>▶ Voir le raccord</button><button type="button" class="in-btn" data-cut-restore' + (cut.Changed ? ' disabled' : '') + '>Annuler la coupe</button><button type="button" class="in-btn in-main" data-cut-validate>Valider</button>'
+                        ? '<button type="button" class="in-btn" data-cut-view>▶ Voir le raccord</button><button type="button" class="in-btn" data-cut-restore' + (cutTrouble(cut) ? ' disabled' : '') + '>Annuler la coupe</button><button type="button" class="in-btn in-main" data-cut-validate>Valider</button>'
                         : '<button type="button" class="in-btn" data-cut-cancel>Annuler la coupe</button>') + '</div></div>';
             }
 
@@ -1052,6 +1063,9 @@
                     : '<button type="button" class="in-btn" data-act="ignore" title="Ne rien proposer pour cet épisode">Ignorer</button>';
                 var onFile = follows ? null : cutState(row.Id);
                 if (onFile && onFile.kind !== 'failed') { return cutRowHtml(row, name, onFile); }
+                if (!follows && !onFile && leftoverOf(row.Id)) {
+                    name += '<div class="in-warn in-small">⚠ Un original de coupe est resté à côté de ce fichier. <button type="button" class="in-btn in-small-btn" data-cuts-show>Voir</button></div>';
+                }
                 if (onFile) { name += '<div class="in-error">✂ Coupe échouée : ' + escapeHtml(onFile.job.Error) + ' <button type="button" class="in-btn in-small-btn" data-cut-dismiss="' + row.Id + '">Masquer</button></div>'; }
                 return '<div class="in-row"><div class="in-name">' + name + '</div><div class="in-state in-' + state.tone + '">● ' + state.label + '</div>'
                     + '<div class="in-line-bar" title="Position dans ' + (minutes ? 'le début de l\'épisode' : 'l\'épisode') + '">' + bar + '</div>'
@@ -1246,7 +1260,7 @@
             function closeCutPlayer() {
                 if (!cutPlayer) { return; }
                 cutPlayer.player.destroy();
-                var item = qs('[data-cut="' + cutPlayer.id + '"]');
+                var item = qs('[data-cut="' + cutPlayer.id + '"], [data-left="' + cutPlayer.id + '"]');
                 if (item) { item.classList.remove('in-open'); var panel = qs('.in-panel', item); if (panel) { item.removeChild(panel); } }
                 cutPlayer = null;
             }
@@ -1254,19 +1268,93 @@
             function cutHtml(cut) {
                 var where = (cut.SeriesName ? cut.SeriesName + ' · ' : '') + (cut.Name ? episodeLabel(cut) : 'Épisode introuvable');
                 return '<div class="in-item" data-cut="' + cut.Id + '"><div class="in-cut-row"><div class="in-name"><strong>' + escapeHtml(where) + '</strong><div class="in-muted">' + escapeHtml(cut.File) + '</div></div>'
-                    + '<div class="in-times"><span>Retiré : ' + timecode(cut.Start) + ' → ' + timecode(cut.End) + '</span><span class="in-muted">Coupe ' + methodName(cut.Mode) + ' le ' + new Date(cut.CutUtc).toLocaleString() + ' · original conservé (' + size(cut.OriginalSize) + ')</span>' + (cut.Changed ? '<span class="in-warn">La vidéo a été remplacée ou retirée depuis la coupe.</span>' : '') + '</div>'
-                    + '<div class="in-actions"><button type="button" class="in-btn" data-cut-view>▶ Voir le raccord</button><button type="button" class="in-btn" data-cut-restore' + (cut.Changed ? ' disabled title="L\'original ne peut pas écraser une vidéo que le plugin n\'a pas écrite"' : '') + '>Annuler la coupe</button><button type="button" class="in-btn in-main" data-cut-validate>Valider</button></div></div></div>';
+                    + '<div class="in-times"><span>Retiré : ' + timecode(cut.Start) + ' → ' + timecode(cut.End) + '</span><span class="in-muted">Coupe ' + methodName(cut.Mode) + ' le ' + new Date(cut.CutUtc).toLocaleString() + ' · original conservé (' + size(cut.OriginalSize) + ')</span>' + (cutTrouble(cut) ? '<span class="in-warn">' + (cut.OriginalMissing ? 'L\'original n\'est plus sur le disque : la coupe ne peut plus être annulée.' : 'La vidéo a été remplacée ou retirée depuis la coupe.') + '</span>' : '') + '</div>'
+                    + '<div class="in-actions"><button type="button" class="in-btn" data-cut-view>▶ Voir le raccord</button><button type="button" class="in-btn" data-cut-restore' + (cutTrouble(cut) ? ' disabled title="' + (cut.OriginalMissing ? 'L\'original n\'est plus sur le disque' : 'L\'original ne peut pas écraser une vidéo que le plugin n\'a pas écrite') + '"' : '') + '>Annuler la coupe</button><button type="button" class="in-btn in-main" data-cut-validate>Valider</button></div></div></div>';
+            }
+
+            function leftoverOf(episodeId) { return (leftovers || []).filter(function (l) { return l.Kind === 'video' && l.EpisodeId === episodeId; })[0]; }
+
+            // Looks at the disk for what cuts left behind, then redraws what shows it
+            function scanFiles() {
+                if (scanning) { return; }
+                scanning = true; scanError = '';
+                redrawCuts();
+                api('GET', 'Intros/FileCut/Files').then(function (found) { leftovers = found; }, function (error) { scanError = error.message; })
+                    .then(function () { scanning = false; redrawCuts(); });
+            }
+
+            function redrawCuts() {
+                if (!shown || !overview) { return; }
+                if (view) { view.json = ''; } else { qs('#inContent').removeAttribute('data-cuts'); }
+                refresh();
+            }
+
+            function leftoverHtml(l) {
+                var details;
+                if (l.Kind === 'video') {
+                    details = '<span>' + (l.TargetExists
+                        ? 'Original : ' + (l.OriginalDuration == null ? 'durée illisible' : timecode(l.OriginalDuration, false)) + ' · vidéo à côté : ' + (l.VideoDuration == null ? 'durée illisible' : timecode(l.VideoDuration, false))
+                        : 'La vidéo est absente : seul cet original reste') + '</span>';
+                } else {
+                    details = '<span>' + (l.Kind === 'work' ? 'Fichier de travail inachevé' : 'Original d\'un sous-titre') + '</span>';
+                }
+                details += '<span class="in-muted">' + size(l.Size) + ' · ' + new Date(l.ModifiedUtc).toLocaleString() + (l.Subtitles.length ? ' · avec ' + plural(l.Subtitles.length, 'sous-titre', 'sous-titres') : '') + '</span>';
+                return '<div class="in-item" data-left="' + l.Id + '"><div class="in-cut-row"><div class="in-name"><strong>' + escapeHtml(l.Episode || l.File) + '</strong><div class="in-muted">' + escapeHtml(l.Folder + '/' + l.File) + '</div></div>'
+                    + '<div class="in-times">' + details + '</div><div class="in-actions">'
+                    + (l.Kind === 'video' && l.EpisodeId && l.TargetExists ? '<button type="button" class="in-btn" data-left-view>▶ Voir la vidéo</button>' : '')
+                    + (l.Kind === 'work' ? '' : '<button type="button" class="in-btn" data-left-restore>Remettre l\'original</button>')
+                    + '<button type="button" class="in-btn" data-left-delete>Supprimer ' + (l.Kind === 'work' ? 'ce fichier' : 'l\'original') + '</button></div></div></div>';
+            }
+
+            function diskHtml() {
+                var body = scanning || leftovers === null && !scanError ? '<div class="in-empty">Vérification des dossiers en cours…</div>'
+                    : scanError ? '<div class="in-empty"><span class="in-error">' + escapeHtml(scanError) + '</span></div>'
+                    : leftovers.length ? leftovers.map(leftoverHtml).join('') : '<div class="in-empty">Aucun autre fichier de coupe sur le disque.</div>';
+                return '<div class="in-disk"><div class="in-line"><h3>Sur le disque</h3><button type="button" class="in-btn" data-scan' + (scanning ? ' disabled' : '') + '>Vérifier les fichiers</button></div>'
+                    + '<p class="in-muted">Originaux et fichiers de travail trouvés à côté des vidéos et qu\'aucune coupe en attente ne suit : coupe faite avec une version précédente, interrompue, ou suivi perdu.</p>' + body + '</div>';
+            }
+
+            function leftoverClick(e) {
+                if (e.target.closest('[data-scan]')) { scanFiles(); return true; }
+                var item = e.target.closest('[data-left]');
+                if (!item || !e.target.closest('[data-left-view], [data-left-restore], [data-left-delete], [data-cut-hide]')) { return false; }
+                var id = item.getAttribute('data-left'), l = (leftovers || []).filter(function (x) { return x.Id === id; })[0];
+                if (!l) { scanFiles(); return true; }
+                if (e.target.closest('[data-cut-hide]')) { closeCutPlayer(); return true; }
+                if (e.target.closest('[data-left-view]')) {
+                    var open = cutPlayer && cutPlayer.id === id;
+                    closeCutPlayer();
+                    if (open) { return true; }
+                    item.classList.add('in-open');
+                    item.insertAdjacentHTML('beforeend', '<div class="in-panel"><div class="in-editor"><div data-player></div><div class="in-bounds"><span class="in-muted">La vidéo actuellement à ce nom.</span><div class="in-line"><button type="button" class="in-btn" data-cut-hide>Fermer</button></div></div></div></div>');
+                    cutPlayer = { id: id, player: createPlayer(qs('.in-panel [data-player]', item), l.EpisodeId) };
+                    cutPlayer.player.goTo(0, false);
+                    return true;
+                }
+                var restore = !!e.target.closest('[data-left-restore]'), name = l.Episode ? l.Episode + ' (' + l.File + ')' : l.File;
+                var length = function (d) { return d == null ? '' : ' (' + timecode(d, false) + ')'; };
+                var question = restore
+                    ? ['Remettre l\'original ?\n' + name + length(l.OriginalDuration) + (l.TargetExists ? ' remplace le fichier actuel' + length(l.VideoDuration) + ', qui est supprimé.' : ' reprend sa place.'), { ok: 'Remettre l\'original', danger: l.TargetExists }]
+                    : ['Supprimer ce fichier ?\n' + name + ' (' + size(l.Size) + ') est supprimé définitivement.' + (l.Kind !== 'work' && !l.TargetExists ? '\nAttention : le fichier d\'origine n\'est plus à côté, c\'est peut-être votre seule copie.' : ''), { ok: 'Supprimer', danger: true }];
+                ask(question[0], question[1]).then(function (yes) {
+                    if (!yes) { return; }
+                    closeCutPlayer();
+                    qs('#inContent').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+                    var after = function () { leftovers = null; scanFiles(); };
+                    api('POST', 'Intros/FileCut/Files/' + id + (restore ? '/Restore' : '/Delete')).then(after, function (error) { setNotice(error.message); after(); });
+                });
+                return true;
             }
 
             function renderCuts() {
-                var host = qs('#inContent'), json = JSON.stringify(cuts.Pending);
+                var host = qs('#inContent'), json = JSON.stringify([cuts.Pending, leftovers, scanning, scanError]);
                 // A player being watched is left alone
                 if (qs('[data-cutlist]', host) && host.getAttribute('data-cuts') === json) { return; }
                 closeCutPlayer();
                 host.setAttribute('data-cuts', json);
                 host.innerHTML = '<div data-cutlist>' + (cuts.Pending.length
                     ? '<p class="in-muted">« Valider » supprime l\'original et libère sa place. « Annuler la coupe » le remet à la place de la vidéo coupée.</p>' + cuts.Pending.map(cutHtml).join('')
-                    : '<div class="in-empty">Aucune coupe en attente de validation.' + (cutRunning() ? '<br>La coupe en cours apparaîtra ici.' : '') + '</div>') + '</div>';
+                    : '<div class="in-empty">Aucune coupe en attente de validation.' + (cutRunning() ? '<br>La coupe en cours apparaîtra ici.' : '') + '</div>') + diskHtml() + '</div>';
             }
 
             // The buttons of a cut waiting for a decision, in the cut files list or on the episode's line
@@ -1299,7 +1387,7 @@
                     qs('#inContent').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
                     var done = function () {
                         if (view) { view.json = ''; } else { qs('#inContent').removeAttribute('data-cuts'); qs('#inContent').innerHTML = ''; }
-                        refresh();
+                        refresh().then(scanFiles);
                     };
                     api('POST', 'Intros/FileCut/' + id + (validate ? '/Validate' : '/Restore')).then(done, function (error) { done(); setNotice(error.message); });
                 });
@@ -1318,6 +1406,9 @@
                 }
                 if (cuts.Pending.length && !(!view && tab === 'cuts')) {
                     parts.push('<div class="in-line" data-cut-waiting><span>✂ ' + plural(cuts.Pending.length, 'coupe à valider', 'coupes à valider') + ' (original conservé en attendant)</span><button type="button" class="in-btn in-main" data-cuts-show>Voir et valider</button></div>');
+                }
+                if (leftovers && leftovers.length && !(!view && tab === 'cuts')) {
+                    parts.push('<div class="in-line"><span class="in-warn">⚠ ' + plural(leftovers.length, 'fichier de coupe trouvé', 'fichiers de coupe trouvés') + ' sur le disque, sans suivi</span><button type="button" class="in-btn" data-cuts-show>Voir</button></div>');
                 }
                 (cuts.Failed || []).forEach(function (j) {
                     parts.push('<div class="in-line"><span class="in-error">✂ La coupe de ' + escapeHtml(j.Label) + ' a échoué : ' + escapeHtml(j.Error) + '</span><button type="button" class="in-btn" data-cut-dismiss="' + j.EpisodeId + '">Masquer</button></div>');
@@ -1341,6 +1432,7 @@
                 if (job.State === 'running') { cutSeen = job.EpisodeId; return; }
                 if (cutSeen !== job.EpisodeId) { return; }
                 cutSeen = '';
+                setTimeout(scanFiles, 0);
                 // A cut that ended well or badly is told by the banner and the episode's line, which stay until dealt with
                 notice = job.State === 'cancelled' ? 'Coupe annulée (' + job.Label + ') : le fichier n\'a pas changé.' : '';
             }
@@ -1369,7 +1461,7 @@
                     return api('GET', current.kind === 'intro' ? 'Intros/' + current.id + '/Episodes' : 'Intros/Series/' + current.id + '/Episodes').then(function (rows) {
                         if (mine !== visit) { return; }
                         // An open editor is left alone: the list is redrawn once it is closed
-                        var json = JSON.stringify([rows, result.Intros, result.Series, cuts.Pending, cutRunning() && cuts.Job.EpisodeId, cuts.Failed]);
+                        var json = JSON.stringify([rows, result.Intros, result.Series, cuts.Pending, cutRunning() && cuts.Job.EpisodeId, cuts.Failed, leftovers]);
                         if (!editor && !cutPlayer && json !== current.json) {
                             current.rows = rows; current.json = json;
                             if (current.kind === 'intro') { renderIntro(); } else { renderSeries(); }
@@ -1503,7 +1595,9 @@
             qs('#inContent').addEventListener('click', function (e) {
                 // The two panels inside the content handle their own clicks
                 if (e.target.closest('[data-pickbox] .in-add')) { return; }
+                if (leftoverClick(e)) { return; }
                 if (cutClick(e)) { return; }
+                if (e.target.closest('[data-cuts-show]')) { closeAdd(); openList('cuts'); return; }
                 if (e.target.closest('[data-cut-cancel]')) { cancelCut(); return; }
                 var dismissed = e.target.closest('[data-cut-dismiss]');
                 if (dismissed) { dismissCut(dismissed.getAttribute('data-cut-dismiss')); return; }
@@ -1584,7 +1678,8 @@
                 shown = true;
                 loadNavStatus();
                 closeAdd();
-                openList('intros');
+                leftovers = null;
+                openList('intros').then(scanFiles);
             });
             page.addEventListener('pagehide', leave);
             page.addEventListener('viewhide', leave);
