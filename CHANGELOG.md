@@ -6,6 +6,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
+- **Fix: intros: the player could show the former video** after a cut or a restore (the browser replayed its cached copy of the file).
 - **Intros: files left by a cut are found on the disk** (« Fichiers coupés » → « Sur le disque »): originals and unfinished files beside the videos that no waiting cut tracks, for instance from a cut made before this version, with their length next to the video's; they can be put back or deleted.
 - **Fix: intros: nothing offered to validate a cut** when it was made from an intro's or a series' screen. The episode's line now shows the cut's state (running, « À valider » with its buttons, or failed with the reason), a banner on every screen counts the cuts waiting, and a cut whose files disappeared can be closed once Jellyfin has removed the episode.
 - **Intros: cut a passage out of an episode's file** (only when asked, one episode at a time): « Précise » (re-encoded, to the frame) or « Rapide » (no re-encoding, between keyframes), with a preview of what each removes. Subtitles and chapters are moved; the original is kept until validated, and can be put back (new sub-tab « Fichiers coupés »).

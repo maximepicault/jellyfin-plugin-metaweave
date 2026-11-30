@@ -355,6 +355,9 @@
                 var video = qs('video', host), range = qs('input[type="range"]', host), note = qs('[data-p="note"]', host);
                 var source = null, direct = true, offset = 0, wanted = 0, duration = 0, session = null, stopAt = null, dragging = false, dead = false, frame = null;
                 var device = ApiClient.deviceId() + '-intros';
+                // A cut or a restore changes the file behind the same address, and the server says nothing about how long it
+                // may be kept: without an address of its own, a player can replay what the browser kept of the former file
+                var stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
                 var pendingPlay = false;
 
                 function now() { return video.readyState === 0 ? wanted : offset + video.currentTime; }
@@ -383,7 +386,7 @@
                     pendingPlay = andPlay || (andPlay === undefined && !video.paused);
                     if (direct) {
                         if (!video.getAttribute('src')) {
-                            video.src = ApiClient.getUrl('Videos/' + episodeId + '/stream', { static: true, MediaSourceId: source.Id, ApiKey: ApiClient.accessToken() });
+                            video.src = ApiClient.getUrl('Videos/' + episodeId + '/stream', { static: true, MediaSourceId: source.Id, Tag: source.ETag, v: stamp, ApiKey: ApiClient.accessToken() });
                         } else if (video.readyState > 0) {
                             video.currentTime = wanted;
                             if (pendingPlay) { play(); }
