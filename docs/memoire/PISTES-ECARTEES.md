@@ -55,4 +55,4 @@ P053 — 2026-11-29 — Cutting an episode's file by precise re-encoding only: n
 P054 — 2026-11-29 — Cutting an episode's file by fast stream copy only: not chosen, the maintainer answered « Les deux au choix », reason not stated. See D043.
 P055 — 2026-11-29 — File cut: move the originals elsewhere: not chosen, the maintainer answered « Garder jusqu'à validation », reason not stated. See D043.
 P056 — 2026-11-29 — File cut: delete the original at once: not chosen, the maintainer answered « Garder jusqu'à validation », reason not stated. See D043.
-P057 — 2026-11-29 — Cutting several episodes in a batch: not chosen, the maintainer answered « Un épisode à la fois », reason not stated. See D043.
+P057 — 2026-11-29 — Cutting several episodes in a batch: not chosen, the maintainer answered « Un épisode à la fois », reason not stated. See D043. (2026-11-30: at the maintainer's request, cuts can now be queued, still made one at a time, each asked and confirmed; no « cut a whole season » button.)
