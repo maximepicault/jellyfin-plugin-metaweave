@@ -167,7 +167,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `People`, `Networks/*`, `EpisodeCast`, `Merge`, `Apply`, `Children`, `Library`, `Albums`, `Albums/{id}/Files`, `Fetch`, `Photo/{file}` | `PeopleController` → `PeopleStore`, `PersonNetworkStore`, `CastOverlayStore`, `CastCatalog`, `AlbumCatalog`, `CastApplyService` | `people.html`, `config.html` |
 | `AlbumCast/Item/{id}`, `People`, `Items` (any signed-in user, over what that user sees) | `AlbumCastController` → `AlbumCastStore` | theme photo screens |
 | `Intros` (GET, POST), `/Status`, `/Cut`, `/{id}` (PUT, DELETE), `/{id}/File|Cut|Clip|Episodes|Analyze|Search`, `/Series/{id}/Episodes`, `/Scope/{id}/Episodes`, `/Episodes/{episodeId}/{id}` | `IntroController` → `IntroService`, `IntroStore` | `intros.html` (intro count: `Status`) |
-| `Intros/FileCut` (GET, POST), `/Plan`, `/Cancel`, `/{id}/Restore|Validate` | `IntroCutController` → `CutService`, `CutStore` | `intros.html` |
+| `Intros/FileCut` (GET, POST), `/Plan`, `/Cancel`, `/{id}/Restore|Validate`, `/Failures/{episodeId}/Dismiss` | `IntroCutController` → `CutService`, `CutStore` | `intros.html` |
 | `Taxonomy`, `Names`, `Impact`, `Apply`, `Apply/Status` | `TaxonomyController` → `TaxonomyStore`, `TaxonomyService` | `taxonomy.html`, `config.html` (term suggestions) |
 | `Downloads`, `/Cancel`, `/Retry`, `/Clear` | `DownloadsController` → `VideoDownloadService` | `downloads.html` |
 

@@ -31,7 +31,13 @@ const rest = async (method, url, body) => {
 };
 const testEpisodes = async () => (await rest('GET', '/Items?IncludeItemTypes=Episode&Recursive=true&Fields=Path')).Items.filter(i => (i.Path || '').includes('/series/Intro Test') && i.RunTimeTicks);
 const intros = async () => (await rest('GET', '/CustomMetadata/Intros')).Intros;
-const removeClips = async () => { for (const c of await intros()) await rest('DELETE', `/CustomMetadata/Intros/${c.Id}`); };
+const removeClips = async () => {
+  // A run stopped half-way may leave cuts waiting or failed: they would show on the new files of the same names
+  const files = await rest('GET', '/CustomMetadata/Intros/FileCut');
+  for (const c of files.Pending) await rest('POST', `/CustomMetadata/Intros/FileCut/${c.Id}/${c.Changed ? 'Validate' : 'Restore'}`);
+  for (const j of files.Failed || []) await rest('POST', `/CustomMetadata/Intros/FileCut/Failures/${j.EpisodeId}/Dismiss`);
+  for (const c of await intros()) await rest('DELETE', `/CustomMetadata/Intros/${c.Id}`);
+};
 const idle = () => until(async () => { const s = await rest('GET', '/CustomMetadata/Intros/Status'); return !s.Running && !s.Queued; }, 120000);
 const segments = async id => (await rest('GET', `/MediaSegments/${id}?includeSegmentTypes=Intro`)).Items.map(s => [s.StartTicks / 1e7, s.EndTicks / 1e7]);
 
@@ -326,11 +332,37 @@ try {
   check('cancel: the file is untouched', original.equals(fs.readFileSync(file)) && !fs.existsSync(file + '.intro-original'));
   await $('[data-cut-start]').click();
   await $('.cmd-box [data-cmd="ok"]').click();
-  check('the page follows the cut to its end', !!(await until(async () => (await text('#inLive')).includes('Coupe terminée'), 120000)), await text('#inLive'));
-  check('the file is shorter, the original beside it', fs.statSync(file).size !== original.length && fs.existsSync(file + '.intro-original'));
-  await $('[data-back]').click();
-  await $('[data-tab="cuts"]').click();
+  // Without leaving the detail: the episode's line and the banner offer the decision
+  check('the episode\'s line says it waits for validation', !!(await until(async () => (await row(e2.Id).textContent()).includes('À valider'), 120000)), await row(e2.Id).textContent());
+  check('its buttons are on the line', (await row(e2.Id).locator('[data-cut-view], [data-cut-restore], [data-cut-validate]').count()) === 3 && (await row(e2.Id).locator('[data-act]').count()) === 0);
+  check('a banner says a cut waits', (await text('#inLive')).includes('1 coupe à valider'), await text('#inLive'));
+  check('the series block and a filter count it', (await text('.in-group-head')).includes('1 coupe') && (await text('[data-filter="cut"]')) === '✂ À valider 1', await text('.in-chips'));
+  await $('[data-filter="cut"]').click();
+  check('filter: only the episode to validate', (await $('[data-rows] .in-item').count()) === 1);
+  await $('[data-filter=""]').click();
+  await shot('c8-row-1440', true);
+  await row(e2.Id).locator('[data-cut-view]').click();
+  check('the junction plays under the line', !!(await until(async () => video('[data-rows]', v => !v.paused && v.currentTime > 34 && v.currentTime < 42), 60000)), await video('[data-rows]', v => v.currentTime));
+  await sleep(2500);
+  check('the open player is left alone', (await $('[data-rows] video').count()) === 1);
+  await $('[data-rows] [data-cut-hide]').click();
+  await page.reload();
+  await $('[data-cuts-show]').waitFor({ timeout: 30000 });
+  check('after a reload the banner is on the first screen', (await text('#inLive')).includes('1 coupe à valider'));
+  await shot('c9-banner-1440');
+  await $('.in-card').filter({ hasText: 'Opening A' }).click();
+  await $('[data-rows] .in-item').first().waitFor();
+  check('and the line still says so', (await row(e2.Id).textContent()).includes('À valider'));
+  await page.setViewportSize({ width: 412, height: 900 });
+  await sleep(600);
+  await row(e2.Id).scrollIntoViewIfNeeded();
+  await shot('c10-row-412', true);
+  const narrow = await page.evaluate(sel => { const w = document.querySelector(sel + ' .in-wrap'); return [w.scrollWidth - w.clientWidth, document.documentElement.scrollWidth - innerWidth]; }, P);
+  check('412px line to validate: nothing overflows sideways', narrow[0] <= 0 && narrow[1] <= 0, narrow);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await $('[data-cuts-show]').click();
   await $('[data-cutlist] [data-cut]').waitFor();
+  check('the file is shorter, the original beside it', fs.statSync(file).size !== original.length && fs.existsSync(file + '.intro-original'));
   check('the cut files tab lists it', (await text('[data-tab="cuts"]')) === 'Fichiers coupés 1' && /Retiré : 0:37,3\d → 1:01,3\d/.test(await text('[data-cutlist]')), await text('[data-cutlist]'));
   await $('[data-cut-view]').click();
   check('"Voir le raccord" plays just before it', !!(await until(async () => video('[data-cutlist]', v => !v.paused && v.currentTime > 34 && v.currentTime < 42), 60000)), await video('[data-cutlist]', v => v.currentTime));
@@ -361,16 +393,43 @@ try {
   await shot('c6-plan-412', true);
   await $('[data-cut-start]').click();
   await $('.cmd-box [data-cmd="ok"]').click();
-  check('fast cut made', !!(await until(async () => (await text('#inLive')).includes('Coupe terminée'), 120000)), await text('#inLive'));
+  check('fast cut made', !!(await until(async () => (await row(e2.Id).textContent()).includes('À valider'), 120000)), await row(e2.Id).textContent());
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await $('[data-back]').click();
-  await $('[data-tab="cuts"]').click();
-  await $('[data-cut-validate]').click();
+  // Validated straight from the episode's line
+  await row(e2.Id).locator('[data-cut-validate]').click();
   await $('.cmd-box').waitFor();
   check('validating warns that it is final', (await text('.cmd-box')).includes('supprimé définitivement'), await text('.cmd-box'));
   await shot('c7-validate-1440');
   await $('.cmd-box [data-cmd="ok"]').click();
-  check('validated: the original is gone', !!(await until(async () => !fs.existsSync(file + '.intro-original') && (await $('[data-cutlist] [data-cut]').count()) === 0, 30000)));
+  check('validated: the original is gone, the line is back to detection', !!(await until(async () => !fs.existsSync(file + '.intro-original') && !(await row(e2.Id).textContent()).includes('À valider') && (await $('[data-cuts-show]').count()) === 0, 60000)), await row(e2.Id).textContent());
+
+  console.log('A cut that fails says why, and keeps saying it');
+  await idle();
+  await sleep(1500);
+  const e4File = path.join(season, 'Intro Test S01E04.mkv');
+  await row(e4.Id).locator('[data-act="edit"]').click();
+  await ready('.in-panel');
+  await $('[data-cut-open]').click();
+  await $('input[name="inCutMode"]').first().waitFor({ timeout: 30000 });
+  await $('[data-cut-start]').click();
+  await $('.cmd-box').waitFor();
+  // The file changes while the cut runs: the plugin gives up and touches nothing
+  await $('.cmd-box [data-cmd="ok"]').click();
+  await until(async () => { const o = await rest('GET', '/CustomMetadata/Intros/FileCut'); return o.Job && o.Job.State === 'running' && o.Job.EpisodeId === e4.Id.replace(/-/g, ''); }, 60000);
+  await sleep(100);
+  fs.utimesSync(e4File, new Date(), new Date(Date.now() + 5000));
+  check('the failure is on the episode\'s line', !!(await until(async () => (await row(e4.Id).textContent()).includes('Coupe échouée'), 120000)), await row(e4.Id).textContent());
+  check('and in the banner, with its reason', (await text('#inLive')).includes('a échoué') && (await text('#inLive')).includes('rien n\'a été modifié'), await text('#inLive'));
+  await page.reload();
+  await $('.in-card').filter({ hasText: 'Opening A' }).click();
+  await $('[data-rows] .in-item').first().waitFor();
+  check('still there after a reload', (await row(e4.Id).textContent()).includes('Coupe échouée'));
+  await shot('c11-failed-1440', true);
+  await row(e4.Id).locator('[data-cut-dismiss]').click();
+  check('"Masquer" removes it', !!(await until(async () => !(await row(e4.Id).textContent()).includes('Coupe échouée') && !(await text('#inLive')).includes('a échoué'))));
+  check('nothing was left beside the video', !fs.existsSync(e4File + '.intro-original') && !fs.existsSync(e4File + '.intro-cut'));
+  await $('[data-back]').click();
+
 
   console.log('Delete');
   await $('[data-tab="intros"]').click();

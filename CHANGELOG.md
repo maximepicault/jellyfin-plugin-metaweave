@@ -6,6 +6,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
+- **Fix: intros: nothing offered to validate a cut** when it was made from an intro's or a series' screen. The episode's line now shows the cut's state (running, « À valider » with its buttons, or failed with the reason), a banner on every screen counts the cuts waiting, and a cut whose files disappeared can be closed once Jellyfin has removed the episode.
 - **Intros: cut a passage out of an episode's file** (only when asked, one episode at a time): « Précise » (re-encoded, to the frame) or « Rapide » (no re-encoding, between keyframes), with a preview of what each removes. Subtitles and chapters are moved; the original is kept until validated, and can be put back (new sub-tab « Fichiers coupés »).
 - **Intros shared between series**: an intro now has a name (« Toei Animation ») and any number of series or seasons, or all of them; « Chercher automatiquement » proposes the series where it is heard. An episode may have several intros (touching ones are skipped at once). The page has two sub-tabs, « Intros » and « Séries ». Intros already made are kept (one per series or season, converted at the first start).
 - **Intros: clips from 3 seconds** (studio logos and jingles). The sound is now compared by its spectrum instead of Chromaprint, more reliable on short clips; a doubtful sound is accepted only when the picture agrees. Episodes already analysed are computed again.

@@ -404,6 +404,28 @@ with tempfile.TemporaryDirectory(prefix="intro-cut-") as tmp:
         check("both files still there", f3.exists() and kept.exists())
         check("validating then deletes only the kept original", act(record, "Validate")[0] == 200 and not kept.exists() and digest(f3) == digest(o3))
 
+        print("A cut whose folder disappeared")
+        status, job = cut(e1, 20.3, 27.2, "fast")
+        wait("cut", finished)
+        record = pending(e1)
+        away = series_dir.parent / "intro-cut-moved"
+        season.rename(away)
+        gone = pending(e1)
+        status, message = act(record, "Validate")
+        check("flagged, and kept while Jellyfin still has the episode",
+              gone["Changed"] is True and status == 400 and "disque débranché" in str(message) and pending(e1), (gone, status, message))
+        call("POST", "/Library/Refresh", token=admin)
+        wait("the episodes to leave the library", lambda: tasks_idle() and not episodes(), 180)
+        status, message = act(record, "Validate")
+        check("once Jellyfin has removed it, the entry can be closed", status == 200 and not cuts()["Pending"], (status, message))
+        away.rename(season)
+        check("the files were not touched", Path(str(f1) + BACKUP).exists() and f1.exists())
+        Path(str(f1) + BACKUP).unlink()
+        shutil.copy(o1, f1)
+        call("POST", "/Library/Refresh", token=admin)
+        found = wait("the episodes back", lambda: tasks_idle() and (e := episodes()) and len(e) == 4 and e, 180)
+        e2 = found[f2.name]
+
         print("Cancelling")
         status, job = cut(e2, 10.3, 17.2, "precise")
         cancelled = call("POST", "/CustomMetadata/Intros/FileCut/Cancel", token=admin)[0]
@@ -419,7 +441,7 @@ with tempfile.TemporaryDirectory(prefix="intro-cut-") as tmp:
         if user_id:
             call("DELETE", f"/Users/{user_id}", token=admin)
         for record in cuts()["Pending"]:
-            act(record, "Restore")
+            act(record, "Validate" if record["Changed"] else "Restore")
         shutil.rmtree(series_dir, ignore_errors=True)
         call("POST", "/Library/Refresh", token=admin)
 

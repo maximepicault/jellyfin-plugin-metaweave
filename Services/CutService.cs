@@ -84,6 +84,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         // Held while files are being renamed or deleted: a cut, a restore and a validation never overlap
         private readonly SemaphoreSlim _files = new SemaphoreSlim(1, 1);
         private CutJob _job;
+        private readonly Dictionary<string, CutJob> _failures = new Dictionary<string, CutJob>();
         private CancellationTokenSource _cancel;
 
         public CutService(
@@ -118,6 +119,23 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 {
                     return _job;
                 }
+            }
+        }
+
+        /// <summary>The last failed cut of each episode, until another one is started there or it is dismissed (kept in memory)</summary>
+        public List<CutJob> Failures()
+        {
+            lock (_lock)
+            {
+                return _failures.Values.ToList();
+            }
+        }
+
+        public bool Dismiss(string episodeId)
+        {
+            lock (_lock)
+            {
+                return _failures.Remove(episodeId);
             }
         }
 
@@ -389,6 +407,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 _cancel?.Dispose();
                 _cancel = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.ApplicationStopping);
                 _job = new CutJob(episode.Id.ToString("N"), label, mode, "running", 0, null);
+                _failures.Remove(_job.EpisodeId);
             }
 
             var token = _cancel.Token;
@@ -465,6 +484,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 // A background run must never throw: it could stop the server
                 _logger.LogError(ex, "✂️ [CUT] ❌ '{Path}': cut failed", path);
                 Report(j => j with { State = "failed", Error = ex is CutException ? ex.Message : "La coupe a échoué : " + ex.Message });
+                lock (_lock)
+                {
+                    _failures[_job.EpisodeId] = _job;
+                }
             }
             finally
             {
@@ -662,13 +685,22 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 // Without the cut file in place, the original may be the only copy left
                 if (!File.Exists(record.Path))
                 {
-                    throw new CutException("La vidéo coupée est introuvable : l'original est conservé.");
+                    if (File.Exists(record.Path + BackupSuffix))
+                    {
+                        throw new CutException("La vidéo coupée est introuvable : l'original est conservé (« Annuler la coupe » le remet).");
+                    }
+
+                    // Neither file: an unplugged disk looks like that too. The entry goes once Jellyfin no longer has the episode
+                    if (Guid.TryParse(record.EpisodeId, out var episodeId) && _library.GetItemById(episodeId) != null)
+                    {
+                        throw new CutException("La vidéo et son original sont introuvables (disque débranché ?). L'entrée pourra être fermée quand Jellyfin aura retiré l'épisode de la médiathèque.");
+                    }
                 }
 
-                File.Delete(record.Path + BackupSuffix);
-                foreach (var sidecar in record.Sidecars)
+                // File.Delete throws when the folder itself is gone
+                foreach (var original in record.Sidecars.Prepend(record.Path).Select(f => f + BackupSuffix).Where(File.Exists))
                 {
-                    File.Delete(sidecar + BackupSuffix);
+                    File.Delete(original);
                 }
 
                 record.Earlier = record.Removals().ToList();

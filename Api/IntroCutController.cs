@@ -38,6 +38,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         public ActionResult<CutOverview> Get() => Ok(new CutOverview
         {
             Job = _cuts.Job,
+            Failed = _cuts.Failures(),
             Pending = _store.Records().Where(r => r.State == CutRecord.Cut).OrderByDescending(r => r.CutUtc).Select(Describe).ToList()
         });
 
@@ -90,6 +91,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public ActionResult Cancel() => _cuts.Cancel() ? Ok() : NotFound();
+
+        /// <summary>Forgets the message of an episode's failed cut</summary>
+        [HttpPost("Failures/{episodeId:guid}/Dismiss")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public ActionResult Dismiss(Guid episodeId) => _cuts.Dismiss(episodeId.ToString("N")) ? Ok() : NotFound();
 
         /// <summary>Puts the original back</summary>
         [HttpPost("{id:guid}/Restore")]
@@ -150,6 +157,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         public CutJob Job { get; set; }
 
         public List<CutInfo> Pending { get; set; }
+
+        /// <summary>Episodes whose last cut failed, with the reason</summary>
+        public List<CutJob> Failed { get; set; }
     }
 
     public class CutInfo
