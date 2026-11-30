@@ -115,7 +115,7 @@ Each provider keeps its own small wrapper around `TagParser` (`ExtractSeriesIdFr
 | Taxonomy apply (`TaxonomyService`) | `POST Taxonomy/Apply`; every `ItemAdded/ItemUpdated` of a managed item | static `RunLock` | `taxonomy.md` |
 | Video downloads (`VideoDownloadService`) | queued by the analysis | `MaxParallelDownloads`; queue then `QueueLibraryScan` then `MissingEpisodesTask` | `missing-episodes.md` |
 | Intro analysis and series search (`IntroService.Enqueue`) | `POST Intros/{id}/Analyze|Search`, change or removal of an intro; Jellyfin's Media Segment Scan detects through the provider | queued, one ffmpeg detection at a time (semaphore) | `intro.md` |
-| File cut (`CutService.StartCutAsync`) | `POST Intros/FileCut`; start-up recovery | one cut at a time; renames behind a semaphore | `intro.md` |
+| File cut (`CutService.EnqueueAsync` → one worker) | `POST Intros/FileCut`; the queue left at the last stop, after start-up recovery | queued (`cut-queue.json`), one cut at a time; renames behind a semaphore | `intro.md` |
 | Chapters (`ChapterService`) | `ItemAdded/ItemUpdated` of an episode remembered by the provider | static `Pending` map | `episode-media.md` |
 | Dump coverage cache (`DumpCoverageCache`) | invalidated by `ItemAdded/Updated/Removed` | — | `dump-sources.md` |
 
@@ -138,7 +138,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `missing-episodes-cache/{seasonId}.json` | `MissingEpisodeCache` |
 | `{CachePath}/custom-metadata/photo-thumbs/` (Jellyfin’s cache folder) | `EpisodePhotoThumbnails` |
 | `intros.json`, `intro-clips/` | `IntroStore` |
-| `cuts.json`; beside a cut video `*.intro-original` (and `*.intro-cut` while writing) | `CutStore`, `CutService` |
+| `cuts.json`, `cut-queue.json`; beside a cut video `*.intro-original` (and `*.intro-cut` while writing) | `CutStore`, `CutService` |
 | `taxonomy.json`, `taxonomy-seen.json` | `TaxonomyStore` |
 | `diagnostic.json` | `DiagnosticService` |
 | memory only: dump catalogues, download history, refresh status, CORS choice, image origins | `DumpStore`, `VideoDownloadService`, `SourceRefreshService`, `SourceHeaders.OriginMemory`, `CustomImageProvider.ImageSourcePrefixes` |
@@ -167,7 +167,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `People`, `Networks/*`, `EpisodeCast`, `Merge`, `Apply`, `Children`, `Library`, `Albums`, `Albums/{id}/Files`, `Fetch`, `Photo/{file}` | `PeopleController` → `PeopleStore`, `PersonNetworkStore`, `CastOverlayStore`, `CastCatalog`, `AlbumCatalog`, `CastApplyService` | `people.html`, `config.html` |
 | `AlbumCast/Item/{id}`, `People`, `Items` (any signed-in user, over what that user sees) | `AlbumCastController` → `AlbumCastStore` | theme photo screens |
 | `Intros` (GET, POST), `/Status`, `/Cut`, `/{id}` (PUT, DELETE), `/{id}/File|Cut|Clip|Episodes|Analyze|Search`, `/Series/{id}/Episodes`, `/Scope/{id}/Episodes`, `/Episodes/{episodeId}/{id}` | `IntroController` → `IntroService`, `IntroStore` | `intros.html` (intro count: `Status`) |
-| `Intros/FileCut` (GET, POST), `/Plan`, `/Cancel`, `/{id}/Restore|Validate`, `/Failures/{episodeId}/Dismiss`, `/Files`, `/Files/{id}/Restore|Delete` | `IntroCutController` → `CutService`, `CutStore` | `intros.html` |
+| `Intros/FileCut` (GET, POST), `/Plan`, `/Cancel`, `/Queue/{id}` (DELETE), `/{id}/Restore|Validate`, `/Failures/{episodeId}/Dismiss`, `/Files`, `/Files/{id}/Restore|Delete` | `IntroCutController` → `CutService`, `CutStore` | `intros.html` |
 | `Taxonomy`, `Names`, `Impact`, `Apply`, `Apply/Status` | `TaxonomyController` → `TaxonomyStore`, `TaxonomyService` | `taxonomy.html`, `config.html` (term suggestions) |
 | `Downloads`, `/Cancel`, `/Retry`, `/Clear` | `DownloadsController` → `VideoDownloadService` | `downloads.html` |
 

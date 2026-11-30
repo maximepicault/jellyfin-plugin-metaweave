@@ -36,6 +36,7 @@ const removeClips = async () => {
   const files = await rest('GET', '/CustomMetadata/Intros/FileCut');
   for (const c of files.Pending) await rest('POST', `/CustomMetadata/Intros/FileCut/${c.Id}/${c.Changed ? 'Validate' : 'Restore'}`);
   for (const j of files.Failed || []) await rest('POST', `/CustomMetadata/Intros/FileCut/Failures/${j.EpisodeId}/Dismiss`);
+  for (const q of files.Queue || []) await rest('DELETE', `/CustomMetadata/Intros/FileCut/Queue/${q.Id}`);
   for (const c of await intros()) await rest('DELETE', `/CustomMetadata/Intros/${c.Id}`);
 };
 const idle = () => until(async () => { const s = await rest('GET', '/CustomMetadata/Intros/Status'); return !s.Running && !s.Queued; }, 120000);
@@ -336,7 +337,7 @@ try {
   check('the episode\'s line says it waits for validation', !!(await until(async () => (await row(e2.Id).textContent()).includes('À valider'), 120000)), await row(e2.Id).textContent());
   check('its buttons are on the line', (await row(e2.Id).locator('[data-cut-view], [data-cut-restore], [data-cut-validate]').count()) === 3 && (await row(e2.Id).locator('[data-act]').count()) === 0);
   check('a banner says a cut waits', (await text('#inLive')).includes('1 coupe à valider'), await text('#inLive'));
-  check('the series block and a filter count it', (await text('.in-group-head')).includes('1 coupe') && (await text('[data-filter="cut"]')) === '✂ À valider 1', await text('.in-chips'));
+  check('the series block and a filter count it', (await text('.in-group-head')).includes('1 coupe') && (await text('[data-filter="cut"]')) === '✂ Coupes 1', await text('.in-chips'));
   await $('[data-filter="cut"]').click();
   check('filter: only the episode to validate', (await $('[data-rows] .in-item').count()) === 1);
   await $('[data-filter=""]').click();
@@ -464,8 +465,74 @@ try {
   await $('[data-tab="intros"]').click();
   await $('.in-card').filter({ hasText: 'Opening A' }).click();
   await $('[data-rows] .in-item').first().waitFor();
-  await $('[data-back]').click();
 
+  console.log('A queue of cuts');
+  const e2File = path.join(season, 'Intro Test S01E02.mkv');
+  await idle();
+  await sleep(1500);
+  const askCut = async (id, start, end, mode) => {
+    await row(id).locator('[data-act="edit"]').click();
+    await ready('.in-panel');
+    await $('.in-panel #inStart').fill(start);
+    await $('.in-panel #inEnd').fill(end);
+    await $('[data-cut-open]').click();
+    await $('input[name="inCutMode"]').first().waitFor({ timeout: 30000 });
+    await $(`input[value="${mode}"]`).check();
+  };
+  // The first one is a long encoding: the second is asked while it runs
+  await askCut(e1.Id, '0:30', '0:32', 'precise');
+  await $('[data-cut-start]').click();
+  await $('.cmd-box [data-cmd="ok"]').click();
+  await until(async () => (await row(e1.Id).textContent()).includes('Coupe…'), 30000);
+  await askCut(e4.Id, '0:20', '0:30', 'precise');
+  check('a second cut is offered for the queue', (await text('[data-cut-start]')) === 'Ajouter à la file…' && (await text('[data-cutbox]')).includes('attendra son tour'), await text('[data-cutbox]'));
+  await $('[data-cut-start]').click();
+  check('the confirmation says it will wait', (await text('.cmd-box')).includes('ajoutée à la file'), await text('.cmd-box'));
+  await $('.cmd-box [data-cmd="ok"]').click();
+  check('the second episode waits in the queue', !!(await until(async () => (await row(e4.Id).textContent()).includes('En file n° 1'), 30000)), await row(e4.Id).textContent());
+  check('the banner counts it', (await text('#inLive')).includes('1 en attente'), await text('#inLive'));
+  await shot('c14-queue-row-1440', true);
+  await $('[data-cuts-show]').first().click();
+  await $('[data-queue] .in-item').first().waitFor();
+  check('the cut files tab shows the queue in order', (await $('[data-queue] .in-item').count()) === 2 && (await text('[data-queue]')).includes('En attente, n° 1'), await text('[data-queue]'));
+  check('the progress is shown once, in the queue', !(await text('#inLive')).includes('Coupe en cours') && (await $('[data-queue] [data-cut-cancel]').count()) === 1, await text('#inLive'));
+  const columns = await page.evaluate(sel => [...document.querySelectorAll(sel + ' [data-queue] .in-times')].map(n => Math.round(n.getBoundingClientRect().left)), P);
+  check('the queue\'s lines share their columns', columns.length === 2 && columns[0] === columns[1], columns);
+  await shot('c15-queue-tab-1440', true);
+  await page.setViewportSize({ width: 412, height: 900 });
+  await sleep(300);
+  await shot('c16-queue-tab-412', true);
+  const tight = await page.evaluate(sel => { const w = document.querySelector(sel + ' .in-wrap'); return [w.scrollWidth - w.clientWidth, document.documentElement.scrollWidth - innerWidth]; }, P);
+  check('412px queue: nothing overflows sideways', tight[0] <= 0 && tight[1] <= 0, tight);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  check('both are made, one after the other', !!(await until(async () => { const c = await rest('GET', '/CustomMetadata/Intros/FileCut'); return c.Pending.length === 2 && !c.Queue.length && c.Job.State === 'done'; }, 180000)));
+  check('the page ends with two cuts to validate', !!(await until(async () => (await $('[data-cutlist] [data-cut]').count()) === 2 && (await $('[data-queue]').count()) === 0, 30000)));
+  // Queue again, and take one out before its turn
+  for (let n = 0; n < 2; n++) {
+    await $('[data-cut-restore]').first().click();
+    await $('.cmd-box [data-cmd="ok"]').click();
+    await until(async () => (await $('[data-cutlist] [data-cut]').count()) === 1 - n, 60000);
+  }
+  await $('[data-tab="intros"]').click();
+  await $('.in-card').filter({ hasText: 'Opening A' }).click();
+  await $('[data-rows] .in-item').first().waitFor();
+  await idle();
+  await sleep(1500);
+  const e4Before = fs.readFileSync(e4File);
+  await askCut(e1.Id, '0:30', '0:32', 'precise');
+  await $('[data-cut-start]').click();
+  await $('.cmd-box [data-cmd="ok"]').click();
+  await until(async () => (await row(e1.Id).textContent()).includes('Coupe…'), 30000);
+  await askCut(e4.Id, '0:20', '0:30', 'precise');
+  await $('[data-cut-start]').click();
+  await $('.cmd-box [data-cmd="ok"]').click();
+  await until(async () => (await row(e4.Id).locator('[data-queue-remove]').count()) === 1, 30000);
+  await row(e4.Id).locator('[data-queue-remove]').click();
+  check('"Retirer de la file" gives the line back', !!(await until(async () => !(await row(e4.Id).textContent()).includes('En file'), 30000)), await row(e4.Id).textContent());
+  await until(async () => (await rest('GET', '/CustomMetadata/Intros/FileCut')).Job.State === 'done', 120000);
+  check('and that file is never cut', e4Before.equals(fs.readFileSync(e4File)) && !fs.existsSync(e4File + '.intro-original'));
+  for (const c of (await rest('GET', '/CustomMetadata/Intros/FileCut')).Pending) await rest('POST', `/CustomMetadata/Intros/FileCut/${c.Id}/Restore`);
+  await $('[data-back]').click();
 
   console.log('Delete');
   await $('[data-tab="intros"]').click();

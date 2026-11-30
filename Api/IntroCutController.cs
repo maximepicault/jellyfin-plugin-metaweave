@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Jellyfin.Plugin.CustomMetadata.Api
 {
     /// <summary>
-    /// Cutting a passage out of an episode's file, one episode at a time, and the originals kept until validated.
+    /// Cutting a passage out of an episode's file (queued, one at a time), and the originals kept until validated.
     /// Administrators only. Error messages are French: a page shows them.
     /// </summary>
     [ApiController]
@@ -35,12 +35,28 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         /// <summary>The cut being made (or the last one) and the cuts whose original is still kept</summary>
         [HttpGet]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public ActionResult<CutOverview> Get() => Ok(new CutOverview
+        public ActionResult<CutOverview> Get() => Ok(Overview());
+
+        private CutOverview Overview()
         {
-            Job = _cuts.Job,
-            Failed = _cuts.Failures(),
-            Pending = _store.Records().Where(r => r.State == CutRecord.Cut).OrderByDescending(r => r.CutUtc).Select(Describe).ToList()
-        });
+            var (job, waiting) = _cuts.State();
+            return new CutOverview
+            {
+                Job = job,
+                Queue = waiting.Select((q, i) => new CutWaiting
+                {
+                    Id = q.Id,
+                    EpisodeId = q.EpisodeId,
+                    Label = q.Label,
+                    Mode = q.Mode,
+                    Start = q.Start,
+                    End = q.End,
+                    Position = i + 1
+                }).ToList(),
+                Failed = _cuts.Failures(),
+                Pending = _store.Records().Where(r => r.State == CutRecord.Cut).OrderByDescending(r => r.CutUtc).Select(Describe).ToList()
+            };
+        }
 
         /// <summary>What removing a passage would do, with each method (nothing is written)</summary>
         [HttpGet("Plan")]
@@ -65,12 +81,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             }
         }
 
-        /// <summary>Starts a cut in the background (Mode "fast" or "precise")</summary>
+        /// <summary>Queues a cut (Mode "fast" or "precise"); it starts at once when nothing else is being cut</summary>
         [HttpPost]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<ActionResult<CutJob>> Start([FromBody] CutRequest request, CancellationToken cancellationToken)
+        public async Task<ActionResult<CutOverview>> Start([FromBody] CutRequest request, CancellationToken cancellationToken)
         {
             if (request == null || _library.GetItemById(request.EpisodeId) is not Episode episode)
             {
@@ -79,13 +95,20 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
             try
             {
-                return Ok(await _cuts.StartCutAsync(episode, request.Start, request.End, request.Mode, cancellationToken));
+                await _cuts.EnqueueAsync(episode, request.Start, request.End, request.Mode, cancellationToken);
+                return Ok(Overview());
             }
             catch (CutException ex)
             {
                 return BadRequest(ex.Message);
             }
         }
+
+        /// <summary>Takes a cut out of the queue</summary>
+        [HttpDelete("Queue/{id:guid}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public ActionResult Unqueue(Guid id) => _cuts.Unqueue(id.ToString("N")) ? Ok() : NotFound();
 
         [HttpPost("Cancel")]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -177,6 +200,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
     {
         public CutJob Job { get; set; }
 
+        /// <summary>Cuts waiting for their turn, in order</summary>
+        public List<CutWaiting> Queue { get; set; }
+
         public List<CutInfo> Pending { get; set; }
 
         /// <summary>Episodes whose last cut failed, with the reason</summary>
@@ -217,6 +243,24 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
         /// <summary>The kept original is no longer beside the video: the cut cannot be undone</summary>
         public bool OriginalMissing { get; set; }
+    }
+
+    public class CutWaiting
+    {
+        public string Id { get; set; }
+
+        public string EpisodeId { get; set; }
+
+        public string Label { get; set; }
+
+        public string Mode { get; set; }
+
+        public double Start { get; set; }
+
+        public double End { get; set; }
+
+        /// <summary>1 = next</summary>
+        public int Position { get; set; }
     }
 
     public class CutRequest

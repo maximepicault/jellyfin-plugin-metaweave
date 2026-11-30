@@ -155,6 +155,12 @@
         #CustomMetadataIntrosPage .in-row-cut .in-line-bar:empty { visibility: hidden; }
         #CustomMetadataIntrosPage .in-small-btn { min-height: 28px; padding: 0 10px; font-size: 12px; }
         #CustomMetadataIntrosPage .in-disk { margin: 26px 0 0; }
+        #CustomMetadataIntrosPage .in-queue { margin: 0 0 22px; }
+        #CustomMetadataIntrosPage .in-queue .in-progress { margin-top: 6px; }
+        /* Same columns on every line, whatever the button says */
+        @container (min-width: 901px) {
+            #CustomMetadataIntrosPage .in-queue .in-cut-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) 190px; }
+        }
         #CustomMetadataIntrosPage .in-disk .in-name { overflow-wrap: anywhere; }
 
         #CustomMetadataIntrosPage .cmd-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.6); }
@@ -226,11 +232,11 @@
             var adding = null;            // state of the "new intro" panel
             var picker = null;            // state of the "choose the series" panel
             var editor = null;            // { episodeId, introId, player }
-            var cuts = { Job: null, Pending: [], Failed: [] };   // cuts of video files (GET Intros/FileCut)
+            var cuts = { Job: null, Queue: [], Pending: [], Failed: [] };   // cuts of video files (GET Intros/FileCut)
             var leftovers = null;         // files cuts left on the disk (GET Intros/FileCut/Files); null: not looked yet
             var scanning = false, scanError = '';
             var cutPlayer = null;         // { id, player } under a row of the cut files
-            var cutSeen = '';             // job whose running state was seen here, to tell how it ended
+            var cutSeen = '';             // episode seen being cut here, to notice when it is over
             var timer = null, lastProgress = '', shown = false, visit = 0;
 
             // ---------- Helpers ----------
@@ -929,7 +935,7 @@
                     return '<button type="button" role="tab" class="in-tab" data-tab="' + name + '" aria-selected="' + (tab === name) + '">' + label + (count == null ? '' : ' <span>' + count + '</span>') + '</button>';
                 };
                 qs('#inTabs').innerHTML = button('intros', 'Intros', intros) + button('series', 'Séries', series)
-                    + button('cuts', 'Fichiers coupés', cuts.Pending.length + (leftovers ? leftovers.length : 0));
+                    + button('cuts', 'Fichiers coupés', queueLength() + cuts.Pending.length + (leftovers ? leftovers.length : 0));
                 qs('#inTabs').hidden = false;
             }
 
@@ -1025,6 +1031,8 @@
             // What is going on with the episode's file: { kind: 'running' | 'pending' | 'failed', cut or job }; null when nothing
             function cutState(episodeId) {
                 if (cutRunning() && cuts.Job.EpisodeId === episodeId) { return { kind: 'running', job: cuts.Job }; }
+                var next = (cuts.Queue || []).filter(function (q) { return q.EpisodeId === episodeId; })[0];
+                if (next) { return { kind: 'queued', item: next }; }
                 var waiting = cuts.Pending.filter(function (c) { return c.EpisodeId === episodeId; })[0];
                 if (waiting) { return { kind: 'pending', cut: waiting }; }
                 var failed = (cuts.Failed || []).filter(function (j) { return j.EpisodeId === episodeId; })[0];
@@ -1038,6 +1046,12 @@
 
             // The line of an episode whose file is being cut or waits for a decision: it takes the place of what detection says
             function cutRowHtml(row, name, state) {
+                if (state.kind === 'queued') {
+                    var next = state.item;
+                    return '<div class="in-row in-row-cut"><div class="in-name">' + name + '</div><div class="in-state in-cutting">✂ En file n° ' + next.Position + '</div><div class="in-line-bar"></div>'
+                        + '<div class="in-times"><span>À retirer : ' + timecode(next.Start) + ' → ' + timecode(next.End) + '</span><span class="in-muted">coupe ' + methodName(next.Mode) + ', attend son tour</span></div>'
+                        + '<div class="in-actions"><button type="button" class="in-btn" data-queue-remove="' + next.Id + '">Retirer de la file</button></div></div>';
+                }
                 var waiting = state.kind === 'pending', cut = state.cut;
                 return '<div class="in-row in-row-cut"><div class="in-name">' + name + '</div><div class="in-state in-cutting">✂ ' + (waiting ? 'À valider' : 'Coupe…') + '</div>'
                     + '<div class="in-line-bar">' + (waiting ? '' : '<i data-cutbar style="left:0;width:' + (state.job.Progress * 100) + '%"></i>') + '</div>'
@@ -1104,7 +1118,7 @@
                 var matches = function (r) { return !view.filter || (view.filter === 'cut' ? !!onFile[r.Id] : rowGroup(r) === view.filter); };
                 if (view.filter && !counts[view.filter]) { view.filter = ''; }
                 var chip = function (value, label, n) { return '<button type="button" class="in-btn" data-filter="' + value + '" aria-pressed="' + (view.filter === value) + '">' + label + ' ' + n + '</button>'; };
-                qs('.in-chips', host).innerHTML = rows.length ? chip('', 'Tout', rows.length) + [['cut', '✂ À valider'], ['found', 'Trouvées'], ['absent', 'Absentes'], ['error', 'Erreurs'], ['pending', 'En attente'], ['ignored', 'Ignorées']]
+                qs('.in-chips', host).innerHTML = rows.length ? chip('', 'Tout', rows.length) + [['cut', '✂ Coupes'], ['found', 'Trouvées'], ['absent', 'Absentes'], ['error', 'Erreurs'], ['pending', 'En attente'], ['ignored', 'Ignorées']]
                     .filter(function (g) { return counts[g[0]]; }).map(function (g) { return chip(g[0], g[1], counts[g[0]]); }).join('') : '';
                 qs('[data-warning]', host).innerHTML = rows.some(function (r) { return !r.ProviderEnabled; })
                     ? '<div class="in-alert">Le fournisseur de segments « Custom Metadata - intro » est désactivé dans les réglages d\'une médiathèque : les intros trouvées ne sont pas proposées au lecteur. Réactivez-le dans Tableau de bord → Médiathèques, puis relancez « Analyser ».</div>' : '';
@@ -1235,7 +1249,8 @@
                         + option('precise', 'Précise', plan.Precise, 'Retire exactement ' + span(plan.Precise) + '. La vidéo est réencodée : plusieurs minutes, légère perte de qualité.')
                         + option('fast', 'Rapide, sans réencodage', plan.Fast, 'Retire ' + span(plan.Fast) + (left.length ? ' : <span class="in-warn">il reste ' + left.join(' et ') + ' du passage</span>' : '') + '. Quelques secondes, qualité intacte.')
                         + '<ul class="in-muted">' + plan.Warnings.map(function (w) { return '<li>' + escapeHtml(w) + '</li>'; }).join('') + '<li>L\'original reste à côté de la vidéo (« ' + escapeHtml(plan.BackupName) + ' ») jusqu\'à ce que vous le supprimiez : la coupe peut être annulée.</li></ul>'
-                        + '<div class="in-error" data-cut-error role="alert"></div><div class="in-line"><button type="button" class="in-btn in-danger" data-cut-start' + (plan.Precise.Possible || plan.Fast.Possible ? '' : ' disabled') + '>Couper le fichier…</button><button type="button" class="in-btn" data-cut-close>Ne pas couper</button></div></div>';
+                        + (queueLength() ? '<div class="in-warn">Une coupe est en cours : celle-ci attendra son tour (n° ' + (cuts.Queue.length + 1) + ' de la file).</div>' : '')
+                        + '<div class="in-error" data-cut-error role="alert"></div><div class="in-line"><button type="button" class="in-btn in-danger" data-cut-start' + (plan.Precise.Possible || plan.Fast.Possible ? '' : ' disabled') + '>' + (queueLength() ? 'Ajouter à la file…' : 'Couper le fichier…') + '</button><button type="button" class="in-btn" data-cut-close>Ne pas couper</button></div></div>';
                     box.plan = plan;
                     box.scrollIntoView({ block: 'nearest' });
                 }, function (error) {
@@ -1247,10 +1262,11 @@
                 var box = qs('[data-cutbox]', panel), current = editor, chosen = qs('input[name="inCutMode"]:checked', box);
                 if (!chosen || !box.plan) { return; }
                 var mode = chosen.value, choice = mode === 'precise' ? box.plan.Precise : box.plan.Fast;
-                ask('Couper le fichier de ' + episodeLabel(row) + ' ?\nLe passage ' + timecode(choice.Start) + ' → ' + timecode(choice.End) + ' est retiré de la vidéo (méthode ' + methodName(mode) + '). L\'original est conservé jusqu\'à ce que vous le validiez.', { ok: 'Couper', danger: true }).then(function (yes) {
+                var later = queueLength() > 0;
+                ask('Couper le fichier de ' + episodeLabel(row) + ' ?\nLe passage ' + timecode(choice.Start) + ' → ' + timecode(choice.End) + ' est retiré de la vidéo (méthode ' + methodName(mode) + '). L\'original est conservé jusqu\'à ce que vous le validiez.' + (later ? '\nLa coupe est ajoutée à la file et se fera après les précédentes.' : ''), { ok: later ? 'Ajouter à la file' : 'Couper', danger: true }).then(function (yes) {
                     if (!yes || editor !== current) { return; }
-                    api('POST', 'Intros/FileCut', { EpisodeId: row.Id, Start: b.start, End: b.end, Mode: mode }).then(function (job) {
-                        cutSeen = job.EpisodeId;
+                    api('POST', 'Intros/FileCut', { EpisodeId: row.Id, Start: b.start, End: b.end, Mode: mode }).then(function (answer) {
+                        receiveCuts(answer);
                         closeEditor();
                         if (view) { view.json = ''; }
                         refresh();
@@ -1259,6 +1275,8 @@
             }
 
             function cutRunning() { return cuts.Job && cuts.Job.State === 'running'; }
+            // Cuts being made or waiting
+            function queueLength() { return (cutRunning() ? 1 : 0) + (cuts.Queue || []).length; }
 
             function closeCutPlayer() {
                 if (!cutPlayer) { return; }
@@ -1266,6 +1284,28 @@
                 var item = qs('[data-cut="' + cutPlayer.id + '"], [data-left="' + cutPlayer.id + '"]');
                 if (item) { item.classList.remove('in-open'); var panel = qs('.in-panel', item); if (panel) { item.removeChild(panel); } }
                 cutPlayer = null;
+            }
+
+            // The cut being made, then those waiting for their turn
+            function queueHtml() {
+                if (!queueLength()) { return ''; }
+                var line = function (title, detail, button) {
+                    return '<div class="in-item"><div class="in-cut-row"><div class="in-name"><strong>' + title + '</strong></div><div class="in-times">' + detail + '</div><div class="in-actions">' + button + '</div></div></div>';
+                };
+                var html = '';
+                if (cutRunning()) {
+                    html += line(escapeHtml(cuts.Job.Label), '<span>En cours : <span data-cutpercent></span></span><span class="in-muted">coupe ' + methodName(cuts.Job.Mode) + '</span><div class="in-progress"><i data-cutbar></i></div>', '<button type="button" class="in-btn" data-cut-cancel>Annuler cette coupe</button>');
+                }
+                (cuts.Queue || []).forEach(function (q) {
+                    html += line(escapeHtml(q.Label), '<span>En attente, n° ' + q.Position + '</span><span class="in-muted">coupe ' + methodName(q.Mode) + ' · ' + timecode(q.Start) + ' → ' + timecode(q.End) + '</span>', '<button type="button" class="in-btn" data-queue-remove="' + q.Id + '">Retirer de la file</button>');
+                });
+                return '<div class="in-queue" data-queue><h3>File d\'attente</h3><p class="in-muted">Les coupes se font une par une, dans cet ordre, même si vous quittez la page.</p>' + html + '</div>';
+            }
+
+            function drawProgress() {
+                if (!cutRunning()) { return; }
+                page.querySelectorAll('[data-cutpercent]').forEach(function (n) { n.textContent = Math.floor(cuts.Job.Progress * 100) + ' %'; });
+                page.querySelectorAll('[data-cutbar]').forEach(function (n) { n.style.width = (cuts.Job.Progress * 100) + '%'; });
             }
 
             function cutHtml(cut) {
@@ -1350,14 +1390,15 @@
             }
 
             function renderCuts() {
-                var host = qs('#inContent'), json = JSON.stringify([cuts.Pending, leftovers, scanning, scanError]);
+                var host = qs('#inContent'), json = JSON.stringify([cuts.Pending, cuts.Queue, cutRunning() && cuts.Job.EpisodeId, leftovers, scanning, scanError]);
                 // A player being watched is left alone
                 if (qs('[data-cutlist]', host) && host.getAttribute('data-cuts') === json) { return; }
                 closeCutPlayer();
                 host.setAttribute('data-cuts', json);
-                host.innerHTML = '<div data-cutlist>' + (cuts.Pending.length
+                host.innerHTML = '<div data-cutlist>' + queueHtml() + (cuts.Pending.length
                     ? '<p class="in-muted">« Valider » supprime l\'original et libère sa place. « Annuler la coupe » le remet à la place de la vidéo coupée.</p>' + cuts.Pending.map(cutHtml).join('')
-                    : '<div class="in-empty">Aucune coupe en attente de validation.' + (cutRunning() ? '<br>La coupe en cours apparaîtra ici.' : '') + '</div>') + diskHtml() + '</div>';
+                    : '<div class="in-empty">Aucune coupe en attente de validation.' + (queueLength() ? '<br>Les coupes de la file apparaîtront ici.' : '') + '</div>') + diskHtml() + '</div>';
+                drawProgress();
             }
 
             // The buttons of a cut waiting for a decision, in the cut files list or on the episode's line
@@ -1403,8 +1444,10 @@
 
             function drawLive() {
                 var parts = [];
-                if (cutRunning()) {
-                    parts.push('<div class="in-line"><span>✂ Coupe en cours (' + escapeHtml(cuts.Job.Label) + ', ' + methodName(cuts.Job.Mode) + ') : ' + Math.floor(cuts.Job.Progress * 100) + ' %</span><button type="button" class="in-btn" data-cut-cancel>Annuler la coupe</button></div>'
+                // The cut files tab shows it in its queue
+                if (cutRunning() && !(!view && tab === 'cuts')) {
+                    parts.push('<div class="in-line"><span>✂ Coupe en cours (' + escapeHtml(cuts.Job.Label) + ', ' + methodName(cuts.Job.Mode) + ') : ' + Math.floor(cuts.Job.Progress * 100) + ' %' + ((cuts.Queue || []).length ? ' · ' + cuts.Queue.length + ' en attente' : '') + '</span><button type="button" class="in-btn" data-cut-cancel>Annuler cette coupe</button>'
+                        + ((cuts.Queue || []).length ? '<button type="button" class="in-btn" data-cuts-show>Voir la file</button>' : '') + '</div>'
                         + '<div class="in-progress"><i style="width:' + (cuts.Job.Progress * 100) + '%"></i></div>');
                 }
                 if (cuts.Pending.length && !(!view && tab === 'cuts')) {
@@ -1416,11 +1459,8 @@
                 (cuts.Failed || []).forEach(function (j) {
                     parts.push('<div class="in-line"><span class="in-error">✂ La coupe de ' + escapeHtml(j.Label) + ' a échoué : ' + escapeHtml(j.Error) + '</span><button type="button" class="in-btn" data-cut-dismiss="' + j.EpisodeId + '">Masquer</button></div>');
                 });
-                // Progress shown on the episode's own line too
-                if (cutRunning()) {
-                    page.querySelectorAll('[data-cutpercent]').forEach(function (n) { n.textContent = Math.floor(cuts.Job.Progress * 100) + ' %'; });
-                    page.querySelectorAll('[data-cutbar]').forEach(function (n) { n.style.width = (cuts.Job.Progress * 100) + '%'; });
-                }
+                // Progress shown on the episode's own line and in the queue too
+                drawProgress();
                 if (notice) { parts.push('<div>' + escapeHtml(notice) + '</div>'); }
                 var text = overview ? liveText(overview.Status) : '';
                 if (text) { parts.push('<div>' + escapeHtml(text) + '</div>'); }
@@ -1430,14 +1470,13 @@
             // Keeps the cut job's state and says how a cut seen running here ended
             function receiveCuts(next) {
                 cuts = next;
-                var job = cuts.Job;
-                if (!job) { return; }
-                if (job.State === 'running') { cutSeen = job.EpisodeId; return; }
-                if (cutSeen !== job.EpisodeId) { return; }
-                cutSeen = '';
-                setTimeout(scanFiles, 0);
-                // A cut that ended well or badly is told by the banner and the episode's line, which stay until dealt with
-                notice = job.State === 'cancelled' ? 'Coupe annulée (' + job.Label + ') : le fichier n\'a pas changé.' : '';
+                var job = cuts.Job, current = cutRunning() ? job.EpisodeId : '';
+                if (cutSeen && cutSeen !== current) {
+                    // A cut that ended well or badly is told by the banner and the episode's line, which stay until dealt with
+                    notice = job && job.EpisodeId === cutSeen && job.State === 'cancelled' ? 'Coupe annulée (' + job.Label + ') : le fichier n\'a pas changé.' : '';
+                    setTimeout(scanFiles, 0);
+                }
+                cutSeen = current;
             }
 
             // ---------- Loading and following the background run ----------
@@ -1464,7 +1503,7 @@
                     return api('GET', current.kind === 'intro' ? 'Intros/' + current.id + '/Episodes' : 'Intros/Series/' + current.id + '/Episodes').then(function (rows) {
                         if (mine !== visit) { return; }
                         // An open editor is left alone: the list is redrawn once it is closed
-                        var json = JSON.stringify([rows, result.Intros, result.Series, cuts.Pending, cutRunning() && cuts.Job.EpisodeId, cuts.Failed, leftovers]);
+                        var json = JSON.stringify([rows, result.Intros, result.Series, cuts.Pending, cuts.Queue, cutRunning() && cuts.Job.EpisodeId, cuts.Failed, leftovers]);
                         if (!editor && !cutPlayer && json !== current.json) {
                             current.rows = rows; current.json = json;
                             if (current.kind === 'intro') { renderIntro(); } else { renderSeries(); }
@@ -1474,11 +1513,11 @@
                 }).catch(function () { if (mine === visit) { failure(); } });
             }
 
-            function progressOf(status) { return [status.Running, status.IntroId, status.Done, status.Queued, cuts.Job && cuts.Job.State].join(); }
+            function progressOf(status) { return [status.Running, status.IntroId, status.Done, status.Queued, cuts.Job && cuts.Job.State, cuts.Job && cuts.Job.EpisodeId, (cuts.Queue || []).length, cuts.Pending.length].join(); }
 
             function follow(status) {
                 clearTimeout(timer);
-                if (!shown || !(status.Running || status.Queued || cutRunning())) { return; }
+                if (!shown || !(status.Running || status.Queued || queueLength())) { return; }
                 timer = setTimeout(function () {
                     var mine = visit;
                     Promise.all([api('GET', 'Intros/Status'), api('GET', 'Intros/FileCut')]).then(function (answers) {
@@ -1579,6 +1618,8 @@
 
             function cancelCut() { api('POST', 'Intros/FileCut/Cancel').then(refresh, function () { refresh(); }); }
 
+            function unqueueCut(id) { api('DELETE', 'Intros/FileCut/Queue/' + id).then(redrawCuts, redrawCuts); }
+
             function dismissCut(episodeId) {
                 var done = function () { if (view) { view.json = ''; } refresh(); };
                 api('POST', 'Intros/FileCut/Failures/' + episodeId + '/Dismiss').then(done, done);
@@ -1600,6 +1641,8 @@
                 if (e.target.closest('[data-pickbox] .in-add')) { return; }
                 if (leftoverClick(e)) { return; }
                 if (cutClick(e)) { return; }
+                var queued = e.target.closest('[data-queue-remove]');
+                if (queued) { queued.disabled = true; unqueueCut(queued.getAttribute('data-queue-remove')); return; }
                 if (e.target.closest('[data-cuts-show]')) { closeAdd(); openList('cuts'); return; }
                 if (e.target.closest('[data-cut-cancel]')) { cancelCut(); return; }
                 var dismissed = e.target.closest('[data-cut-dismiss]');

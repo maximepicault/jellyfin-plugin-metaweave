@@ -96,9 +96,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
     public sealed record CutJob(string EpisodeId, string Label, string Mode, string State, double Progress, string Error);
 
     /// <summary>
-    /// Cuts a passage out of an episode's file at the administrator's request: one cut at a time, written beside the video and
-    /// checked, then swapped in under the same name. The original is kept (as "name.ext.intro-original") until validated, and
-    /// can be put back. Nothing here ever runs on its own.
+    /// Cuts a passage out of an episode's file at the administrator's request: the cuts asked for are queued and made one at a
+    /// time, written beside the video and checked, then swapped in under the same name. The original is kept (as
+    /// "name.ext.intro-original") until validated, and can be put back. Nothing is cut that was not asked for.
     /// </summary>
     public class CutService : IHostedService
     {
@@ -126,6 +126,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         // Held while files are being renamed or deleted: a cut, a restore and a validation never overlap
         private readonly SemaphoreSlim _files = new SemaphoreSlim(1, 1);
         private CutJob _job;
+
+        // The queued cut being made; null when idle
+        private string _current;
         private readonly Dictionary<string, CutJob> _failures = new Dictionary<string, CutJob>();
         private CancellationTokenSource _cancel;
 
@@ -186,6 +189,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             try
             {
                 Recover();
+                // Cuts still queued when the server stopped are taken up again once it is ready
+                _lifetime.ApplicationStarted.Register(Kick);
             }
             catch (Exception ex)
             {
@@ -398,8 +403,19 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return (plan, probe, first);
         }
 
-        public async Task<CutPlan> PlanAsync(Episode episode, double start, double end, CancellationToken cancellationToken) =>
-            (await PrepareAsync(episode, start, end, cancellationToken)).Plan;
+        public async Task<CutPlan> PlanAsync(Episode episode, double start, double end, CancellationToken cancellationToken)
+        {
+            EnsureNotQueued(episode);
+            return (await PrepareAsync(episode, start, end, cancellationToken)).Plan;
+        }
+
+        private void EnsureNotQueued(Episode episode)
+        {
+            if (_store.Queue().Any(q => string.Equals(q.Path, episode?.Path, StringComparison.Ordinal)))
+            {
+                throw new CutException("Une coupe de cet épisode est déjà en cours ou dans la file.");
+            }
+        }
 
         /// <summary>Subtitle files beside a video, named after it</summary>
         private static List<string> Sidecars(string path)
@@ -417,58 +433,136 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         // ---------- Cut ----------
 
-        /// <summary>Starts a cut in the background after checking it; refuses while another one runs</summary>
-        public async Task<CutJob> StartCutAsync(Episode episode, double start, double end, string mode, CancellationToken cancellationToken)
+        /// <summary>Checks a cut and puts it at the end of the queue; it starts at once when nothing else is being cut</summary>
+        public async Task EnqueueAsync(Episode episode, double start, double end, string mode, CancellationToken cancellationToken)
         {
             if (mode != "fast" && mode != "precise")
             {
                 throw new CutException("Méthode de coupe inconnue.");
             }
 
-            var (plan, probe, first) = await PrepareAsync(episode, start, end, cancellationToken);
-            var precise = mode == "precise";
-            var choice = precise ? plan.Precise : plan.Fast;
+            EnsureNotQueued(episode);
+            var (plan, _, _) = await PrepareAsync(episode, start, end, cancellationToken);
+            var choice = mode == "precise" ? plan.Precise : plan.Fast;
             if (!choice.Possible)
             {
                 throw new CutException(choice.Reason);
             }
 
-            var label = string.Format(
-                CultureInfo.InvariantCulture,
-                "{0} S{1:00}E{2:00}",
-                episode.SeriesName,
-                episode.ParentIndexNumber ?? 0,
-                episode.IndexNumber ?? 0);
+            var file = new FileInfo(episode.Path);
+            var cut = new QueuedCut
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                EpisodeId = episode.Id.ToString("N"),
+                Path = episode.Path,
+                Label = string.Format(CultureInfo.InvariantCulture, "{0} S{1:00}E{2:00}", episode.SeriesName, episode.ParentIndexNumber ?? 0, episode.IndexNumber ?? 0),
+                Mode = mode,
+                Start = start,
+                End = end,
+                Size = file.Length,
+                Ticks = file.LastWriteTimeUtc.Ticks,
+                AddedUtc = DateTime.UtcNow
+            };
             lock (_lock)
             {
-                if (_job?.State == "running")
-                {
-                    throw new CutException("Une coupe est déjà en cours.");
-                }
-
-                _cancel?.Dispose();
-                _cancel = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.ApplicationStopping);
-                _job = new CutJob(episode.Id.ToString("N"), label, mode, "running", 0, null);
-                _failures.Remove(_job.EpisodeId);
+                EnsureNotQueued(episode);
+                _failures.Remove(cut.EpisodeId);
+                _store.Add(cut);
             }
 
-            var token = _cancel.Token;
-            var removal = new Removal(choice.Start, choice.End);
-            _ = Task.Run(() => RunAsync(episode.Id, episode.Path, probe, removal, precise, precise || removal.Start <= 0 ? null : first, token));
-            return Job;
+            Kick();
         }
 
+        /// <summary>
+        /// The cut being made (or the last one) and those waiting for their turn, in order. Read together: between two
+        /// cuts the next one is never missing from both.
+        /// </summary>
+        public (CutJob Job, List<QueuedCut> Waiting) State()
+        {
+            lock (_lock)
+            {
+                return (_job, _store.Queue().Where(q => q.Id != _current).ToList());
+            }
+        }
+
+        /// <summary>Stops the cut being made; the queue goes on</summary>
         public bool Cancel()
         {
             lock (_lock)
             {
-                if (_job?.State != "running")
+                if (_current == null)
                 {
                     return false;
                 }
 
                 _cancel.Cancel();
                 return true;
+            }
+        }
+
+        /// <summary>Takes a cut out of the queue (stops it when it is the one being made)</summary>
+        public bool Unqueue(string id)
+        {
+            lock (_lock)
+            {
+                if (string.Equals(id, _current, StringComparison.OrdinalIgnoreCase))
+                {
+                    _cancel.Cancel();
+                    return true;
+                }
+
+                return _store.Unqueue(id);
+            }
+        }
+
+        /// <summary>Starts working through the queue unless it is already being done</summary>
+        private void Kick()
+        {
+            lock (_lock)
+            {
+                if (_current == null && Take() is { } first)
+                {
+                    _ = Task.Run(() => WorkAsync(first));
+                }
+            }
+        }
+
+        /// <summary>The next queued cut, made the current one; null when there is none or the server stops. Called under the lock.</summary>
+        private (QueuedCut Cut, CancellationToken Token)? Take()
+        {
+            var next = _lifetime.ApplicationStopping.IsCancellationRequested ? null : _store.Queue().FirstOrDefault();
+            _current = next?.Id;
+            if (next == null)
+            {
+                return null;
+            }
+
+            _cancel?.Dispose();
+            _cancel = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.ApplicationStopping);
+            _job = new CutJob(next.EpisodeId, next.Label, next.Mode, "running", 0, null);
+            return (next, _cancel.Token);
+        }
+
+        private async Task WorkAsync((QueuedCut Cut, CancellationToken Token) turn)
+        {
+            while (true)
+            {
+                await RunAsync(turn.Cut, turn.Token);
+                lock (_lock)
+                {
+                    // Interrupted by the server stopping: it stays queued for the next start
+                    if (!_lifetime.ApplicationStopping.IsCancellationRequested)
+                    {
+                        _store.Unqueue(turn.Cut.Id);
+                    }
+
+                    if (Take() is not { } next)
+                    {
+                        return;
+                    }
+
+                    turn = next;
+                }
             }
         }
 
@@ -480,19 +574,38 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
         }
 
-        private async Task RunAsync(
-            Guid episodeId, string path, CutProbe probe, Removal removal, bool precise, KeyFrame? startKey, CancellationToken cancellationToken)
+        private async Task RunAsync(QueuedCut cut, CancellationToken cancellationToken)
         {
+            var path = cut.Path;
             var work = path + WorkSuffix;
             try
             {
+                if (!Guid.TryParse(cut.EpisodeId, out var episodeId) || _library.GetItemById(episodeId) is not Episode episode || episode.Path != path)
+                {
+                    throw new CutException("L'épisode n'est plus dans la médiathèque : rien n'a été modifié.");
+                }
+
                 var before = new FileInfo(path);
-                var (size, ticks) = (before.Length, before.LastWriteTimeUtc.Ticks);
+                if (!before.Exists || before.Length != cut.Size || before.LastWriteTimeUtc.Ticks != cut.Ticks)
+                {
+                    throw new CutException("Le fichier a changé depuis la demande de coupe : rien n'a été modifié.");
+                }
+
+                // Checked again: the disk, the file or a playback may have changed while it waited
+                var (plan, probe, first) = await PrepareAsync(episode, cut.Start, cut.End, cancellationToken);
+                var precise = cut.Mode == "precise";
+                var choice = precise ? plan.Precise : plan.Fast;
+                if (!choice.Possible)
+                {
+                    throw new CutException(choice.Reason);
+                }
+
+                var removal = new Removal(choice.Start, choice.End);
                 _logger.LogInformation(
                     "✂️ [CUT] '{Path}': removing {Start}s → {End}s ({Mode})", path, removal.Start.ToString("0.00", CultureInfo.InvariantCulture),
-                    removal.End.ToString("0.00", CultureInfo.InvariantCulture), precise ? "precise" : "fast");
+                    removal.End.ToString("0.00", CultureInfo.InvariantCulture), cut.Mode);
                 await _cutter.WriteAsync(
-                    path, work, Format(path), probe, removal, precise, startKey,
+                    path, work, Format(path), probe, removal, precise, precise || removal.Start <= 0 ? null : first,
                     done => Report(j => j with { Progress = done }), cancellationToken);
                 await _cutter.VerifyAsync(work, probe, removal, precise, cancellationToken);
 
@@ -500,19 +613,22 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 try
                 {
                     var now = new FileInfo(path);
-                    if (!now.Exists || now.Length != size || now.LastWriteTimeUtc.Ticks != ticks)
+                    if (!now.Exists || now.Length != cut.Size || now.LastWriteTimeUtc.Ticks != cut.Ticks)
                     {
                         throw new CutException("Le fichier a changé pendant la coupe : rien n'a été modifié.");
                     }
 
-                    Swap(episodeId, path, work, precise ? "precise" : "fast", removal, size, ticks);
+                    Swap(episodeId, path, work, cut.Mode, removal, cut.Size, cut.Ticks);
+                    // Done: it must not be made again, even if the server stops during the refresh
+                    _store.Unqueue(cut.Id);
                 }
                 finally
                 {
                     _files.Release();
                 }
 
-                await RefreshAsync(episodeId, cancellationToken);
+                // The file is cut now: a late "cancel" must not stop the refresh nor claim nothing changed
+                await RefreshAsync(episodeId, _lifetime.ApplicationStopping);
                 Report(j => j with { State = "done", Progress = 1 });
                 _logger.LogInformation("✂️ [CUT] ✅ '{Path}' cut; original kept as {Backup}", path, Path.GetFileName(path) + BackupSuffix);
             }
@@ -788,9 +904,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             {
                 var leftover = (await LeftoversAsync(false, cancellationToken)).FirstOrDefault(l => string.Equals(l.Id, id, StringComparison.OrdinalIgnoreCase))
                     ?? throw new CutException("Ce fichier n'est plus là, ou une coupe en attente s'en occupe.");
-                if (Job?.State == "running" && Job.EpisodeId == leftover.EpisodeId)
+                if (leftover.EpisodeId != null && _store.Queue().Any(q => q.EpisodeId == leftover.EpisodeId))
                 {
-                    throw new CutException("Une coupe de cet épisode est en cours.");
+                    throw new CutException("Une coupe de cet épisode est en cours ou dans la file : retirez-la d'abord.");
                 }
 
                 if (!restore)

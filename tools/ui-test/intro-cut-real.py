@@ -111,18 +111,22 @@ def cuts():
     return call("GET", "/CustomMetadata/Intros/FileCut", token=admin)[1]
 
 
-def plan(item, start, end, token=admin):
+def plan(item, start, end, token=None):
     query = urllib.parse.urlencode({"episodeId": item["Id"], "start": start, "end": end})
-    return call("GET", f"/CustomMetadata/Intros/FileCut/Plan?{query}", token=token)
+    return call("GET", f"/CustomMetadata/Intros/FileCut/Plan?{query}", token=token or admin)
 
 
-def cut(item, start, end, mode, token=admin):
-    return call("POST", "/CustomMetadata/Intros/FileCut", {"EpisodeId": item["Id"], "Start": start, "End": end, "Mode": mode}, token=token)
+def cut(item, start, end, mode, token=None):
+    """(status, the cut being made right after the request, or the refusal)"""
+    status, body = call("POST", "/CustomMetadata/Intros/FileCut", {"EpisodeId": item["Id"], "Start": start, "End": end, "Mode": mode}, token=token or admin)
+    return status, body["Job"] if isinstance(body, dict) else body
 
 
 def finished():
-    job = cuts()["Job"]
-    return job if job and job["State"] != "running" else None
+    """The last cut's outcome once nothing is being made or waiting"""
+    state = cuts()
+    job = state["Job"]
+    return job if job and job["State"] != "running" and not state["Queue"] else None
 
 
 def pending(item):
@@ -479,6 +483,80 @@ with tempfile.TemporaryDirectory(prefix="intro-cut-") as tmp:
         check("an original can be deleted, the video untouched",
               resolve(found_files()[0], "Delete")[0] == 200 and not orphan.exists() and digest(f2) == digest(o2))
 
+        print("A queue of cuts")
+        for record in cuts()["Pending"]:
+            act(record, "Restore")
+        enqueue = lambda item, mode, start=10.3, end=17.2: cut(item, start, end, mode)
+        for f, o in ((f1, o1), (f2, o2), (f3, o3)):
+            shutil.copy(o, f)
+        call("POST", "/Library/Refresh", token=admin)
+        time.sleep(3)
+        wait("library scan", tasks_idle)
+        first = enqueue(e2, "precise")
+        second = enqueue(e1, "precise")
+        third = enqueue(e3, "fast")
+        state = cuts()
+        check("three cuts accepted: one made, two waiting in order",
+              (first[0], second[0], third[0]) == (200, 200, 200) and state["Job"]["EpisodeId"] == e2["Id"] and state["Job"]["State"] == "running"
+              and [(q["EpisodeId"], q["Position"]) for q in state["Queue"]] == [(e1["Id"], 1), (e3["Id"], 2)], (first, state))
+        status, message = enqueue(e1, "fast")
+        check("an episode waiting cannot be asked again", status == 400 and "dans la file" in str(message), (status, message))
+        check("nor planned", plan(e1, 10.3, 17.2)[0] == 400)
+        waiting = state["Queue"][1]
+        check("simple user cannot unqueue: 403", call("DELETE", f"/CustomMetadata/Intros/FileCut/Queue/{waiting['Id']}", token=plain)[0] == 403)
+        check("taken out of the queue", call("DELETE", f"/CustomMetadata/Intros/FileCut/Queue/{waiting['Id']}", token=admin)[0] == 200)
+        check("unknown queued cut: 404", call("DELETE", f"/CustomMetadata/Intros/FileCut/Queue/{'0' * 32}", token=admin)[0] == 404)
+        wait("queue", finished)
+        check("the two others were made, the removed one was not",
+              pending(e1) and pending(e2) and not pending(e3) and digest(f3) == digest(o3) and not Path(str(f3) + BACKUP).exists(), cuts())
+        for record in cuts()["Pending"]:
+            act(record, "Restore")
+
+        enqueue(e2, "precise")
+        enqueue(e1, "fast")
+        os.utime(f1, (time.time() + 60, time.time() + 60))
+        wait("queue", finished)
+        failed = {j["EpisodeId"]: j for j in cuts()["Failed"]}
+        check("a file changed while waiting is left alone, with the reason",
+              e1["Id"] in failed and "depuis la demande" in failed[e1["Id"]]["Error"] and pending(e2) and not pending(e1), cuts())
+        call("POST", f"/CustomMetadata/Intros/FileCut/Failures/{e1['Id']}/Dismiss", token=admin)
+        for record in cuts()["Pending"]:
+            act(record, "Restore")
+
+        enqueue(e2, "precise")
+        enqueue(e1, "fast")
+        call("POST", "/CustomMetadata/Intros/FileCut/Cancel", token=admin)
+        wait("queue", finished)
+        check("cancelling the cut being made lets the next one go", pending(e1) and not pending(e2) and digest(f2) == digest(o2), cuts())
+        for record in cuts()["Pending"]:
+            act(record, "Restore")
+
+        container = os.environ.get("CM_UI_CONTAINER")
+        if container:
+            enqueue(e2, "precise")
+            enqueue(e1, "fast")
+            subprocess.run(["docker", "restart", container], check=True, capture_output=True)
+
+            def back():
+                global admin
+                try:
+                    status, body = call("POST", "/Users/AuthenticateByName", {"Username": "admin", "Pw": "admin"})
+                    if status != 200:
+                        return False
+                    admin = body["AccessToken"]
+                    return call("GET", "/CustomMetadata/Intros/FileCut", token=admin)[0] == 200
+                except OSError:
+                    return False
+
+            wait("the server back", back, 180)
+            wait("the queue taken up again", lambda: finished() and len(cuts()["Pending"]) == 2, 180)
+            check("after a restart both queued cuts are made", pending(e1) and pending(e2) and not list(season.glob("*.intro-cut"))
+                  and digest(Path(str(f2) + BACKUP)) == digest(o2), cuts())
+            for record in cuts()["Pending"]:
+                act(record, "Restore")
+        else:
+            print("  (restart not tried: set CM_UI_CONTAINER)")
+
         print("Cancelling")
         status, job = cut(e2, 10.3, 17.2, "precise")
         cancelled = call("POST", "/CustomMetadata/Intros/FileCut/Cancel", token=admin)[0]
@@ -493,6 +571,10 @@ with tempfile.TemporaryDirectory(prefix="intro-cut-") as tmp:
             call("DELETE", f"/CustomMetadata/Intros/{intro_id}", token=admin)
         if user_id:
             call("DELETE", f"/Users/{user_id}", token=admin)
+        for waiting in cuts()["Queue"]:
+            call("DELETE", f"/CustomMetadata/Intros/FileCut/Queue/{waiting['Id']}", token=admin)
+        call("POST", "/CustomMetadata/Intros/FileCut/Cancel", token=admin)
+        time.sleep(2)
         for record in cuts()["Pending"]:
             act(record, "Validate" if record["Changed"] else "Restore")
         shutil.rmtree(series_dir, ignore_errors=True)

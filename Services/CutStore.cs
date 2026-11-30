@@ -65,7 +65,34 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         }
     }
 
-    /// <summary>cuts.json in the plugin's data folder. Every value handed out is a copy.</summary>
+    /// <summary>A cut asked for and not finished: they are made one after the other, in this order</summary>
+    public class QueuedCut
+    {
+        public string Id { get; set; }
+
+        public string EpisodeId { get; set; }
+
+        public string Path { get; set; }
+
+        /// <summary>"Series S01E02"</summary>
+        public string Label { get; set; }
+
+        public string Mode { get; set; }
+
+        /// <summary>The passage as asked (a fast cut is bound to keyframes when it is made)</summary>
+        public double Start { get; set; }
+
+        public double End { get; set; }
+
+        /// <summary>The file as it was when the cut was asked: another one is left alone</summary>
+        public long Size { get; set; }
+
+        public long Ticks { get; set; }
+
+        public DateTime AddedUtc { get; set; }
+    }
+
+    /// <summary>cuts.json and cut-queue.json in the plugin's data folder. Every value handed out is a copy.</summary>
     public class CutStore
     {
         private static readonly JsonSerializerOptions Options = new JsonSerializerOptions { WriteIndented = true };
@@ -73,6 +100,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly object _lock = new object();
         private readonly ILogger _logger;
         private List<CutRecord> _records;
+        private List<QueuedCut> _queue;
 
         public CutStore(ILogger logger)
         {
@@ -83,6 +111,70 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "custom-metadata");
 
         private static string DataFile => System.IO.Path.Combine(DataFolder, "cuts.json");
+
+        private static string QueueFile => System.IO.Path.Combine(DataFolder, "cut-queue.json");
+
+        public List<QueuedCut> Queue()
+        {
+            lock (_lock)
+            {
+                return LoadQueue().ToList();
+            }
+        }
+
+        public void Add(QueuedCut cut)
+        {
+            lock (_lock)
+            {
+                LoadQueue().Add(cut);
+                WriteQueue();
+            }
+        }
+
+        public bool Unqueue(string id)
+        {
+            lock (_lock)
+            {
+                if (LoadQueue().RemoveAll(q => string.Equals(q.Id, id, StringComparison.OrdinalIgnoreCase)) == 0)
+                {
+                    return false;
+                }
+
+                WriteQueue();
+                return true;
+            }
+        }
+
+        private List<QueuedCut> LoadQueue()
+        {
+            if (_queue != null)
+            {
+                return _queue;
+            }
+
+            try
+            {
+                if (File.Exists(QueueFile))
+                {
+                    _queue = JsonSerializer.Deserialize<List<QueuedCut>>(File.ReadAllText(QueueFile), Options);
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is JsonException || ex is UnauthorizedAccessException)
+            {
+                _logger.LogError(ex, "✂️ [CUT] ❌ cut-queue.json cannot be read: kept aside as cut-queue.json.bak");
+                try { File.Copy(QueueFile, QueueFile + ".bak", true); } catch (IOException) { }
+            }
+
+            return _queue ??= new List<QueuedCut>();
+        }
+
+        private void WriteQueue()
+        {
+            Directory.CreateDirectory(DataFolder);
+            var temp = QueueFile + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(_queue, Options));
+            File.Move(temp, QueueFile, true);
+        }
 
         public List<CutRecord> Records()
         {
