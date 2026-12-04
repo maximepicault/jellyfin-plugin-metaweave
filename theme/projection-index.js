@@ -33,8 +33,8 @@
     var TYPE_ORDER = ['', 'Series', 'Movie', 'Season', 'Episode', 'Video'];
     var ALL_TITLES = { '': 'Toute la bibliothèque', Series: 'Toutes les séries', Movie: 'Tous les films', Season: 'Toutes les saisons', Episode: 'Tous les épisodes', Video: 'Toutes les vidéos' };
     var FACETS = { genres: 'Genres', tags: 'Étiquettes', studios: 'Studios', people: 'Personnes', years: 'Années', state: 'Lecture' };
-    var TITLE_ORDER = ['genres', 'tags', 'studios', 'people', 'years', 'state', 'letter'];
-    var JOIN = { genres: '+', tags: '+', studios: 'chez', people: 'avec', years: 'en', state: '', letter: 'en' };
+    var TITLE_ORDER = ['genres', 'tags', 'studios', 'people', 'years', 'months', 'state', 'letter'];
+    var JOIN = { genres: '+', tags: '+', studios: 'chez', people: 'avec', years: 'en', months: 'en', state: '', letter: 'en' };
     var STATES = { unseen: 'Non vus', resume: 'En cours', seen: 'Vus', miss: 'Manquants' };
     var SORTS = [['serie', 'Par série'], ['name', 'Par nom'], ['date', 'Plus récents'], ['oldest', 'Plus anciens'], ['added', 'Ajoutés récemment'], ['rating', 'Les mieux notés'], ['random', 'Au hasard']];
     // the other views a user may choose as a library's default one: they stay jellyfin-web's
@@ -229,7 +229,8 @@
     // ---------- filtering ----------
     function has(ix, k, v) { return !!(ix.sel[k] && ix.sel[k].has(v)); }
     function chosen(ix) { var out = []; TITLE_ORDER.forEach(function (k) { if (ix.sel[k]) { ix.sel[k].forEach(function (v) { out.push([k, v]); }); } }); return out; }
-    function label(k, v) { return k === 'state' ? STATES[v] || v : v; }
+    // a month ('2023-04') is only chosen from a person's statistics: it has no tab of its own
+    function label(k, v) { return k === 'state' ? STATES[v] || v : k === 'months' ? new Date(v + '-15').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : v; }
     function toggle(ix, k, v) {
         var set = ix.sel[k] || new Set(), had = set.has(v);
         if (k === 'letter') { set.clear(); }   // one letter at a time, as in jellyfin-web
@@ -373,7 +374,7 @@
         var title = h('h1', { 'class': 'pj-ix-h1' + (terms.length > 2 || terms.some(function (t) { return t[1].length > 18; }) ? ' pj-ix-long' : '') });
         var last = null;
         terms.forEach(function (t, i) {
-            var k = t[0], join = i === 0 ? (k === 'people' || k === 'studios' || k === 'years' || k === 'letter' ? JOIN[k] : '') : (k === last && (k === 'years' || k === 'state')) ? 'ou' : JOIN[k] || ',';
+            var k = t[0], join = i === 0 ? (k === 'people' || k === 'studios' || k === 'years' || k === 'months' || k === 'letter' ? JOIN[k] : '') : (k === last && (k === 'years' || k === 'months' || k === 'state')) ? 'ou' : JOIN[k] || ',';
             last = k;
             if (join) { title.appendChild(h('span', { 'class': 'pj-ix-join', text: join })); }
             title.appendChild(button('pj-ix-term', { 'data-k': k, 'data-v': t[1], title: 'Retirer ce filtre', 'aria-label': 'Retirer le filtre ' + label(k, t[1]) }, [

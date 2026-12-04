@@ -309,14 +309,14 @@
             a.appendChild(el('em', null, nf(v.Count))).appendChild(el('small', null, share));
         });
     }
-    // columns over consecutive numbers (years, ages): a number without episodes keeps its place
-    function columns(section, values, label, link) {
+    // columns over consecutive numbers (years, ages, months): a number without episodes keeps its place
+    function columns(section, values, label, link, tick, most) {
         var by = {};
         values.forEach(function (v) { by[v.Value] = v.Count; });
         var keys = values.map(function (v) { return Number(v.Value); });
         var from = Math.min.apply(null, keys), to = Math.max.apply(null, keys), max = Math.max.apply(null, values.map(function (v) { return v.Count; }));
         var box = section.appendChild(el('div', NS + 'stats-columns' + (to - from > 7 ? ' ' + NS + 'stats-many' : '')));
-        for (var n = Math.max(from, to - 59); n <= to; n++) {
+        for (var n = Math.max(from, to - (most || 60) + 1); n <= to; n++) {
             var count = by[n] || 0;
             var col = box.appendChild(link && count ? link(String(n)) : el('div'));
             col.title = label(n) + ' : ' + nf(count) + ' ' + plural(count, 'épisode', 'épisodes');
@@ -326,12 +326,54 @@
                 plot.appendChild(el('em', null, nf(count)));
                 plot.appendChild(el('i')).style.height = (100 * count / max) + '%';
             }
-            col.appendChild(el('b', null, String(n)));
+            col.appendChild(el('b', null, tick ? tick(n) : String(n)));
         }
+        return box;
+    }
+    var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    // month by month, numbered from year 0 so that they follow each other; too many to fit, they scroll
+    function months(section, values, person) {
+        var number = function (key) { return Number(key.slice(0, 4)) * 12 + Number(key.slice(5)) - 1; };
+        var key = function (n) { var m = n % 12 + 1; return Math.floor(n / 12) + '-' + (m < 10 ? '0' : '') + m; };
+        var first = Math.min.apply(null, values.map(function (v) { return number(v.Value); }));
+        var box = columns(section, values.map(function (v) { return { Value: String(number(v.Value)), Count: v.Count }; }),
+            function (n) { return MONTHS[n % 12] + ' ' + Math.floor(n / 12); },
+            function (n) { return narrowed(person, 'months', key(Number(n))); },
+            // the year is written under its January, and under the first column
+            function (n) { return MONTHS[n % 12].charAt(0).toUpperCase() + (n % 12 === 0 || n === first ? '\n' + Math.floor(n / 12) : ''); }, 720);
+        box.className = NS + 'stats-columns ' + NS + 'stats-months';
+        return box;
+    }
+    // the releases of a person: by year, or month by month
+    function releases(panel, person, facets) {
+        var section = block(panel, 'Épisodes par année');
+        columns(section, facets.years.Values, function (n) { return String(n); }, function (v) { return narrowed(person, 'years', v); });
+        if (!facets.months.Values.length) { return; }
+        var byYear = section.lastChild;
+        var byMonth = months(section, facets.months.Values, person);
+        var undated = facets.months.Without;
+        var note = section.appendChild(el('p', NS + 'stats-note', undated ? nf(undated) + ' ' + plural(undated, 'épisode sans date précise', 'épisodes sans date précise') : ''));
+        var switcher = section.insertBefore(el('div', NS + 'stats-switch'), byYear);
+        var title = section.querySelector('h2');
+        var buttons = ['Année', 'Mois'].map(function (name, i) {
+            var b = switcher.appendChild(el('button', null, name));
+            b.type = 'button';
+            b.addEventListener('click', function () { show(i === 1); });
+            return b;
+        });
+        var show = function (monthly) {
+            title.textContent = monthly ? 'Épisodes par mois' : 'Épisodes par année';
+            byYear.hidden = monthly;
+            byMonth.hidden = note.hidden = !monthly;
+            // the most recent months first in sight
+            if (monthly) { byMonth.scrollLeft = byMonth.scrollWidth; }
+            buttons.forEach(function (b, i) { b.setAttribute('aria-pressed', String((i === 1) === monthly)); });
+        };
+        show(false);
     }
     function stats(panel, person) {
         var born = day(person.PremiereDate);
-        var counts = ask({ Summary: true, BirthDate: born ? born.toISOString().slice(0, 10) : null, Facets: ['genres', 'tags', 'studios', 'years', 'state', 'ages'] }, person);
+        var counts = ask({ Summary: true, BirthDate: born ? born.toISOString().slice(0, 10) : null, Facets: ['genres', 'tags', 'studios', 'years', 'months', 'state', 'ages'] }, person);
         var cast = ask({ Facets: ['people'], FacetLimit: 7 }, person);
         return Promise.all([counts, cast]).then(function (answers) {
             if (!panel.isConnected) { return; }
@@ -368,7 +410,7 @@
             }
             if (tags.length) { bars(block(lists, 'Étiquettes', 'hors genres'), person, 'tags', tags.slice(0, 10), total); }
             if (released.length) {
-                columns(block(panel, 'Épisodes par année'), released, function (n) { return String(n); }, function (v) { return narrowed(person, 'years', v); });
+                releases(panel, person, facets);
             }
             var others = answers[1].Facets.people.Values.filter(function (v) { return v.Value.toLowerCase() !== person.Name.toLowerCase(); }).slice(0, 6);
             if (others.length) {

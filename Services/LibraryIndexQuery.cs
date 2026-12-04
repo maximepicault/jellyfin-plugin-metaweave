@@ -13,7 +13,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>A library to stay in; empty for everything the user sees</summary>
         public Guid? ParentId { get; set; }
 
-        /// <summary>Chosen values by facet: genres, tags, studios, people, years, state, letter</summary>
+        /// <summary>Chosen values by facet: genres, tags, studios, people, years, months ("2023-04"), state, letter</summary>
         public Dictionary<string, string[]> Filters { get; set; }
 
         /// <summary>Series, Movie, Season, Episode, Video; empty for all</summary>
@@ -143,7 +143,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
     /// <summary>
     /// The filtering, counting, ordering and paging of the theme's lists, over what one user sees. Genres, tags, studios
-    /// and people narrow each other (an item holds all the chosen ones); years, playback states and the letter widen
+    /// and people narrow each other (an item holds all the chosen ones); years, months, playback states and the letter widen
     /// within their own kind. Missing items are left out until asked for.
     /// </summary>
     public sealed class LibraryIndexQuery
@@ -152,7 +152,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         public const int PlayLimit = 200;
 
         private static readonly string[] Narrowing = { "genres", "tags", "studios", "people" };
-        private static readonly string[] Widening = { "years", "state", "letter" };
+        private static readonly string[] Widening = { "years", "months", "state", "letter" };
         private static readonly string[] TypeOrder = { "Series", "Movie", "Season", "Episode", "Video" };
         private static readonly StringComparer Text = StringComparer.Create(CultureInfo.GetCultureInfo("fr-FR"), CompareOptions.IgnoreCase);
 
@@ -226,6 +226,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             "studios" => e.Studios,
             "people" => e.People,
             "years" => e.Year.HasValue ? new[] { e.Year.Value.ToString(CultureInfo.InvariantCulture) } : Array.Empty<string>(),
+            "months" => e.Premiere is DateTime date ? new[] { date.ToString("yyyy-MM", CultureInfo.InvariantCulture) } : Array.Empty<string>(),
             "state" => new[] { _states[e.Id] },
             "ages" => Age(e) is int age ? new[] { age.ToString(CultureInfo.InvariantCulture) } : Array.Empty<string>(),
             "letter" => new[] { Letter(e) },
@@ -345,11 +346,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 values = values.Where(v => Plain(v.Key).Contains(wanted, StringComparison.Ordinal));
             }
 
-            var ordered = facet == "years" || facet == "ages"
+            var ordered = facet == "years" || facet == "months" || facet == "ages"
                 ? values.OrderBy(v => v.Key, StringComparer.Ordinal).ToList()
                 : values.OrderByDescending(v => IsChosen(facet, v.Key)).ThenByDescending(v => v.Value).ThenBy(v => v.Key, Text).ToList();
-            // years, ages and playback states are always whole: a histogram or a set of buttons, never a long list
-            if (facet == "years" || facet == "ages" || facet == "state")
+            // years, months, ages and playback states are always whole: a histogram or a set of buttons, never a long list
+            if (facet == "years" || facet == "months" || facet == "ages" || facet == "state")
             {
                 limit = 0;
             }
