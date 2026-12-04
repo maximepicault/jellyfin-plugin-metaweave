@@ -1,4 +1,5 @@
 # Index
+D045 | active | The person statistics switch between « Année » and « Mois »: months are a continuous histogram that scrolls sideways, columns keep a fixed width | dépend de D044 ; dépend de D025 ; motivée par P060
 D044 | active | The theme's person page gets a full « Statistiques » tab (variant A), counted on episodes by the Index search; tags duplicating a genre are not shown twice | dépend de D023 ; dépend de D025 ; motivée par P058 ; motivée par P059
 D043 | active | The plugin may cut a passage out of an episode's file, only on an administrator's request: « précise » or « rapide » chosen at each cut, original kept until validated, cuts made one at a time (amends D040: video files could never be modified; and D042: third sub-tab « Fichiers coupés »; committed in 6cf6fb1, deployed in 149a0ba; amended 2026-11-30: a cut's state shows wherever the episode is, committed in 26777a5; amended again 2026-11-30: files left by cuts are searched on the disk, to be put back or deleted, sub-tab always shown, committed in 690934d; third amendment 2026-11-30: cut requests are queued, queue kept across a restart, committed in 08e9b8a) | dépend de D040 ; dépend de D042 ; motivée par P053 ; motivée par P054 ; motivée par P055 ; motivée par P056 ; motivée par P057
 D042 | active | An intro is a named clip used by any number of series or seasons, or by all series; an episode searches every intro that applies; the « Intros » page has two sub-tabs, « Intros » and « Séries » (mockup answer « C, les deux »; amends D040 and D041; amended by D043: third sub-tab for cut files; committed in 385f86f) | dépend de D040 ; dépend de D041 ; motivée par P051 ; motivée par P052
@@ -46,6 +47,17 @@ D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, Exc
 
 # Détail
 
+## D045 — Person statistics by year or by month, as fixed-width histograms
+- Date : 2026-12-04
+- Contexte : in the « Statistiques » tab (D044), years are too coarse to see when the episodes came out (commit 1d7e9cf); a few years were spread across the whole page width (commit df5553a).
+- Décision : an « Année » / « Mois » switch. Month mode is a continuous histogram (a month without episodes keeps its place), with fixed-width columns and horizontal scroll, opening on the latest months. Year columns are fixed-width and left-aligned instead of stretched. A new index facet `months` (yyyy-MM from the release date) also filters the person's list. The maintainer wanted to keep a histogram; which other details they chose themselves was not reported.
+- Alternatives écartées : year × month grid (heatmap) → built, then rejected by the maintainer, who wanted to keep a histogram (P060).
+- Conséquences : server search and theme scripts change together (the `months` facet needs the new DLL). As read in the code: `months` values widen within their kind like `years`, have no tab of their own in the lists, and the month histogram is capped at the latest 720 months.
+- Liens : dépend de D044 ; dépend de D025 ; motivée par P060
+- Code : theme/projection.js (`columns`, `months`, `releases`), theme/projection-index.js, theme/projection.css, Services/LibraryIndexQuery.cs ; commits df5553a, 1d7e9cf.
+- Fiabilité : [vérifié: read in the two commits] the behaviour above. [supposé: reported] heatmap built then rejected. Not verified: neighbouring months filled, seen on screen (the test data only has June).
+- À réévaluer si : the month histogram proves hard to read or scroll on real data [supposé].
+
 ## D044 — Statistics on a person are a full « Statistiques » tab of the person page
 - Date : 2026-12-04
 - Contexte : the maintainer asked for statistics on people. A mockup (`theme/previews/personne-stats-poc.html`, untracked) offered A a full « Statistiques » tab, B summary cards, C a narrative.
@@ -54,7 +66,7 @@ D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, Exc
 - Alternatives écartées : summary cards → P058 ; narrative → P059.
 - Conséquences : the server search and the theme scripts change together (the `ages` facet needs the new DLL). No permanent test script was added.
 - Liens : dépend de D023 ; dépend de D025 ; motivée par P058 ; motivée par P059
-- Code : theme/projection.js (`statsTabs` :250, `stats` :332), theme/projection-index.js (`__pjIxPreset` :344), Services/LibraryIndexQuery.cs (`BirthDate` :40, `Without` :121, `ages` :230). Not committed.
+- Code : theme/projection.js (`statsTabs` :250, `stats` :332), theme/projection-index.js (`__pjIxPreset` :344), Services/LibraryIndexQuery.cs (`BirthDate` :40, `Without` :121, `ages` :230). Committed in 804a92d.
 - Fiabilité : [supposé: reported by the main agent, not re-run] Release build clean; 12.4 bench: tab checked at 1440, 1920 and 390 px with seeded data, a genre bar opened the narrowed list; `index-real.mjs` 99/0. Not verified: clicks on year, tag and studio bars, the maintainer's real library.
 - À réévaluer si : the maintainer rejects one of the assistant's choices, or the counting proves slow on the real library [supposé].
 

@@ -58,3 +58,4 @@ P056 — 2026-11-29 — File cut: delete the original at once: not chosen, the m
 P057 — 2026-11-29 — Cutting several episodes in a batch: not chosen, the maintainer answered « Un épisode à la fois », reason not stated. See D043. (2026-11-30: at the maintainer's request, cuts can now be queued, still made one at a time, each asked and confirmed; no « cut a whole season » button.)
 P058 — 2026-12-04 — Person statistics as summary cards (mockup variant B): not chosen, the maintainer chose A (full tab), reason not stated. See D044.
 P059 — 2026-12-04 — Person statistics as a narrative (mockup variant C): not chosen, the maintainer chose A, reason not stated; its summary sentence was not added either. See D044.
+P060 — 2026-12-04 — Person statistics by month as a year × month grid (heatmap) instead of monthly bars: built, then rejected by the maintainer, who wanted to keep a histogram. See D045.
