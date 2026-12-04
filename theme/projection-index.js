@@ -340,6 +340,10 @@
                 ix.type = kept.type; ix.sort = kept.sort; ix.seed = kept.seed; ix.missing = kept.missing;
             } else if (r.base) {
                 ix.sel[r.base.k] = new Set([r.base.v]);
+                // a bar of a person's statistics (projection.js): the list opens already narrowed, once
+                var preset = window.__pjIxPreset;
+                window.__pjIxPreset = null;
+                if (preset && preset.id === r.base.id) { ix.sel[preset.k] = (ix.sel[preset.k] || new Set()).add(preset.v); }
             }
             return load(ix, kept && kept.shown, false, named).then(function () {
                 // nothing at all on arrival: not a list of videos

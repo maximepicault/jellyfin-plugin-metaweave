@@ -36,6 +36,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>Also the counts per type, the useful refinements and the letters</summary>
         public bool Summary { get; set; }
 
+        /// <summary>The birth date of a person, for the "ages" facet: how old they were at each release</summary>
+        public DateTime? BirthDate { get; set; }
+
         /// <summary>Facets to list with their counts</summary>
         public string[] Facets { get; set; }
 
@@ -113,6 +116,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         public int Total { get; set; }
 
         public List<IndexValue> Values { get; set; }
+
+        /// <summary>Results that have no value at all for this facet (no genre, no release date...)</summary>
+        public int Without { get; set; }
     }
 
     public class IndexValue
@@ -156,6 +162,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly Dictionary<string, HashSet<string>> _chosen = new();
         private readonly string _type;
         private readonly bool _showMissing;
+        private readonly DateTime? _born;
 
         public LibraryIndexQuery(IReadOnlyList<IndexEntry> visible, IReadOnlyDictionary<Guid, IndexEntry> byId, Dictionary<Guid, bool> watched, IndexRequest request)
         {
@@ -163,6 +170,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             _byId = byId;
             _type = request.Type ?? string.Empty;
             _showMissing = request.Missing;
+            _born = request.BirthDate;
             foreach (var pair in request.Filters ?? new Dictionary<string, string[]>())
             {
                 var values = pair.Value?.Where(v => !string.IsNullOrEmpty(v)).ToList();
@@ -219,9 +227,22 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             "people" => e.People,
             "years" => e.Year.HasValue ? new[] { e.Year.Value.ToString(CultureInfo.InvariantCulture) } : Array.Empty<string>(),
             "state" => new[] { _states[e.Id] },
+            "ages" => Age(e) is int age ? new[] { age.ToString(CultureInfo.InvariantCulture) } : Array.Empty<string>(),
             "letter" => new[] { Letter(e) },
             _ => Array.Empty<string>()
         };
+
+        // full years between the birth and the release; unknown without both, or for a release before the birth
+        private int? Age(IndexEntry e)
+        {
+            if (_born is not DateTime born || e.Premiere is not DateTime released || released < born)
+            {
+                return null;
+            }
+
+            var age = released.Year - born.Year;
+            return released.Month < born.Month || (released.Month == born.Month && released.Day < born.Day) ? age - 1 : age;
+        }
 
         private static string Letter(IndexEntry e)
         {
@@ -324,11 +345,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 values = values.Where(v => Plain(v.Key).Contains(wanted, StringComparison.Ordinal));
             }
 
-            var ordered = facet == "years"
+            var ordered = facet == "years" || facet == "ages"
                 ? values.OrderBy(v => v.Key, StringComparer.Ordinal).ToList()
                 : values.OrderByDescending(v => IsChosen(facet, v.Key)).ThenByDescending(v => v.Value).ThenBy(v => v.Key, Text).ToList();
-            // years and playback states are always whole: a histogram or a set of buttons, never a long list
-            if (facet == "years" || facet == "state")
+            // years, ages and playback states are always whole: a histogram or a set of buttons, never a long list
+            if (facet == "years" || facet == "ages" || facet == "state")
             {
                 limit = 0;
             }
@@ -336,6 +357,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return new IndexFacet
             {
                 Total = ordered.Count,
+                Without = _entries.Count(e => OfType(e) && Passes(e) && !ValuesOf(e, facet).Any()),
                 Values = (limit > 0 ? ordered.Take(limit) : ordered).Select(v => new IndexValue { Facet = facet, Value = v.Key, Count = v.Value }).ToList()
             };
         }

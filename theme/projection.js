@@ -94,7 +94,7 @@
         page.__pjRows = null;
         page.__pjItem = null;
         clearOld(page);
-        page.classList.remove(NS + 'person');
+        page.classList.remove(NS + 'person', NS + 'stats-on');
         page.querySelectorAll('.' + NS + 'person-count').forEach(function (n) { n.remove(); });
         getItem(id, 'RecursiveItemCount,ChildCount').then(function (item) {
             if (page.getAttribute('data-pj-for') !== id) { return; }
@@ -241,6 +241,156 @@
                 });
             };
             page.__pjRows();
+            if (totals.Episode) { statsTabs(page, person); }
+        });
+    }
+
+    // --- person statistics: a second tab beside what they did, counted over their episodes by the plugin's library
+    // index (nothing is fetched before the tab is opened)
+    function statsTabs(page, person) {
+        var content = page.querySelector('#childrenContent');
+        if (!content) { return; }
+        var works = content.closest('[id$="Collapsible"]') || content;
+        var tabs = counted(page, el('div', NS + 'stats-tabs'));
+        var panel = counted(page, el('div', NS + 'stats'));
+        var asked = false;
+        tabs.setAttribute('role', 'tablist');
+        var buttons = ['Filmographie', 'Statistiques'].map(function (label, i) {
+            var b = tabs.appendChild(el('button', null, label));
+            b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === 0));
+            b.addEventListener('click', function () {
+                page.classList.toggle(NS + 'stats-on', i === 1);
+                buttons.forEach(function (other, k) { other.setAttribute('aria-selected', String(k === i)); });
+                if (i === 1 && !asked) {
+                    asked = true;
+                    panel.replaceChildren(el('p', NS + 'stats-note', 'Chargement…'));
+                    stats(panel, person).catch(function (e) {
+                        asked = false;
+                        panel.replaceChildren(el('p', NS + 'stats-note', 'Les statistiques n’ont pas pu être calculées.'));
+                        warn('person statistics', e);
+                    });
+                }
+            });
+            return b;
+        });
+        works.parentNode.insertBefore(tabs, works);
+        works.parentNode.insertBefore(panel, works.nextSibling);
+    }
+    function ask(more, person) {
+        var c = client();
+        var body = Object.assign({ Type: 'Episode', Filters: { people: [person.Name] } }, more);
+        return c.ajax({ type: 'POST', url: c.getUrl('CustomMetadata/Index'), data: JSON.stringify(body), contentType: 'application/json', dataType: 'json' });
+    }
+    function plainText(value) { return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase(); }
+    function plural(n, one, many) { return n > 1 ? many : one; }
+    // a link to the person's episodes, narrowed by one more filter
+    function narrowed(person, facet, value, cls) {
+        var c = client(), a = el('a', cls);
+        a.href = '#/list?personId=' + person.Id + '&type=Episode' + (c.serverId ? '&serverId=' + c.serverId() : '');
+        a.addEventListener('click', function () { window.__pjIxPreset = { id: person.Id, k: facet, v: value }; });
+        return a;
+    }
+    function block(parent, title, hint) {
+        var section = parent.appendChild(el('section'));
+        var h2 = section.appendChild(el('h2', null, title));
+        if (hint) { h2.appendChild(el('small', null, hint)); }
+        return section;
+    }
+    // horizontal bars: the count, and its share of the episodes
+    function bars(section, person, facet, values, total) {
+        var list = section.appendChild(el('div', NS + 'stats-bars'));
+        var max = Math.max.apply(null, values.map(function (v) { return v.Count; }));
+        values.forEach(function (v) {
+            var share = Math.round(100 * v.Count / total) + ' %';
+            var a = list.appendChild(narrowed(person, facet, v.Value));
+            a.title = v.Value + ' : ' + nf(v.Count) + ' ' + plural(v.Count, 'épisode', 'épisodes') + ' (' + share + ')';
+            a.appendChild(el('span', null, v.Value));
+            a.appendChild(el('span', NS + 'stats-track')).appendChild(el('i')).style.width = (100 * v.Count / max) + '%';
+            a.appendChild(el('em', null, nf(v.Count))).appendChild(el('small', null, share));
+        });
+    }
+    // columns over consecutive numbers (years, ages): a number without episodes keeps its place
+    function columns(section, values, label, link) {
+        var by = {};
+        values.forEach(function (v) { by[v.Value] = v.Count; });
+        var keys = values.map(function (v) { return Number(v.Value); });
+        var from = Math.min.apply(null, keys), to = Math.max.apply(null, keys), max = Math.max.apply(null, values.map(function (v) { return v.Count; }));
+        var box = section.appendChild(el('div', NS + 'stats-columns' + (to - from > 7 ? ' ' + NS + 'stats-many' : '')));
+        for (var n = Math.max(from, to - 59); n <= to; n++) {
+            var count = by[n] || 0;
+            var col = box.appendChild(link && count ? link(String(n)) : el('div'));
+            col.title = label(n) + ' : ' + nf(count) + ' ' + plural(count, 'épisode', 'épisodes');
+            col.setAttribute('aria-label', col.title);
+            var plot = col.appendChild(el('span'));
+            if (count) {
+                plot.appendChild(el('em', null, nf(count)));
+                plot.appendChild(el('i')).style.height = (100 * count / max) + '%';
+            }
+            col.appendChild(el('b', null, String(n)));
+        }
+    }
+    function stats(panel, person) {
+        var born = day(person.PremiereDate);
+        var counts = ask({ Summary: true, BirthDate: born ? born.toISOString().slice(0, 10) : null, Facets: ['genres', 'tags', 'studios', 'years', 'state', 'ages'] }, person);
+        var cast = ask({ Facets: ['people'], FacetLimit: 7 }, person);
+        return Promise.all([counts, cast]).then(function (answers) {
+            if (!panel.isConnected) { return; }
+            var data = answers[0], facets = data.Facets, total = data.Total;
+            panel.replaceChildren();
+            if (!total) { panel.appendChild(el('p', NS + 'stats-note', 'Aucun épisode présent dans la médiathèque.')); return; }
+            var seen = facets.state.Values.reduce(function (n, v) { return v.Value === 'seen' ? v.Count : n; }, 0);
+            var released = facets.years.Values;
+            var tiles = panel.appendChild(el('div', NS + 'stats-tiles'));
+            var tile = function (value, label) {
+                var t = tiles.appendChild(el('div'));
+                t.appendChild(el('b', null, value));
+                t.appendChild(el('span', null, label));
+            };
+            tile(nf(total), plural(total, 'épisode', 'épisodes'));
+            tile(nf(data.SeriesCount), plural(data.SeriesCount, 'série', 'séries'));
+            if (released.length) {
+                var first = released[0].Value, last = released[released.length - 1].Value;
+                var span = Number(last) - Number(first) + 1;
+                tile(nf(span), span > 1 ? 'années, ' + first + ' à ' + last : 'année, ' + first);
+            }
+            tile(Math.round(100 * seen / total) + ' %', 'vus (' + nf(seen) + ' sur ' + nf(total) + ')');
+            if (data.Missing) { tile(nf(data.Missing), plural(data.Missing, 'manquant, non compté', 'manquants, non comptés')); }
+
+            // the tags that repeat a genre (copied there to be filtered on) would only say it twice
+            var genres = {};
+            facets.genres.Values.forEach(function (v) { genres[plainText(v.Value)] = true; });
+            var tags = facets.tags.Values.filter(function (v) { return !genres[plainText(v.Value)]; });
+
+            var lists = panel.appendChild(el('div', NS + 'stats-two'));
+            if (facets.genres.Values.length) {
+                var without = facets.genres.Without;
+                bars(block(lists, 'Genres', '% des ' + nf(total) + ' épisodes' + (without ? ', ' + nf(without) + ' sans genre' : '')), person, 'genres', facets.genres.Values.slice(0, 10), total);
+            }
+            if (tags.length) { bars(block(lists, 'Étiquettes', 'hors genres'), person, 'tags', tags.slice(0, 10), total); }
+            if (released.length) {
+                columns(block(panel, 'Épisodes par année'), released, function (n) { return String(n); }, function (v) { return narrowed(person, 'years', v); });
+            }
+            var others = answers[1].Facets.people.Values.filter(function (v) { return v.Value.toLowerCase() !== person.Name.toLowerCase(); }).slice(0, 6);
+            if (others.length) {
+                var faces = block(panel, 'Souvent avec').appendChild(el('div', NS + 'stats-faces'));
+                others.forEach(function (v) {
+                    var who = (answers[1].People || {})[v.Value];
+                    var a = faces.appendChild(el(who ? 'a' : 'div'));
+                    if (who) { a.href = detailsHref(who.Id); }
+                    var face = a.appendChild(el('i'));
+                    if (who && who.HasImage) { face.style.backgroundImage = 'url("' + client().getImageUrl(who.Id, { type: 'Primary', maxWidth: 200, quality: 90 }) + '")'; }
+                    else { face.textContent = v.Value.split(/\s+/).map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase(); }
+                    a.appendChild(el('span', null, v.Value));
+                    a.appendChild(el('small', null, nf(v.Count) + ' ép.'));
+                });
+            }
+            var more = panel.appendChild(el('div', NS + 'stats-two'));
+            if (facets.studios.Values.length) { bars(block(more, 'Studios'), person, 'studios', facets.studios.Values.slice(0, 8), total); }
+            if (facets.ages.Values.length) {
+                var undated = facets.ages.Without;
+                columns(block(more, 'Âge dans les épisodes', undated ? nf(undated) + ' sans date' : ''), facets.ages.Values, function (n) { return n + ' ans'; });
+            }
+            panel.appendChild(el('p', NS + 'stats-note', 'Un épisode peut avoir plusieurs genres : le total peut dépasser 100 %.'));
         });
     }
 
