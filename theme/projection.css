@@ -1491,7 +1491,7 @@ html.layout-desktop:has(.backgroundContainer.withBackdrop):not(.pj-noimage) .ite
 .pj-stats-bars em { text-align: right; font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pj-stats-bars em small { margin-left: .4rem; color: var(--pj-dim); }
 .pj-stats-columns { display: flex; gap: 2px; }
-.pj-stats-columns > * { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.pj-stats-columns > * { flex: 0 1 3.2rem; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .pj-stats-columns span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; height: 11rem; padding-top: 1.2rem; border-bottom: 1px solid var(--pj-line); }
 .pj-stats-columns em { font-style: normal; font-size: .75rem; line-height: 1.4; color: var(--pj-text-2); }
 .pj-stats-columns i { flex: none; width: calc(100% - 6px); max-width: 2.6rem; border-radius: 4px 4px 0 0; background: var(--pj-amber); }
