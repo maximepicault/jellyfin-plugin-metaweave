@@ -463,9 +463,33 @@
         #CustomMetadataConfigPage .cm-ltab:focus-visible { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
         #CustomMetadataConfigPage #localDetail[data-ltab="info"] [data-lpanel]:not([data-lpanel="info"]),
         #CustomMetadataConfigPage #localDetail[data-ltab="images"] [data-lpanel]:not([data-lpanel="images"]),
-        #CustomMetadataConfigPage #localDetail[data-ltab="cast"] [data-lpanel]:not([data-lpanel="cast"]) { display: none; }
+        #CustomMetadataConfigPage #localDetail[data-ltab="cast"] [data-lpanel]:not([data-lpanel="cast"]),
+        #CustomMetadataConfigPage #localDetail[data-ltab="episodes"] [data-lpanel]:not([data-lpanel="episodes"]) { display: none; }
+        /* Episode table of a season, and the navigation above an episode's form */
+        #CustomMetadataConfigPage .cm-ep-bar, #CustomMetadataConfigPage .cm-ep-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        #CustomMetadataConfigPage .cm-ep-bar input { flex: 1 1 180px; max-width: 320px; height: 38px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 4px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; }
+        #CustomMetadataConfigPage .cm-ep-bar input:focus { outline: none; border-color: var(--cm-accent); }
+        #CustomMetadataConfigPage .cm-ep-space { flex: 1; }
+        #CustomMetadataConfigPage .cm-ep-bar button[is="emby-button"], #CustomMetadataConfigPage .cm-ep-nav button[is="emby-button"] { margin: 0; }
+        #CustomMetadataConfigPage .cm-ep-wrap { container-type: inline-size; }
+        #CustomMetadataConfigPage .cm-ep-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        #CustomMetadataConfigPage .cm-ep-table th, #CustomMetadataConfigPage .cm-ep-table td { padding: 5px 8px; border-bottom: 1px solid var(--cm-border); text-align: left; white-space: nowrap; }
+        #CustomMetadataConfigPage .cm-ep-table th { font-size: 12px; color: var(--cm-muted); }
+        #CustomMetadataConfigPage .cm-ep-table th button { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+        #CustomMetadataConfigPage .cm-ep-table tbody tr { cursor: pointer; }
+        #CustomMetadataConfigPage .cm-ep-table tbody tr:hover { background: rgba(255, 255, 255, 0.06); }
+        #CustomMetadataConfigPage .cm-ep-table td.cm-ep-title { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+        #CustomMetadataConfigPage .cm-ep-title button { padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        #CustomMetadataConfigPage .cm-ep-title .untitled { font-style: italic; color: var(--cm-muted); }
+        #CustomMetadataConfigPage .cm-ep-thumb { display: block; width: 56px; height: 32px; border-radius: 3px; object-fit: cover; }
+        #CustomMetadataConfigPage .cm-ep-thumb.none { border: 1px dashed rgba(255, 255, 255, 0.3); box-sizing: border-box; }
+        #CustomMetadataConfigPage .cm-ep-warn { color: #ffc400; font-size: 13px; }
+        @container (max-width: 620px) { #CustomMetadataConfigPage .cm-ep-long { display: none; } }
+        @container (max-width: 440px) { #CustomMetadataConfigPage .cm-ep-opt { display: none; } #CustomMetadataConfigPage .cm-ep-table td.cm-ep-warn { white-space: normal; } }
         #CustomMetadataConfigPage .cm-local { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 20px; align-items: start; }
         @container (max-width: 900px) { #CustomMetadataConfigPage .cm-local { grid-template-columns: minmax(0, 1fr); } }
+        /* The series tree only holds series and seasons: it leaves the room to the table */
+        @container (min-width: 901px) { #CustomMetadataConfigPage .cm-local[data-mode="series"] { grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); } }
         /* The tree stays visible while a long form is scrolled (only when it sits next to it) */
         @container (min-width: 901px) { #CustomMetadataConfigPage .cm-tree { position: sticky; top: 72px; } }
         #CustomMetadataConfigPage .cm-tree { padding: 8px; border: 1px solid var(--cm-border); border-radius: 10px; background: var(--cm-surface-2); max-height: 72vh; overflow: auto; }
@@ -474,6 +498,8 @@
             #CustomMetadataConfigPage .cm-local[data-mode="albums"] { grid-template-columns: minmax(0, 1fr); }
             #CustomMetadataConfigPage .cm-local[data-mode="albums"] .cm-tree { position: static; max-height: 240px; }
         }
+        @container (max-width: 900px) { #CustomMetadataConfigPage .cm-local[data-mode="series"] .cm-tree { max-height: 240px; } }
+        #CustomMetadataConfigPage .cm-t-gap { flex-shrink: 0; width: 30px; }
         #CustomMetadataConfigPage .cm-tree ul { list-style: none; margin: 0; padding: 0; }
         #CustomMetadataConfigPage .cm-tree ul ul { margin-left: 16px; padding-left: 4px; border-left: 1px solid var(--cm-border); }
         #CustomMetadataConfigPage .cm-t-row { display: flex; align-items: center; }
@@ -3890,18 +3916,7 @@
                     if (open) {
                         html += '<ul>';
                         (s.Seasons || []).forEach(function(season) {
-                            var openSeason = !localCollapsed[nodeKey('season', season.Id)];
-                            html += '<li>' + treeRow(season, openSeason, 'saison', (season.Episodes || []).length + ' ép.');
-                            if (openSeason) {
-                                html += '<ul>';
-                                sortedEpisodes(season).forEach(function(e) {
-                                    html += '<li><div class="cm-t-row"><button type="button" class="cm-t-item" data-node="' + nodeKey('episode', e.Id) + '"' + (localSel === nodeKey('episode', e.Id) ? ' aria-current="true"' : '') + '>'
-                                        + '<span class="n num">' + escapeHtml(pad2(e.IndexNumber)) + '</span>'
-                                        + '<span class="t' + (e.Title ? '' : ' untitled') + '">' + escapeHtml(e.Title || 'Épisode sans titre') + '</span></button></div></li>';
-                                });
-                                html += '<li><button type="button" class="cm-t-add" data-add="episode" data-parent="' + nodeKey('season', season.Id) + '">＋ Épisode</button></li></ul>';
-                            }
-                            html += '</li>';
+                            html += '<li>' + treeRow(season, false, 'saison', (season.Episodes || []).length + ' ép.') + '</li>';
                         });
                         html += '<li><button type="button" class="cm-t-add" data-add="season" data-parent="' + nodeKey('series', s.Id) + '">＋ Saison</button></li></ul>';
                     }
@@ -3911,11 +3926,80 @@
                 tree.innerHTML = html;
             }
 
+            // Episodes are not in the tree (a long season made it unreadable): the season stays current while one of them is edited
             function treeRow(node, open, kindLabel, count) {
-                var key = nodeKey(kindLabel === 'série' ? 'series' : 'season', node.Id);
-                return '<div class="cm-t-row"><button type="button" class="cm-t-chev" data-toggle-node="' + key + '" aria-expanded="' + open + '" aria-label="' + (open ? 'Replier' : 'Déplier') + ' ' + kindLabel + ' ' + escapeHtml(node.Title || '') + '">' + (open ? '▾' : '▸') + '</button>'
-                    + '<button type="button" class="cm-t-item" data-node="' + key + '"' + (localSel === key ? ' aria-current="true"' : '') + '>'
-                    + '<span class="t' + (node.Title ? '' : ' untitled') + '">' + escapeHtml(node.Title || (kindLabel === 'série' ? 'Série sans titre' : 'Saison sans titre')) + '</span><span class="n">' + count + '</span></button></div>';
+                var isSeason = kindLabel === 'saison';
+                var key = nodeKey(isSeason ? 'season' : 'series', node.Id);
+                var hit = isSeason && localSel && String(localSel).charAt(0) === 'e' ? findNode(localSel) : null;
+                var current = localSel === key || !!(hit && hit.parent === node);
+                return '<div class="cm-t-row">' + (isSeason ? '<span class="cm-t-gap"></span>'
+                    : '<button type="button" class="cm-t-chev" data-toggle-node="' + key + '" aria-expanded="' + open + '" aria-label="' + (open ? 'Replier' : 'Déplier') + ' ' + kindLabel + ' ' + escapeHtml(node.Title || '') + '">' + (open ? '▾' : '▸') + '</button>')
+                    + '<button type="button" class="cm-t-item" data-node="' + key + '"' + (current ? ' aria-current="true"' : '') + '>'
+                    + '<span class="t' + (node.Title ? '' : ' untitled') + '">' + escapeHtml(node.Title || (isSeason ? 'Saison sans titre' : 'Série sans titre')) + '</span><span class="n">' + count + '</span></button></div>';
+            }
+
+            // ---- Episode table of a season ----
+            var epView = { season: '', query: '', missing: false, sort: 'IndexNumber', dir: 1 };
+
+            // What an episode still lacks (the « À compléter » filter and the last column)
+            function episodeGaps(e) {
+                var gaps = [];
+                if (!e.Title) { gaps.push('titre'); }
+                if (!episodeThumb(e)) { gaps.push('miniature'); }
+                if (!e.PremiereDate) { gaps.push('date'); }
+                return gaps;
+            }
+            function episodeThumb(e) {
+                var image = (e.Gallery || []).filter(function(g) { return g.Type === 'Thumb' || g.Type === 'Primary'; })[0];
+                return e.Thumb || (image ? image.Url : '');
+            }
+            function foldText(text) { return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+
+            function episodeRows(season) {
+                var query = foldText(epView.query).trim();
+                var list = sortedEpisodes(season).filter(function(e) {
+                    if (epView.missing && !episodeGaps(e).length) { return false; }
+                    return !query || foldText(e.Title).indexOf(query) >= 0 || String(e.IndexNumber) === query;
+                });
+                if (epView.sort !== 'IndexNumber') { list.sort(function(a, b) { return alpha(a[epView.sort] || '', b[epView.sort] || ''); }); }
+                if (epView.dir < 0) { list.reverse(); }
+                if (!list.length) {
+                    var why = !(season.Episodes || []).length ? 'Aucun épisode : ajoutez-en un, ou collez une liste de titres.' : 'Aucun épisode ne correspond. Effacez la recherche ou le filtre « À compléter ».';
+                    return '<tr class="cm-ep-none"><td colspan="6" class="cm-hint" style="white-space: normal;">' + why + '</td></tr>';
+                }
+                return list.map(function(e) {
+                    var key = nodeKey('episode', e.Id), src = imagePreviewUrl(episodeThumb(e)), gaps = episodeGaps(e);
+                    return '<tr data-node="' + key + '"><td>' + escapeHtml(pad2(e.IndexNumber)) + '</td>'
+                        + '<td class="cm-ep-opt">' + (src ? '<img class="cm-ep-thumb" alt="" loading="lazy" src="' + escapeHtml(src) + '" />' : '<span class="cm-ep-thumb none"></span>') + '</td>'
+                        + '<td class="cm-ep-title"><button type="button" class="' + (e.Title ? '' : 'untitled') + '">' + escapeHtml(e.Title || 'Épisode sans titre') + '</button></td>'
+                        + '<td class="cm-ep-opt">' + escapeHtml(e.PremiereDate || '—') + '</td><td class="cm-ep-long">' + escapeHtml(e.Duration || '—') + '</td>'
+                        + '<td class="cm-ep-warn">' + (gaps.length ? '⚠ ' + gaps.join(', ') : '') + '</td></tr>';
+                }).join('');
+            }
+
+            function episodeTable(season) {
+                var head = function(field, label, cls) {
+                    var on = epView.sort === field;
+                    return '<th class="' + (cls || '') + '"' + (on ? ' aria-sort="' + (epView.dir > 0 ? 'ascending' : 'descending') + '"' : '') + '><button type="button" data-ep-sort="' + field + '">' + label + (on ? (epView.dir > 0 ? ' ▴' : ' ▾') : '') + '</button></th>';
+                };
+                return '<div class="cm-ep-wrap" data-lpanel="episodes"><div class="cm-ep-bar">'
+                    + '<input type="search" id="lfEpSearch" aria-label="Rechercher un épisode" placeholder="Rechercher (titre ou numéro)" value="' + escapeHtml(epView.query) + '" />'
+                    + '<button type="button" class="cm-ltab" data-ep-missing aria-pressed="' + epView.missing + '"' + (epView.missing ? ' aria-selected="true"' : '') + '>⚠ À compléter</button><span class="cm-ep-space"></span>'
+                    + '<button is="emby-button" type="button" class="raised button-submit" data-add="episode" data-parent="' + nodeKey('season', season.Id) + '"><span>＋ Épisode</span></button>'
+                    + '<button is="emby-button" type="button" class="raised" data-ep-paste><span>Coller une liste</span></button></div>'
+                    + '<table class="cm-ep-table"><thead><tr>' + head('IndexNumber', 'N°') + '<th class="cm-ep-opt">Miniature</th>' + head('Title', 'Titre') + head('PremiereDate', 'Date', 'cm-ep-opt') + head('Duration', 'Durée', 'cm-ep-long') + '<th>Manque</th></tr></thead>'
+                    + '<tbody id="lfEpRows">' + episodeRows(season) + '</tbody></table></div>';
+            }
+
+            // Above an episode's form: back to the season, previous / next in number order, add another one
+            function episodeNav(hit) {
+                var list = sortedEpisodes(hit.parent), at = list.indexOf(hit.node), season = nodeKey('season', hit.parent.Id);
+                var step = function(i, label) {
+                    return '<button is="emby-button" type="button" class="raised"' + (list[i] ? ' data-node="' + nodeKey('episode', list[i].Id) + '"' : ' disabled') + '><span>' + label + '</span></button>';
+                };
+                return '<div class="cm-ep-nav"><button type="button" class="cm-linkbtn" data-node="' + season + '">← ' + escapeHtml(hit.parent.Title || 'Saison sans titre') + '</button><span class="cm-ep-space"></span>'
+                    + step(at - 1, '‹ Précédent') + '<span class="cm-hint" style="margin: 0;">' + (at + 1) + ' / ' + list.length + '</span>' + step(at + 1, 'Suivant ›')
+                    + '<button is="emby-button" type="button" class="raised" data-add="episode" data-parent="' + season + '"><span>＋ Épisode</span></button></div>';
             }
 
             // ---- Photo albums of a local source ----
@@ -4590,13 +4674,17 @@
                 var kindLabel = kind === 'series' ? 'Série' : (kind === 'season' ? 'Saison' : 'Épisode');
                 var where = kind === 'episode' ? 'du fichier de l\'épisode' : (kind === 'season' ? 'du dossier de la saison' : 'du dossier de la série');
                 // Sub-tabs: one long form became three short ones. Every block carries data-lpanel; CSS shows the current one.
-                var tabs = [['info', 'Informations', '']];
+                var tabs = [['info', kind === 'season' ? 'Fiche saison' : 'Informations', '']];
+                if (kind === 'season') {
+                    if (epView.season !== localSel) { epView = { season: localSel, query: '', missing: false, sort: 'IndexNumber', dir: 1 }; }
+                    tabs.push(['episodes', 'Épisodes', String((n.Episodes || []).length)]);
+                }
                 var imageCount = ['Poster', 'Backdrop', 'Logo', 'Banner', 'Thumb'].filter(function(f) { return !!n[f]; }).length + (n.Gallery || []).length;
                 tabs.push(['images', 'Images', imageCount ? String(imageCount) : '']);
                 if (kind === 'episode') { tabs.push(['cast', 'Distribution', (n.Cast || []).length ? String(n.Cast.length) : '']); }
                 if (!tabs.some(function(t) { return t[0] === localTab; })) { localTab = 'info'; }
                 box.setAttribute('data-ltab', localTab);
-                var html = '<div><div class="cm-kicker">' + kindLabel + '</div><h4>' + escapeHtml(n.Title || (kindLabel + ' sans titre')) + '</h4></div>'
+                var html = (kind === 'episode' ? episodeNav(hit) : '') + '<div><div class="cm-kicker">' + kindLabel + '</div><h4>' + escapeHtml(n.Title || (kindLabel + ' sans titre')) + '</h4></div>'
                     + '<div class="cm-ltabs" role="tablist" aria-label="Parties de la fiche">' + tabs.map(function(t) {
                         return '<button type="button" class="cm-ltab" role="tab" data-ltab-btn="' + t[0] + '" aria-selected="' + (t[0] === localTab ? 'true' : 'false') + '">' + t[1]
                             + (t[2] ? ' <span class="cm-badge">' + t[2] + '</span>' : '') + '</button>';
@@ -4651,7 +4739,8 @@
                 }
 
                 if (kind === 'season') {
-                    html += '<div class="cm-bulk" data-lpanel="info"><div><strong>Ajouter plusieurs épisodes</strong><div class="cm-hint">Un titre par ligne. Les numéros suivent les épisodes existants.</div></div>'
+                    html += episodeTable(n);
+                    html += '<div class="cm-bulk" id="lfBulkBox" data-lpanel="episodes"><div><strong>Ajouter plusieurs épisodes</strong><div class="cm-hint">Un titre par ligne. Les numéros suivent les épisodes existants.</div></div>'
                         + '<textarea id="lfBulk" rows="5" aria-label="Titres des épisodes à ajouter, un par ligne"></textarea>'
                         + '<button is="emby-button" type="button" class="raised" data-bulk="' + nodeKey(kind, n.Id) + '"><span>Ajouter ces épisodes</span></button></div>';
                 }
@@ -4679,11 +4768,13 @@
 
             function selectNode(key) {
                 // The sub-tab is kept between two elements of the same kind (episode to episode), not across kinds
-                if (!localSel || String(localSel).charAt(0) !== String(key).charAt(0)) { localTab = 'info'; }
+                var changedKind = !localSel || String(localSel).charAt(0) !== String(key).charAt(0);
+                if (changedKind) { localTab = 'info'; }
                 localSel = key;
                 // The parents of the chosen element are expanded
                 var hit = findNode(key);
                 if (hit && hit.kind === 'album') { hit.path.forEach(function(parent) { delete localCollapsed[nodeKey('album', parent.Id)]; }); }
+                if (changedKind && hit && hit.kind === 'season' && (hit.node.Episodes || []).length) { localTab = 'episodes'; }
                 if (hit && hit.kind === 'season') { delete localCollapsed[nodeKey('series', hit.parent.Id)]; }
                 if (hit && hit.kind === 'episode') { delete localCollapsed[nodeKey('season', hit.parent.Id)]; delete localCollapsed[nodeKey('series', hit.grand.Id)]; }
                 renderLocalTree();
@@ -4716,6 +4807,7 @@
                 }
                 markDirty();
                 selectNode(nodeKey(kind, node.Id));
+                if (localTab !== 'info') { localTab = 'info'; renderLocalDetail(); }
                 focusTitle();
             }
 
@@ -4841,6 +4933,8 @@
             qs('#localDetail').addEventListener('input', function(e) {
                 var f = e.target.getAttribute && e.target.getAttribute('data-f');
                 var hit = localSel ? findNode(localSel) : null;
+                // The search only redraws the rows, so the field keeps the focus
+                if (e.target.id === 'lfEpSearch' && hit) { epView.query = e.target.value; qs('#lfEpRows').innerHTML = episodeRows(hit.node); return; }
                 if (!f || !hit) { return; }
                 var value = e.target.value;
                 if (f === 'Tags' || f === 'Genres') { hit.node[f] = splitList(value); }
@@ -5395,6 +5489,16 @@
             function onLocalClick(e) {
                 var ltab = e.target.closest('[data-ltab-btn]');
                 if (ltab) { localTab = ltab.getAttribute('data-ltab-btn'); renderLocalDetail(); return; }
+                var epSort = e.target.closest('[data-ep-sort]');
+                if (epSort) {
+                    var by = epSort.getAttribute('data-ep-sort');
+                    epView.dir = epView.sort === by ? -epView.dir : 1;
+                    epView.sort = by;
+                    renderLocalDetail();
+                    return;
+                }
+                if (e.target.closest('[data-ep-missing]')) { epView.missing = !epView.missing; renderLocalDetail(); return; }
+                if (e.target.closest('[data-ep-paste]')) { qs('#lfBulk').focus(); qs('#lfBulkBox').scrollIntoView({ block: 'center' }); return; }
                 var target = e.target.closest('[data-node],[data-toggle-node],[data-add],[data-copy],[data-del],[data-bulk],[data-sync-episodes],[data-upload],[data-upload-video],[data-clear-video],[data-chip],[data-clear-img],[data-gal-sel],[data-gal-field],[data-gal-act],[data-gal-url],[data-gal-pick],[data-gal-pickdir],[data-gal-folders],[data-apply-images],[data-cast-remove],[data-cast-add],[data-cast-season],[data-ac-person],[data-photo],[data-photo-check],[data-photo-all],[data-photo-none],[data-photo-group],[data-group-cast-remove],[data-photos-read],[data-photo-add],[data-photo-remove]');
                 if (!target || !localContent) { return; }
                 if (target.hasAttribute('data-node')) { selectNode(target.getAttribute('data-node')); return; }

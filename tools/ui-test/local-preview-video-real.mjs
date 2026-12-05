@@ -131,7 +131,8 @@ try {
   await page.waitForSelector(`${C} #sourcesList .cm-card`, { state: 'visible', timeout: 120000 });
   await page.evaluate(() => { const c = Array.from(document.querySelectorAll('#CustomMetadataConfigPage .cm-card')).find(x => x.textContent.includes('Aperçus')); c.querySelector('.raised').click(); });
   await page.click(`${C} [data-go="content"]`);
-  await page.click(`${C} #localTree .cm-t-item:has-text("Épisode avec aperçu")`);
+  await page.click(`${C} #localTree [data-node^="n:"]`);
+  await page.click(`${C} #localDetail tr[data-node]:has-text("Épisode avec aperçu")`);
   await page.click(`${C} [data-ltab-btn="images"]`);
   await page.waitForSelector(`${C} .cm-vidprev video`, { state: 'visible' });
   check('editor: the uploaded video has a player', (await page.$eval(`${C} .cm-vidprev video`, v => v.getAttribute('src'))).includes(`/Video/${file}`));

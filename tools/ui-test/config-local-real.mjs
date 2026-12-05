@@ -47,11 +47,11 @@ try {
   // opens the local source (2nd « Locale » card)
   await evalJs(`(function(){var c=Array.from(document.querySelectorAll('${C} .cm-card')).find(function(x){return x.querySelector('.cm-kind');}); c.querySelector('.raised').click(); return true;})()`); await wait(900);
   await click(`${C} [data-go="content"]`); await wait(600);
-  const first = await evalJs(`(function(){var b=Array.from(document.querySelectorAll('${C} #localTree .cm-t-item')).find(function(x){return x.textContent.indexOf('Deuxième')>=0;}); if(!b) return false; b.click(); return true;})()`);
+  const first = await evalJs(`(function(){var n=document.querySelector('${C} #localTree [data-node^="n:"]'); n.click(); var t=document.querySelector('${C} [data-ltab-btn="episodes"]'); if(t) t.click(); var b=Array.from(document.querySelectorAll('${C} #lfEpRows tr[data-node]')).find(function(x){return x.textContent.indexOf('Deuxième')>=0;}); if(!b) return false; b.click(); return true;})()`);
   console.log('episode opened:', first); await wait(500);
   await shot('R3-editor-content-1440');
   // Upload of a real file from the browser (ApiClient.ajax with a Blob) on the « Quatrième » episode
-  await evalJs(`(function(){var b=Array.from(document.querySelectorAll('${C} #localTree .cm-t-item')).find(function(x){return x.textContent.indexOf('Quatrième')>=0;}); b.click(); return true;})()`); await wait(400);
+  await evalJs(`(function(){var n=document.querySelector('${C} #localTree [data-node^="n:"]'); n.click(); var t=document.querySelector('${C} [data-ltab-btn="episodes"]'); if(t) t.click(); var b=Array.from(document.querySelectorAll('${C} #lfEpRows tr[data-node]')).find(function(x){return x.textContent.indexOf('Quatrième')>=0;}); if(!b) return false; b.click(); return true;})()`); await wait(400);
   await evalJs(`(function(){var b=document.querySelector('${C} [data-clear-img="Thumb"]'); if(b) b.click(); return true;})()`); await wait(300);
   console.log('thumbnail removed before upload:', await evalJs(`document.querySelector('${C} #lf-Thumb').disabled === false && !document.querySelector('${C} .cm-imgprev img')`));
   const up = await evalJs(`(async function(){
@@ -68,10 +68,10 @@ try {
   await shot('R7-upload-1440');
   // a season's form (« Ajouter plusieurs épisodes » area)
   await evalJs(`(function(){var b=Array.from(document.querySelectorAll('${C} #localTree .cm-t-item')).find(function(x){return x.textContent.indexOf('Saison locale')>=0;}); b.click(); return true;})()`); await wait(500);
-  await evalJs(`document.querySelector('${C} #lfBulk').scrollIntoView({block:'center'}); true`); await wait(300);
+  await evalJs(`document.querySelector('${C} [data-ltab-btn="episodes"]').click(); document.querySelector('${C} #lfBulk').scrollIntoView({block:'center'}); true`); await wait(300);
   await shot('R6-season-bulk-1440');
   // Cast of an episode (real directory)
-  await evalJs(`(function(){var b=Array.from(document.querySelectorAll('${C} #localTree .cm-t-item')).find(function(x){return x.textContent.indexOf('Premier')>=0;}); b.click(); return true;})()`); await wait(900);
+  await evalJs(`(function(){var n=document.querySelector('${C} #localTree [data-node^="n:"]'); n.click(); var t=document.querySelector('${C} [data-ltab-btn="episodes"]'); if(t) t.click(); var b=Array.from(document.querySelectorAll('${C} #lfEpRows tr[data-node]')).find(function(x){return x.textContent.indexOf('Premier')>=0;}); if(!b) return false; b.click(); return true;})()`); await wait(900);
   await evalJs(`document.querySelector('${C} .cm-cast').scrollIntoView({block:'center'}); true`); await wait(400);
   console.log('distribution :', await evalJs(`Array.from(document.querySelectorAll('${C} .cm-cast-row')).map(function(r){return r.querySelector('.cm-cast-name').textContent+' / '+r.querySelector('.cm-cast-type').value;}).join(' | ')`));
   await shot('R8-cast-1440');

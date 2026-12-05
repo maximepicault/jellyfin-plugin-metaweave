@@ -120,7 +120,8 @@ try {
   // the local source: the field of the episode form
   await page.evaluate(() => { const c = Array.from(document.querySelectorAll('#CustomMetadataConfigPage .cm-card')).find(x => x.textContent.includes('Repères')); c.querySelector('.raised').click(); });
   await page.click(`${C} [data-go="content"]`);
-  await page.click(`${C} #localTree .cm-t-item:has-text("Épisode avec repères")`);
+  await page.click(`${C} #localTree [data-node^="n:"]`);
+  await page.click(`${C} #localDetail tr[data-node]:has-text("Épisode avec repères")`);
   check('editor: the episode form has its chapters, one per line', (await page.$eval(`${C} #lf-Chapters`, e => e.value)).split('\n').length === 4);
   await page.fill(`${C} #lf-Chapters`, '0:00 Nouveau départ\n90 Rebondissement');
   await page.$eval(`${C} #lf-Chapters`, e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400);

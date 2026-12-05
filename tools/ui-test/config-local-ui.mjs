@@ -94,6 +94,15 @@ const P = '#CustomMetadataConfigPage';
 const type = (sel, value) => ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); e.value=${JSON.stringify(value)}; e.dispatchEvent(new Event('input',{bubbles:true})); return true;})()`);
 const click = sel => ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true;})()`);
 const vis = sel => ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); return !!e && e.offsetParent!==null;})()`);
+// Episodes are not in the tree: open each season's table until the row is there ('' = the first episode found)
+const openEp = key => ev(`(function(){var row=function(){return document.querySelector(${JSON.stringify(key ? '#localDetail tr[data-node="' + key + '"]' : '#localDetail tr[data-node^="e:"]')});};
+  var seasons=Array.from(document.querySelectorAll('#localTree [data-node^="n:"]')).map(function(b){return b.getAttribute('data-node');});
+  for (var i=0;i<seasons.length && !row();i++) { document.querySelector('#localTree [data-node="'+seasons[i]+'"]').click(); var t=document.querySelector('[data-ltab-btn="episodes"]'); if(t) t.click(); }
+  if(!row()) return false; row().click(); return true;})()`);
+// The season's table, whatever sub-tab was open
+const openTable = async key => { await click(`#localTree [data-node="${key}"]`); await wait(150); await ltab('episodes'); await wait(150); };
+// Keys, titles and numbers of the table's rows
+const rows = (what) => ev(`Array.from(document.querySelectorAll('#lfEpRows tr[data-node]')).map(function(r){return ${what};}).join(' | ')`);
 // The element form has sub-tabs (Informations / Images / Distribution): open the one a check looks at
 const ltab = name => ev(`(function(){var b=document.querySelector('[data-ltab-btn="${name}"]'); if(b) b.click(); return !!b;})()`);
 
@@ -130,7 +139,7 @@ try {
   await type('#lf-Title', 'Ma série');
   await click('#localTree [data-add="season"]'); await wait(200);
   await type('#lf-Title', 'Saison 1');
-  await click('#localTree [data-add="episode"]'); await wait(200);
+  await click('#localDetail [data-add="episode"]'); await wait(200);
   await type('#lf-Title', 'Le pilote'); await type('#lf-Duration', '24:30'); await type('#lf-Thumb', 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'); await ev(`(function(){var n=document.querySelector('#lf-Tags'); n.value='a, b, A'; n.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})); return true;})()`);
   // image: web address (preview), then uploaded file (replaces the address), then "Retirer"
   await ev(`document.querySelector('#lf-Thumb').dispatchEvent(new Event('change',{bubbles:true})); true`); await wait(200);
@@ -265,22 +274,40 @@ try {
   await click('[data-gal-act="default"]'); await wait(250);
   check('backdrops: it moved to the head (rank 1)', (await ev(`document.querySelector('#lfGallery .cm-gal-selected .cm-gal-badge').textContent`)) === 'Diaporama · 1');
   await shot('L3d-gallery-folders-1440');
-  await click('#localTree [data-node^="e:"]'); await wait(300);
+  await openEp(''); await wait(300);
   await click('[data-clear-img="Thumb"]'); await wait(200);
   check('image: "Retirer" empties the field', (await ev(`document.querySelector('#lf-Thumb').value`)) === '' && !(await vis('[data-clear-img="Thumb"]')));
   await ev(`(function(){var dt=new DataTransfer(); dt.items.add(new File([new Uint8Array([255,216,255,224,0,16,74,70,73,70,0,1])],'b.jpg',{type:'image/jpeg'})); var i=document.querySelector('[data-file="Thumb"]'); i.files=dt.files; i.dispatchEvent(new Event('change',{bubbles:true})); return true;})()`); await wait(400);
-  const epId = await ev(`document.querySelector('#localTree [aria-current="true"]').getAttribute('data-node')`);
+  const epId = 'e:' + await ev(`document.querySelector('#lf-NodeId').value`);
+  check('tree: no episode in it, the season of the edited one stays current', (await ev(`document.querySelectorAll('#localTree [data-node^="e:"]').length`)) === 0 && (await ev(`document.querySelector('#localTree [aria-current="true"]').getAttribute('data-node')`)).startsWith('n:'));
   check('episode: {loc-id} tag shown', (await ev(`document.querySelector('#lfTag').textContent`)) === '{loc-' + epId.slice(2) + '}');
   check('episode: number 1 assigned', (await ev(`document.querySelector('#lf-IndexNumber').value`)) === '1');
   // saison : ajout en lot
-  const seasonId = await ev(`document.querySelector('#localTree ul ul > li > .cm-t-row .cm-t-item').getAttribute('data-node')`);
-  await click(`#localTree [data-node="${seasonId}"]`); await wait(200);
+  const seasonId = await ev(`document.querySelector('#localTree [data-node^="n:"]').getAttribute('data-node')`);
+  await openTable(seasonId);
   await type('#lfBulk', 'Deuxième\n\n  Troisième  \nQuatrième');
   await click(`#localDetail [data-bulk="${seasonId}"]`); await wait(300);
-  const labels = await ev(`Array.from(document.querySelectorAll('#localTree .cm-t-item .t')).map(function(s){return s.textContent;}).join(' | ')`);
-  check('bulk add: 3 episodes (empty lines ignored)', labels === 'Ma série | Saison 1 | Le pilote | Deuxième | Troisième | Quatrième', labels);
-  const nums = await ev(`Array.from(document.querySelectorAll('#localTree .cm-t-item .n.num')).map(function(s){return s.textContent;}).join(',')`);
-  check('bulk add: numbers 01..04', nums === '01,02,03,04', nums);
+  const labels = await rows(`r.querySelector('.cm-ep-title').textContent`);
+  check('bulk add: 3 episodes (empty lines ignored)', labels === 'Le pilote | Deuxième | Troisième | Quatrième', labels);
+  const nums = await rows(`r.cells[0].textContent`);
+  check('bulk add: numbers 01..04', nums === '01 | 02 | 03 | 04', nums);
+  check('table: the missing information is named', (await rows(`r.querySelector('.cm-ep-warn').textContent`)).includes('miniature, date'));
+  await type('#lfEpSearch', 'troisieme'); await wait(100);
+  check('table: the search ignores accents and keeps its field', (await rows(`r.querySelector('.cm-ep-title').textContent`)) === 'Troisième' && (await ev(`!!document.querySelector('#lfEpSearch')`)));
+  await type('#lfEpSearch', 'zzz');
+  check('table: a message when nothing matches', (await ev(`document.querySelector('#lfEpRows').textContent`)).includes('Aucun épisode ne correspond'));
+  await type('#lfEpSearch', '');
+  await click('[data-ep-sort="Title"]'); await wait(100);
+  check('table: sort by title', (await rows(`r.querySelector('.cm-ep-title').textContent`)) === 'Deuxième | Le pilote | Quatrième | Troisième');
+  await click('[data-ep-sort="IndexNumber"]'); await wait(100);
+  await openEp(epId);
+  await click('.cm-ep-nav [data-node]:not(.cm-linkbtn):not([data-add])'); await wait(150);
+  check('episode: "Suivant" goes to the next number', (await ev(`document.querySelector('#lf-Title').value`)) === 'Deuxième');
+  await shot('L3d-episode-nav-1440');
+  await click('.cm-ep-nav .cm-linkbtn'); await wait(150);
+  check('episode: the back link returns to the table', await vis('#lfEpRows'));
+  await shot('L3e-table-1440');
+  await ltab('info');
   // The id of a series/season can be changed; "prefix-id" is the tag of an API element that it overrides
   await click(`#localTree [data-node="${seasonId}"]`); await wait(200);
   const setId = v => ev(`(function(){var e=document.querySelector('#lf-NodeId'); e.value=${JSON.stringify(v)}; e.dispatchEvent(new Event('change',{bubbles:true})); return true;})()`);
@@ -291,23 +318,23 @@ try {
   // Synchronise the episode list of the API season (button): add the missing ones, complete empty fields, never overwrite
   check('sync: button offered on a season with a "prefix-id" id', await vis('[data-sync-episodes]'));
   await click('[data-sync-episodes]'); await wait(300);
-  check('sync: 3 API episodes added with their API tag as id', (await ev(`Array.from(document.querySelectorAll('#localTree .cm-t-item')).filter(function(b){return /^e:dm-e/.test(b.getAttribute('data-node'));}).length`)) === 3);
+  check('sync: 3 API episodes added with their API tag as id', (await ev(`document.querySelectorAll('#lfEpRows tr[data-node^="e:dm-e"]').length`)) === 3);
   check('sync: message says what was done', (await ev(`document.querySelector('#lfSyncMsg').textContent`)).includes('3 ajoutés'));
-  await click('#localTree [data-node="e:dm-e1"]'); await wait(200);
+  await openEp('e:dm-e1'); await wait(200);
   check('sync: imported episode shows the API tag and its data', (await ev(`document.querySelector('#lfTag').textContent`)) === '{dm-e1}' && (await ev(`document.querySelector('#lf-Title').value`)) === 'API 1' && (await ev(`document.querySelector('#lf-Duration').value`)) === '24:30');
   await type('#lf-Title', 'Mon titre');
   await click('#localTree [data-node="n:dm-123"]'); await wait(200);
   await click('[data-sync-episodes]:not([data-overwrite])'); await wait(300);
   check('sync again: nothing added, one episode updated, one with a kept change', (await ev(`document.querySelector('#lfSyncMsg').textContent`)).includes('0 ajouté') && (await ev(`document.querySelector('#lfSyncMsg').textContent`)).includes('1 mis à jour') && (await ev(`document.querySelector('#lfSyncMsg').textContent`)).includes('1 avec des champs modifiés'));
-  await click('#localTree [data-node="e:dm-e1"]'); await wait(200);
+  await openEp('e:dm-e1'); await wait(200);
   check('sync again: the title I typed is kept', (await ev(`document.querySelector('#lf-Title').value`)) === 'Mon titre');
-  await click('#localTree [data-node="e:dm-e2"]'); await wait(200);
+  await openEp('e:dm-e2'); await wait(200);
   check('sync again: an untouched field follows the API (title changed there)', (await ev(`document.querySelector('#lf-Title').value`)) === 'API 2 bis');
   await click('#localTree [data-node="n:dm-123"]'); await wait(200);
   await click('[data-overwrite]'); await wait(300);
-  await click('#localTree [data-node="e:dm-e1"]'); await wait(200);
+  await openEp('e:dm-e1'); await wait(200);
   check('"Remettre les valeurs de l\'API" discards what I typed', (await ev(`document.querySelector('#lf-Title').value`)) === 'API 1');
-  for (const n of [1, 2, 3]) { await click(`#localTree [data-node="e:dm-e${n}"]`); await wait(150); await click(`#localDetail [data-del="e:dm-e${n}"]`); await wait(200); }
+  for (const n of [1, 2, 3]) { await openEp(`e:dm-e${n}`); await wait(150); await click(`#localDetail [data-del="e:dm-e${n}"]`); await wait(200); }
   await click('#localTree [data-node="n:dm-123"]'); await wait(200);
   await setId('not valid!'); await wait(200);
   check('id: an invalid id is refused with a message under the field and the id is kept', (await ev(`document.querySelector('#lfIdMsg').textContent`)).includes('refusé') && (await ev(`document.querySelector('#lf-NodeId').value`)) === 'dm-123');
@@ -317,14 +344,16 @@ try {
   check('id: an API-style id with several hyphens is accepted and tagged with the source prefix', (await ev(`document.querySelector('#lf-NodeId').value`)) === '3f2a-91bc-77' && (await ev(`document.querySelector('#lfTag').textContent`)) === '{loc-3f2a-91bc-77}', await ev(`document.querySelector('#lfTag').textContent`));
   await setId(seasonId.slice(2)); await wait(200);
   check('id: renamed back, the tag is the source\'s again', (await ev(`document.querySelector('#lfTag').textContent`)) === '{loc-' + seasonId.slice(2) + '}');
-  await click(`#localTree [data-node="${epId}"]`); await wait(200);
+  await openEp(epId); await wait(200);
   check('episode id: the field is offered on an episode', await vis('#lf-NodeId'));
   const epOld = epId.slice(2);
   await setId('ep-renomme'); await wait(200);
-  check('episode id: renamed (tag, selection in the tree)', (await ev(`document.querySelector('#lfTag').textContent`)) === '{loc-ep-renomme}' && (await ev(`document.querySelector('#localTree [aria-current="true"]').getAttribute('data-node')`)) === 'e:ep-renomme');
+  check('episode id: renamed (tag, selection in the tree)', (await ev(`document.querySelector('#lfTag').textContent`)) === '{loc-ep-renomme}' && (await ev(`'e:'+document.querySelector('#lf-NodeId').value`)) === 'e:ep-renomme');
   await click(`#localTree [data-node="n:${seasonId.slice(2)}"]`); await wait(150);
-  await click(`#localTree [data-node="e:ep-renomme"]`); await wait(150);
-  const otherEp = await ev(`(function(){var r=Array.from(document.querySelectorAll('#localTree [data-node^="e:"]')).map(function(x){return x.getAttribute('data-node');}).filter(function(k){return k!=='e:ep-renomme';}); return r[0]||'';})()`);
+  await openEp('e:ep-renomme'); await wait(150);
+  await openTable(seasonId);
+  const otherEp = await ev(`Array.from(document.querySelectorAll('#lfEpRows tr[data-node]')).map(function(x){return x.getAttribute('data-node');}).filter(function(k){return k!=='e:ep-renomme';})[0]||''`);
+  await openEp('e:ep-renomme');
   if (otherEp) {
     await setId(otherEp.slice(2)); await wait(200);
     check('episode id: an id already used by another episode is refused, the id is kept', (await ev(`document.querySelector('#lfIdMsg').textContent`)).includes('refusé') && (await ev(`document.querySelector('#lf-NodeId').value`)) === 'ep-renomme');
@@ -334,7 +363,7 @@ try {
   await setId(epOld); await wait(200);
   check('episode id: renamed back', (await ev(`document.querySelector('#lfTag').textContent`)) === '{loc-' + epOld + '}');
   // Series id: changed, shown in the tag, kept after saving
-  const seriesNode = await ev(`document.querySelector('#localTree > ul > li > .cm-t-row .cm-t-item').getAttribute('data-node')`);
+  const seriesNode = await ev(`document.querySelector('#localTree [data-node^="s:"]').getAttribute('data-node')`);
   await click(`#localTree [data-node="${seriesNode}"]`); await wait(200);
   check('series id: the field is offered on a series', await vis('#lf-NodeId'));
   await setId('ser1'); await wait(200);
@@ -344,9 +373,9 @@ try {
   await setId('ser1'); await wait(200);
   check('id: a season may carry the same id as its series', (await ev(`document.querySelector('#lf-NodeId').value`)) === 'ser1' && !(await ev(`document.querySelector('#lfIdMsg').textContent`)));
   check('id: both are still there and told apart in the tree', (await ev(`document.querySelectorAll('#localTree .cm-t-item[data-node="s:ser1"], #localTree .cm-t-item[data-node="n:ser1"]').length`)) === 2);
-  check('id: the season keeps its own form (not the series\')', (await ev(`document.querySelector('#lfTag').textContent`)) === '{loc-ser1}' && (await vis('[data-bulk]')));
+  check('id: the season keeps its own form (not the series\')', (await ev(`document.querySelector('#lfTag').textContent`)) === '{loc-ser1}' && (await ev(`!!document.querySelector('[data-bulk]')`)));
   await click('#localTree [data-node="s:ser1"]'); await wait(200);
-  check('id: selecting the series shows the series, not the season', !(await vis('[data-bulk]')));
+  check('id: selecting the series shows the series, not the season', !(await ev(`!!document.querySelector('[data-bulk]')`)));
   await setId('ser1'); await wait(200);
   await click('#localTree [data-node="n:ser1"]'); await wait(200);
   await setId(seasonId.slice(2)); await wait(200);
@@ -356,7 +385,7 @@ try {
   check('id: an id already used at the same level is refused', (await ev(`document.querySelector('#lfIdMsg').textContent`)).includes('déjà utilisé'));
   await click('#localDetail [data-del]'); await wait(250);
   check('Contenu section counter', (await ev(`document.querySelector('[data-count-for="content"]').textContent`)) === '4 épisodes');
-  await click(`#localTree [data-node="${epId}"]`); await wait(200);
+  await openEp(epId); await wait(200);
   await shot('L4-content-1440');
 
   // 3b. Cast: people of the directory, role, type, "whole season"
@@ -392,11 +421,11 @@ try {
   // casting disabled in the settings: the cast block says so
   check('cast: no warning when casting is on', !(await vis('.cm-cast-msg[role="alert"]')));
   await ev(`document.querySelector('#CustomMetadataConfigPage').setAttribute('data-casting','off'); true`);
-  await click(`#localTree [data-node="${seasonId}"]`); await wait(150); await click(`#localTree [data-node="${epId}"]`); await wait(250);
+  await click(`#localTree [data-node="${seasonId}"]`); await wait(150); await openEp(epId); await wait(250);
   await ltab('cast');
   check('cast: warning when casting is off', (await vis('.cm-cast-msg[role="alert"]')) && (await ev(`document.querySelector('.cm-cast-msg[role="alert"]').textContent`)).includes('Importer le casting'));
   await ev(`document.querySelector('#CustomMetadataConfigPage').setAttribute('data-casting','on'); true`);
-  await click(`#localTree [data-node="${seasonId}"]`); await wait(150); await click(`#localTree [data-node="${epId}"]`); await wait(250);
+  await click(`#localTree [data-node="${seasonId}"]`); await wait(150); await openEp(epId); await wait(250);
   await click('[data-cast-season]'); await wait(200);
   check('cast: applied to the whole season', (await ev(`document.querySelector('#lfCastMsg').textContent`)).startsWith('6 ajout'));
 
@@ -440,12 +469,14 @@ try {
 
   // 6. Reopening: the content is reloaded, deleting an episode, saving
   await ev(`document.querySelectorAll("#sourcesList article.cm-card")[2-1].querySelector(".raised").click(); true`); await wait(500);
-  check('reopening: local type and content reloaded', (await ev(`document.querySelector('#editorView').getAttribute('data-source-type')`)) === 'local' && (await ev(`document.querySelectorAll('#localTree .cm-t-item').length`)) === 6);
+  check('reopening: local type and content reloaded', (await ev(`document.querySelector('#editorView').getAttribute('data-source-type')`)) === 'local' && (await ev(`document.querySelectorAll('#localTree .cm-t-item').length`)) === 2);
   await click(`${P} [data-go="content"]`); await wait(200);
-  const quatriemeId = await ev(`Array.from(document.querySelectorAll('#localTree .cm-t-item')).find(function(b){return b.textContent.indexOf('Quatrième')>=0;}).getAttribute('data-node')`);
-  await click(`#localTree [data-node="${quatriemeId}"]`); await wait(150);
+  await openTable(seasonId);
+  const quatriemeId = await ev(`Array.from(document.querySelectorAll('#lfEpRows tr[data-node]')).find(function(b){return b.textContent.indexOf('Quatrième')>=0;}).getAttribute('data-node')`);
+  await openEp(quatriemeId); await wait(150);
   await click(`#localDetail [data-del="${quatriemeId}"]`); await wait(250);
-  check('deleting an episode', (await ev(`document.querySelectorAll('#localTree .cm-t-item').length`)) === 5);
+  await openTable(seasonId);
+  check('deleting an episode', (await ev(`document.querySelectorAll('#lfEpRows tr[data-node]').length`)) === 3);
   await click('#btnSaveQuit'); await wait(600);
   const after = JSON.parse(await ev(`JSON.stringify(__mock.local)`));
   const key = Object.keys(after)[0];
@@ -455,10 +486,14 @@ try {
   await size(390, 900, true);
   await ev(`document.querySelectorAll("#sourcesList article.cm-card")[2-1].querySelector(".raised").click(); true`); await wait(400);
   await click(`${P} [data-go="content"]`); await wait(200);
-  await click(`#localTree [data-node="${epId}"]`); await wait(300);
+  await openEp(epId); await wait(300);
   const overflow = await ev(`document.documentElement.scrollWidth > window.innerWidth + 2`);
   check('mobile: no horizontal scroll', !overflow);
   await shot('L6-content-mobile');
+  await openTable(seasonId);
+  check('mobile: the table fits, no horizontal scroll', !(await ev(`document.documentElement.scrollWidth > window.innerWidth + 2`)));
+  await ev(`document.querySelector('#lfEpRows').scrollIntoView({block:'center'}); true`);
+  await shot('L6b-table-mobile');
   await size(1440, 1000);
 
   // 8. Deleting the source: also deletes its content
