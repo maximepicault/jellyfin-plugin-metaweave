@@ -221,6 +221,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                     Name = metadata.Title,
                     Overview = metadata.Overview,
                     PremiereDate = metadata.PremiereDate,
+                    // Jellyfin only derives the year from the date at a later refresh
+                    ProductionYear = metadata.PremiereDate?.Year,
                     CommunityRating = metadata.CommunityRating
                 };
 

@@ -6,6 +6,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
+- Fix: a newly added episode had a release date but no year, so it was missing from « Épisodes par année » and the year filters until its metadata was refreshed.
 - Fix: the person statistics are counted again each time the tab is opened or the page comes back, instead of keeping the first result.
 - **Person statistics** (Projection theme, script improvements on): a « Statistiques » tab beside the filmography counts the person's episodes: genres, tags (without those that repeat a genre), episodes per year (or month by month) and per age, studios and the people most often there. A bar opens the matching filtered list.
 - **Intros: cuts are queued.** Asking for a cut while another runs no longer fails: it waits its turn (« En file n° N » on the episode's line, a « File d'attente » list in « Fichiers coupés », « Retirer de la file »). One cut at a time, kept across a server restart; a file changed since the request is left alone and the next cut goes on. The filter « À valider » is now « Coupes » (queued, running and to validate).

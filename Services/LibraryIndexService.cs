@@ -316,7 +316,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 SeasonNumber = r.ParentIndexNumber,
                 Premiere = r.PremiereDate,
                 Created = r.DateCreated,
-                Year = r.ProductionYear,
+                // a freshly added episode may have its date but no year yet
+                Year = r.ProductionYear ?? r.PremiereDate?.Year,
                 IsVirtual = r.IsVirtualItem,
                 Rating = r.CommunityRating,
                 Ticks = r.RunTimeTicks ?? 0,
