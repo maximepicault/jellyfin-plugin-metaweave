@@ -6,6 +6,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
+- **Local sources: title case.** A source setting (« Casse des titres ») converts a title typed entirely in capitals when leaving the field or pasting a list; buttons under the title force a style, and « Corriger la casse des titres… » fixes a season's existing titles with a preview.
 - **Local sources: episodes in a table.** The content tree now stops at the seasons, so long seasons stay readable. A season has an « Épisodes » tab (search, sort, « À compléter » filter, paste a list) and an episode's form has previous / next, back to the season and « ＋ Épisode ». The list has a large view (default): one summary card per episode (thumbnail, date, chapters, tag, overview, genres and tags, people with their photo, private note), the whole width with a series / season selector in place of the tree, sort by number, title, date, duration or last added, and the episodes just added or changed are highlighted; « Grille » shows several cards per row and « Compact » brings back the dense rows.
 - Fix: a newly added episode had a release date but no year, so it was missing from « Épisodes par année » and the year filters until its metadata was refreshed.
 - Fix: the person statistics are counted again each time the tab is opened or the page comes back, instead of keeping the first result.

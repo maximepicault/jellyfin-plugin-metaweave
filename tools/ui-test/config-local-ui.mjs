@@ -448,6 +448,34 @@ try {
   await ltab('info');
   check('cards: the tree comes back on the other sub-tabs', await vis('#localTree'));
 
+  // Title case: setting of the source, buttons, paste preview, batch on the season
+  const fire = (sel, value, type) => ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); e.value=${JSON.stringify(value)}; e.dispatchEvent(new Event('${type}',{bubbles:true})); return true;})()`);
+  const val = sel => ev(`document.querySelector('${sel}').value`);
+  await ev(`document.querySelector('#srcTitleCase').value='words'; true`);
+  await openEp(epId);
+  const typedTitle = await val('#lf-Title');
+  await fire('#lf-Title', "L'ÉQUIPE DE SAINT-MALO, PARTIE II", 'change');
+  check('case: a title in capitals is converted on leaving the field', (await val('#lf-Title')) === "L'Équipe De Saint-Malo, Partie II", await val('#lf-Title'));
+  await click('[data-case-undo]');
+  check('case: "Annuler" gives back what was typed', (await val('#lf-Title')) === "L'ÉQUIPE DE SAINT-MALO, PARTIE II");
+  await fire('#lf-Title', 'Retour de la NASA', 'change');
+  check('case: a title written by hand is left alone', (await val('#lf-Title')) === 'Retour de la NASA');
+  await click('[data-case="upper"]');
+  check('case: the buttons force a style', (await val('#lf-Title')) === 'RETOUR DE LA NASA');
+  await shot('L3h-case-title-1440');
+  await openTable(seasonId);
+  await fire('#lfBulk', 'LE RETOUR À PARIS', 'input');
+  check('case: the pasted list is previewed', (await ev(`document.querySelector('#lfBulkPreview b').textContent`)) === 'Le Retour À Paris');
+  await fire('#lfBulk', '', 'input');
+  await click('[data-case-open]'); await wait(150);
+  check('case: batch lists the changes, capitals ticked and hand-written titles not', (await ev(`document.querySelectorAll('[data-case-row]:checked').length`)) === 1 && (await ev(`document.querySelectorAll('[data-case-row]').length`)) >= 1);
+  await shot('L3i-case-batch-1440');
+  await click('[data-case-apply]'); await wait(200);
+  check('case: batch applied', (await rows(`r.querySelector('.cm-ep-title button').textContent`)).includes('Retour De La Nasa'));
+  await openEp(epId);
+  await fire('#lf-Title', typedTitle, 'input');
+  await ev(`document.querySelector('#srcTitleCase').value=''; true`);
+
   // 4. Saving: content first, then the source
   check('unsaved changes flagged', (await ev(`document.querySelector('#dirtyState').textContent`)).includes('non enregistrées'));
   await click('#btnSaveStay'); await wait(600);

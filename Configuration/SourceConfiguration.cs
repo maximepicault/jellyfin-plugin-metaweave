@@ -229,6 +229,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Configuration
         public bool LandscapePosterCrop { get; set; } = false;
 
         /// <summary>
+        /// Local sources: case given by the editor to a title typed entirely in capitals ("words", "first", "upper", "lower";
+        /// empty = as typed). Only read by config.html.
+        /// </summary>
+        public string TitleCase { get; set; } = string.Empty;
+
+        /// <summary>
         /// Missing episodes: download the video of each one (EpisodeListMapping.VideoUrl, else PreviewUrl) into the season folder,
         /// named "{title} {prefix-id}.mp4", so that the next library scan turns the missing episode into a real one.
         /// HLS (.m3u8) streams are remuxed to MP4 with the server's ffmpeg. Off by default.

@@ -513,6 +513,12 @@
         #CustomMetadataConfigPage .grid .cm-ep-person { padding: 0; margin-right: -6px; border: 0; background: none; }
         #CustomMetadataConfigPage .grid .cm-ep-cast > .cm-ep-meta { margin-left: 12px; }
         #CustomMetadataConfigPage .grid .cm-ep-face { border: 2px solid #222; background-color: #444; }
+        /* Title case: buttons under the title, previews */
+        #CustomMetadataConfigPage .cm-case { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        #CustomMetadataConfigPage .cm-case-msg { min-height: 20px; margin: 4px 0 0; }
+        #CustomMetadataConfigPage .cm-case-list { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; font-size: 14px; }
+        #CustomMetadataConfigPage .cm-case-list label, #CustomMetadataConfigPage .cm-case-list > div { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--cm-border); overflow-wrap: anywhere; }
+        #CustomMetadataConfigPage .cm-case-list del { color: var(--cm-muted); }
         /* The toolbar stays under Jellyfin's header while the list scrolls */
         #CustomMetadataConfigPage .cm-ep-tools { position: sticky; top: 48px; z-index: 5; padding: 8px 0; background: #222; }
         #CustomMetadataConfigPage .cm-ep-tools select { height: 38px; max-width: 100%; padding: 0 8px; border: 1px solid var(--cm-border); border-radius: 4px; background: #2e2e2e; color: inherit; font: inherit; }
@@ -792,6 +798,17 @@
                             <div class="cm-hint">Sans tiret. Il s&#x27;écrit {préfixe-123} dans les noms de vos fichiers et dossiers.</div>
                             <div class="cm-hint cm-warnline" id="prefixWarn" role="alert" hidden></div>
                         </div>
+                        <div class="selectContainer cm-span" data-types="local">
+                            <label class="selectLabel" for="srcTitleCase">Casse des titres</label>
+                            <select is="emby-select" id="srcTitleCase">
+                                <option value="">Telle que saisie</option>
+                                <option value="words">Chaque Mot</option>
+                                <option value="first">Première lettre</option>
+                                <option value="upper">MAJUSCULES</option>
+                                <option value="lower">minuscules</option>
+                            </select>
+                        </div>
+                        <div class="cm-hint cm-span" data-types="local" style="margin-top: -8px;">Automatique pour un titre entièrement en majuscules, en quittant le champ ou en collant une liste. Les autres titres ne sont pas touchés.</div>
                         <div class="inputContainer cm-span" data-types="api people dump">
                             <label class="inputLabel" for="srcBaseUrl" id="lblBaseUrl">URL de base *</label>
                             <input is="emby-input" type="url" id="srcBaseUrl" required data-count="1" />
@@ -2145,6 +2162,7 @@
                 document.querySelector('#srcUseHttp2').checked = source.UseHttp2 === true;
                 document.querySelector('#srcLandscapePortraitThumbs').checked = source.LandscapePortraitThumbs === true;
                 document.querySelector('#srcLandscapePosterCrop').checked = source.LandscapePosterCrop === true;
+                document.querySelector('#srcTitleCase').value = source.TitleCase || '';
                 document.querySelector('#srcAutoDownloadVideos').checked = source.AutoDownloadVideos === true;
                 document.querySelector('#srcVideoQuality').value = source.VideoQuality || 'best';
             }
@@ -2748,6 +2766,7 @@
                     UseHttp2: document.querySelector('#srcUseHttp2').checked,
                     LandscapePortraitThumbs: document.querySelector('#srcLandscapePortraitThumbs').checked,
                     LandscapePosterCrop: document.querySelector('#srcLandscapePosterCrop').checked,
+                    TitleCase: document.querySelector('#srcTitleCase').value,
                     AutoDownloadVideos: document.querySelector('#srcAutoDownloadVideos').checked,
                     VideoQuality: document.querySelector('#srcVideoQuality').value || 'best',
                     CustomHeaders: filteredHeaders
@@ -3991,6 +4010,76 @@
             var epMode = 'large';   // 'large' (summary cards), 'grid' or 'compact' (table), remembered on this browser
             try { epMode = ['grid', 'compact'].indexOf(localStorage.getItem('cm-ep-size')) >= 0 ? localStorage.getItem('cm-ep-size') : 'large'; } catch (err) { /* private window */ }
 
+            // ---- Title case ----
+            var CASES = [['words', 'Chaque Mot'], ['first', 'Première lettre'], ['upper', 'MAJUSCULES'], ['lower', 'minuscules']];
+            var caseUndo = null;   // { key, value }: what was typed before the last conversion of the shown title
+            // « Chaque Mot »: also after an apostrophe or a hyphen (L'Abri, Saint-Malo). Roman numerals stay in capitals.
+            function convertCase(text, mode) {
+                if (mode === 'upper') { return text.toLocaleUpperCase('fr'); }
+                if (mode === 'lower') { return text.toLocaleLowerCase('fr'); }
+                if (mode !== 'words' && mode !== 'first') { return text; }
+                var low = text.toLocaleLowerCase('fr');
+                var out = mode === 'first' ? low.replace(/\p{L}/u, function(c) { return c.toLocaleUpperCase('fr'); })
+                    : low.replace(/(^|[^\p{L}\p{N}])(\p{L})/gu, function(all, before, c) { return before + c.toLocaleUpperCase('fr'); });
+                return out.replace(/\p{L}+/gu, function(word) { return /^(ii|iii|iv|vi|vii|viii|ix|xi|xii)$/i.test(word) ? word.toUpperCase() : word; });
+            }
+            function allCaps(text) { return text === text.toLocaleUpperCase('fr') && text !== text.toLocaleLowerCase('fr'); }
+            // The source's setting only touches a title typed entirely in capitals
+            function autoCase(text) { return allCaps(text) ? convertCase(text, qs('#srcTitleCase').value) : text; }
+            function caseChange(before, after) { return before === after ? escapeHtml(before) : '<del>' + escapeHtml(before) + '</del> → <b>' + escapeHtml(after) + '</b>'; }
+
+            function caseButtons() {
+                return '<div class="inputContainer cm-span" style="margin-top: -12px !important;"><div class="cm-case" role="group" aria-label="Changer la casse du titre">' + CASES.map(function(c) {
+                    return '<button type="button" class="cm-chip" data-case="' + c[0] + '">' + c[1] + '</button>';
+                }).join('') + '</div><div class="cm-hint cm-case-msg" id="lfCaseMsg" role="status"></div></div>';
+            }
+
+            // Writes a converted title into the shown element; the typed one can be taken back
+            function setTitle(value, typed) {
+                var hit = localSel ? findNode(localSel) : null, field = qs('#lf-Title'), msg = qs('#lfCaseMsg');
+                if (!hit || !field) { return; }
+                field.value = value;
+                if (hit.node.Title !== value) {
+                    hit.node.Title = value;
+                    if (hit.kind === 'episode') { touchEpisode(hit.node.Id); }
+                    markDirty();
+                }
+                qs('#localDetail h4').textContent = value || (hit.kind === 'series' ? 'Série' : (hit.kind === 'season' ? 'Saison' : 'Épisode')) + ' sans titre';
+                renderLocalTree();
+                caseUndo = typed !== null && typed !== value ? { key: localSel, value: typed } : null;
+                if (msg) { msg.innerHTML = caseUndo ? 'Converti depuis « ' + escapeHtml(typed) + ' ». <button type="button" class="cm-linkbtn" data-case-undo>Annuler</button>' : ''; }
+            }
+
+            function renderBulkPreview() {
+                var box = qs('#lfBulkPreview'), mode = qs('#srcTitleCase').value;
+                var lines = qs('#lfBulk').value.split(/\r?\n/).map(function(l) { return decodeEntities(l).trim(); }).filter(Boolean);
+                box.innerHTML = mode && lines.length ? '<span class="cm-hint">Ce qui sera ajouté :</span>' + lines.map(function(l) { return '<div><span>' + caseChange(l, autoCase(l)) + '</span></div>'; }).join('') : '';
+            }
+
+            // Existing titles of a season: each change is shown; capitals are ticked, titles written by hand are not
+            function renderCaseBatch(season) {
+                var mode = qs('#srcTitleCase').value || 'words';
+                var label = CASES.filter(function(c) { return c[0] === mode; })[0][1];
+                var rows = sortedEpisodes(season).filter(function(e) { return e.Title && convertCase(e.Title, mode) !== e.Title; });
+                qs('#lfCaseBatch').innerHTML = !rows.length ? '<span class="cm-hint">Tous les titres sont déjà en « ' + label + ' ».</span>'
+                    : '<span class="cm-hint">Style « ' + label + ' » (réglable dans « Général ») : cochez les titres à changer.</span><div class="cm-case-list">' + rows.map(function(e) {
+                        return '<label><input type="checkbox" data-case-row="' + escapeHtml(e.Id) + '"' + (allCaps(e.Title) && !e.ApiBase ? ' checked' : '') + ' /><span>' + caseChange(e.Title, convertCase(e.Title, mode)) + '</span></label>';
+                    }).join('') + '</div><button is="emby-button" type="button" class="raised button-submit" data-case-apply="' + mode + '"><span>Appliquer</span></button>';
+            }
+
+            function applyCaseBatch(mode) {
+                var hit = findNode(localSel);
+                var ids = Array.prototype.map.call(document.querySelectorAll('#CustomMetadataConfigPage [data-case-row]:checked'), function(b) { return b.getAttribute('data-case-row'); });
+                if (!hit || !ids.length) { return; }
+                hit.node.Episodes.forEach(function(e) {
+                    if (ids.indexOf(e.Id) >= 0) { e.Title = convertCase(e.Title, mode); touchEpisode(e.Id); }
+                });
+                epLast = '';
+                markDirty();
+                renderLocalEditor();
+                qs('#lfCaseBatch').innerHTML = '<span class="cm-hint" role="status">' + plural(ids.length, 'titre corrigé', 'titres corrigés') + ', pris en compte à l\'enregistrement.</span>';
+            }
+
             // The first people of the cast, then « +N » (their names on hover)
             function episodeCast(e) {
                 var cast = e.Cast || [];
@@ -4825,6 +4914,7 @@
                                 + (kind === 'season' ? ' (y compris la liste des épisodes, même si l\'API n\'en propose pas)' : '') + '. Changer l\'identifiant d\'un élément déjà utilisé oblige à renommer son dossier.</div>')
                         + '<div class="cm-hint" id="lfIdMsg" role="alert"></div></div>'
                     + inputField('Titre', 'Title', n.Title, { span: true })
+                    + caseButtons()
                     + areaField('Résumé', 'Overview', n.Overview)
                     + inputField('Date de sortie', 'PremiereDate', n.PremiereDate, { placeholder: 'AAAA-MM-JJ' });
                 if (kind === 'episode') {
@@ -4864,8 +4954,13 @@
                 if (kind === 'season') {
                     html += episodeTable(n);
                     html += '<div class="cm-bulk" id="lfBulkBox" data-lpanel="episodes"><div><strong>Ajouter plusieurs épisodes</strong><div class="cm-hint">Un titre par ligne. Les numéros suivent les épisodes existants.</div></div>'
-                        + '<textarea id="lfBulk" rows="5" aria-label="Titres des épisodes à ajouter, un par ligne"></textarea>'
+                        + '<textarea id="lfBulk" rows="5" aria-label="Titres des épisodes à ajouter, un par ligne"></textarea><div class="cm-case-list" id="lfBulkPreview"></div>'
                         + '<button is="emby-button" type="button" class="raised" data-bulk="' + nodeKey(kind, n.Id) + '"><span>Ajouter ces épisodes</span></button></div>';
+                }
+
+                if (kind === 'season' && (n.Episodes || []).length) {
+                    html += '<div class="cm-bulk" data-lpanel="episodes"><div><strong>Casse des titres</strong><div class="cm-hint">Pour les titres déjà saisis de la saison.</div></div>'
+                        + '<button is="emby-button" type="button" class="raised" data-case-open><span>Corriger la casse des titres…</span></button><div id="lfCaseBatch"></div></div>';
                 }
 
                 var children = kind === 'series' ? (n.Seasons || []).length : (kind === 'season' ? (n.Episodes || []).length : 0);
@@ -4997,7 +5092,8 @@
                 var lines = qs('#lfBulk').value.split(/\r?\n/).map(function(l) { return decodeEntities(l).trim(); }).filter(Boolean);
                 if (!lines.length) { qs('#lfBulk').focus(); return; }
                 var next = (season.Episodes || []).reduce(function(max, e) { return Math.max(max, e.IndexNumber || 0); }, 0) + 1;
-                lines.forEach(function(title) {
+                lines.forEach(function(line) {
+                    var title = autoCase(line);
                     var added = { Id: newNodeId(), Title: title, Overview: '', PremiereDate: '', Tags: [], Genres: [], IndexNumber: next++ };
                     season.Episodes.push(added);
                     touchEpisode(added.Id);
@@ -5064,6 +5160,7 @@
             qs('#localDetail').addEventListener('input', function(e) {
                 var f = e.target.getAttribute && e.target.getAttribute('data-f');
                 var hit = localSel ? findNode(localSel) : null;
+                if (e.target.id === 'lfBulk') { renderBulkPreview(); return; }
                 // The search only redraws the rows, so the field keeps the focus
                 if (e.target.id === 'lfEpSearch' && hit) { epView.query = e.target.value; qs('#lfEpRows').innerHTML = episodeRows(hit.node); return; }
                 if (!f || !hit) { return; }
@@ -5169,6 +5266,11 @@
             qs('#localDetail').addEventListener('change', function(e) {
                 var t = e.target;
                 if (t.hasAttribute && t.hasAttribute('data-node-id')) { renameNode(t.value); return; }
+                if (t.id === 'lf-Title' && localMode !== 'albums') {
+                    var converted = autoCase(t.value);
+                    if (converted !== t.value) { setTitle(converted, t.value); }
+                    return;
+                }
                 if (t.hasAttribute && t.hasAttribute('data-ep-season')) { selectNode(t.value); localTab = 'episodes'; renderLocalDetail(); return; }
                 if (t.hasAttribute && t.hasAttribute('data-ep-by')) {
                     epView.sort = t.value;
@@ -5644,6 +5746,12 @@
                     renderLocalDetail();
                     return;
                 }
+                var caseBtn = e.target.closest('[data-case]');
+                if (caseBtn) { var typed = qs('#lf-Title').value; setTitle(convertCase(typed, caseBtn.getAttribute('data-case')), typed); return; }
+                if (e.target.closest('[data-case-undo]')) { if (caseUndo && caseUndo.key === localSel) { setTitle(caseUndo.value, null); } return; }
+                if (e.target.closest('[data-case-open]')) { renderCaseBatch(findNode(localSel).node); return; }
+                var caseApply = e.target.closest('[data-case-apply]');
+                if (caseApply) { applyCaseBatch(caseApply.getAttribute('data-case-apply')); return; }
                 if (e.target.closest('[data-ep-dir]')) { epView.dir = -epView.dir; renderLocalDetail(); return; }
                 if (e.target.closest('[data-ep-missing]')) { epView.missing = !epView.missing; renderLocalDetail(); return; }
                 if (e.target.closest('[data-ep-paste]')) { qs('#lfBulk').focus(); qs('#lfBulkBox').scrollIntoView({ block: 'center' }); return; }
