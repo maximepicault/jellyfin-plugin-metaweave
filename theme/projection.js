@@ -253,7 +253,23 @@
         var works = content.closest('[id$="Collapsible"]') || content;
         var tabs = counted(page, el('div', NS + 'stats-tabs'));
         var panel = counted(page, el('div', NS + 'stats'));
-        var asked = false;
+        var asking = false;
+        // counted again each time: jellyfin-web keeps the page, and the library may have changed meanwhile (what was
+        // counted before stays in sight until the new numbers arrive)
+        var count = function () {
+            if (asking) { return; }
+            asking = true;
+            if (!panel.firstChild) { panel.appendChild(el('p', NS + 'stats-note', 'Chargement…')); }
+            stats(panel, person).catch(function (e) {
+                panel.replaceChildren(el('p', NS + 'stats-note', 'Les statistiques n’ont pas pu être calculées.'));
+                warn('person statistics', e);
+            }).then(function () { asking = false; });
+        };
+        page.__pjRecount = function () { if (panel.isConnected && page.classList.contains(NS + 'stats-on')) { count(); } };
+        if (!page.__pjRecounts) {
+            page.__pjRecounts = true;
+            page.addEventListener('viewshow', function () { if (page.__pjRecount) { page.__pjRecount(); } });
+        }
         tabs.setAttribute('role', 'tablist');
         var buttons = ['Filmographie', 'Statistiques'].map(function (label, i) {
             var b = tabs.appendChild(el('button', null, label));
@@ -261,15 +277,7 @@
             b.addEventListener('click', function () {
                 page.classList.toggle(NS + 'stats-on', i === 1);
                 buttons.forEach(function (other, k) { other.setAttribute('aria-selected', String(k === i)); });
-                if (i === 1 && !asked) {
-                    asked = true;
-                    panel.replaceChildren(el('p', NS + 'stats-note', 'Chargement…'));
-                    stats(panel, person).catch(function (e) {
-                        asked = false;
-                        panel.replaceChildren(el('p', NS + 'stats-note', 'Les statistiques n’ont pas pu être calculées.'));
-                        warn('person statistics', e);
-                    });
-                }
+                if (i === 1) { count(); }
             });
             return b;
         });
