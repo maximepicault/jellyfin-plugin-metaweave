@@ -95,14 +95,14 @@ const type = (sel, value) => ev(`(function(){var e=document.querySelector(${JSON
 const click = sel => ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true;})()`);
 const vis = sel => ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); return !!e && e.offsetParent!==null;})()`);
 // Episodes are not in the tree: open each season's table until the row is there ('' = the first episode found)
-const openEp = key => ev(`(function(){var row=function(){return document.querySelector(${JSON.stringify(key ? '#localDetail tr[data-node="' + key + '"]' : '#localDetail tr[data-node^="e:"]')});};
+const openEp = key => ev(`(function(){var row=function(){return document.querySelector(${JSON.stringify(key ? '#lfEpRows .cm-ep-item[data-node="' + key + '"]' : '#lfEpRows .cm-ep-item[data-node^="e:"]')});};
   var seasons=Array.from(document.querySelectorAll('#localTree [data-node^="n:"]')).map(function(b){return b.getAttribute('data-node');});
   for (var i=0;i<seasons.length && !row();i++) { document.querySelector('#localTree [data-node="'+seasons[i]+'"]').click(); var t=document.querySelector('[data-ltab-btn="episodes"]'); if(t) t.click(); }
   if(!row()) return false; row().click(); return true;})()`);
 // The season's table, whatever sub-tab was open
 const openTable = async key => { await click(`#localTree [data-node="${key}"]`); await wait(150); await ltab('episodes'); await wait(150); };
 // Keys, titles and numbers of the table's rows
-const rows = (what) => ev(`Array.from(document.querySelectorAll('#lfEpRows tr[data-node]')).map(function(r){return ${what};}).join(' | ')`);
+const rows = (what) => ev(`Array.from(document.querySelectorAll('#lfEpRows .cm-ep-item[data-node]')).map(function(r){return ${what};}).join(' | ')`);
 // The element form has sub-tabs (Informations / Images / Distribution): open the one a check looks at
 const ltab = name => ev(`(function(){var b=document.querySelector('[data-ltab-btn="${name}"]'); if(b) b.click(); return !!b;})()`);
 
@@ -287,19 +287,19 @@ try {
   await openTable(seasonId);
   await type('#lfBulk', 'Deuxième\n\n  Troisième  \nQuatrième');
   await click(`#localDetail [data-bulk="${seasonId}"]`); await wait(300);
-  const labels = await rows(`r.querySelector('.cm-ep-title').textContent`);
+  const labels = await rows(`r.querySelector('.cm-ep-title button').textContent`);
   check('bulk add: 3 episodes (empty lines ignored)', labels === 'Le pilote | Deuxième | Troisième | Quatrième', labels);
-  const nums = await rows(`r.cells[0].textContent`);
+  const nums = await rows(`r.querySelector('.cm-ep-num').textContent`);
   check('bulk add: numbers 01..04', nums === '01 | 02 | 03 | 04', nums);
   check('table: the missing information is named', (await rows(`r.querySelector('.cm-ep-warn').textContent`)).includes('miniature, date'));
   await type('#lfEpSearch', 'troisieme'); await wait(100);
-  check('table: the search ignores accents and keeps its field', (await rows(`r.querySelector('.cm-ep-title').textContent`)) === 'Troisième' && (await ev(`!!document.querySelector('#lfEpSearch')`)));
+  check('table: the search ignores accents and keeps its field', (await rows(`r.querySelector('.cm-ep-title button').textContent`)) === 'Troisième' && (await ev(`!!document.querySelector('#lfEpSearch')`)));
   await type('#lfEpSearch', 'zzz');
   check('table: a message when nothing matches', (await ev(`document.querySelector('#lfEpRows').textContent`)).includes('Aucun épisode ne correspond'));
   await type('#lfEpSearch', '');
-  await click('[data-ep-sort="Title"]'); await wait(100);
-  check('table: sort by title', (await rows(`r.querySelector('.cm-ep-title').textContent`)) === 'Deuxième | Le pilote | Quatrième | Troisième');
-  await click('[data-ep-sort="IndexNumber"]'); await wait(100);
+  await ev(`(function(){var s=document.querySelector('[data-ep-by]'); s.value='Title'; s.dispatchEvent(new Event('change',{bubbles:true})); return true;})()`); await wait(100);
+  check('table: sort by title', (await rows(`r.querySelector('.cm-ep-title button').textContent`)) === 'Deuxième | Le pilote | Quatrième | Troisième');
+  await ev(`(function(){var s=document.querySelector('[data-ep-by]'); s.value='IndexNumber'; s.dispatchEvent(new Event('change',{bubbles:true})); return true;})()`); await wait(100);
   await openEp(epId);
   await click('.cm-ep-nav [data-node]:not(.cm-linkbtn):not([data-add])'); await wait(150);
   check('episode: "Suivant" goes to the next number', (await ev(`document.querySelector('#lf-Title').value`)) === 'Deuxième');
@@ -318,7 +318,7 @@ try {
   // Synchronise the episode list of the API season (button): add the missing ones, complete empty fields, never overwrite
   check('sync: button offered on a season with a "prefix-id" id', await vis('[data-sync-episodes]'));
   await click('[data-sync-episodes]'); await wait(300);
-  check('sync: 3 API episodes added with their API tag as id', (await ev(`document.querySelectorAll('#lfEpRows tr[data-node^="e:dm-e"]').length`)) === 3);
+  check('sync: 3 API episodes added with their API tag as id', (await ev(`document.querySelectorAll('#lfEpRows .cm-ep-item[data-node^="e:dm-e"]').length`)) === 3);
   check('sync: message says what was done', (await ev(`document.querySelector('#lfSyncMsg').textContent`)).includes('3 ajoutés'));
   await openEp('e:dm-e1'); await wait(200);
   check('sync: imported episode shows the API tag and its data', (await ev(`document.querySelector('#lfTag').textContent`)) === '{dm-e1}' && (await ev(`document.querySelector('#lf-Title').value`)) === 'API 1' && (await ev(`document.querySelector('#lf-Duration').value`)) === '24:30');
@@ -352,7 +352,7 @@ try {
   await click(`#localTree [data-node="n:${seasonId.slice(2)}"]`); await wait(150);
   await openEp('e:ep-renomme'); await wait(150);
   await openTable(seasonId);
-  const otherEp = await ev(`Array.from(document.querySelectorAll('#lfEpRows tr[data-node]')).map(function(x){return x.getAttribute('data-node');}).filter(function(k){return k!=='e:ep-renomme';})[0]||''`);
+  const otherEp = await ev(`Array.from(document.querySelectorAll('#lfEpRows .cm-ep-item[data-node]')).map(function(x){return x.getAttribute('data-node');}).filter(function(k){return k!=='e:ep-renomme';})[0]||''`);
   await openEp('e:ep-renomme');
   if (otherEp) {
     await setId(otherEp.slice(2)); await wait(200);
@@ -429,6 +429,25 @@ try {
   await click('[data-cast-season]'); await wait(200);
   check('cast: applied to the whole season', (await ev(`document.querySelector('#lfCastMsg').textContent`)).startsWith('6 ajout'));
 
+  await openTable(seasonId);
+  check('cards: large view by default, the people of each episode as chips', (await ev(`document.querySelectorAll('#localDetail .cm-ep-card .cm-ep-person').length`)) >= 4);
+  check('cards: the list takes the whole width, a season selector replaces the tree', !(await vis('#localTree')) && (await vis('[data-ep-season]')));
+  await shot('L3f-cards-1440');
+  const sortBy = async v => { await ev(`(function(){var s=document.querySelector('[data-ep-by]'); s.value='${v}'; s.dispatchEvent(new Event('change',{bubbles:true})); return true;})()`); await wait(150); };
+  await sortBy('added');
+  check('sort: "Dernier ajouté" puts the newest first', (await rows(`r.querySelector('.cm-ep-title button').textContent`)).startsWith('Quatrième'));
+  await sortBy('Duration');
+  check('sort: by duration, the one that has a duration comes last', (await rows(`r.querySelector('.cm-ep-title button').textContent`)).endsWith('Le pilote'));
+  await sortBy('IndexNumber');
+  await click('[data-ep-size="compact"]'); await wait(150);
+  check('table: the compact view has no chips', (await ev(`document.querySelectorAll('#localDetail .cm-ep-person').length`)) === 0 && (await ev(`!!document.querySelector('.cm-ep-table')`)));
+  await click('[data-ep-size="grid"]'); await wait(150);
+  check('grid: cards without overview or names, several per row', !(await vis('.cm-ep-cards.grid .cm-ep-pname')) && (await ev(`(function(){var c=document.querySelectorAll('.cm-ep-cards.grid .cm-ep-card'); return c.length>1 && c[0].offsetTop===c[1].offsetTop;})()`)));
+  await shot('L3g-grid-1440');
+  await click('[data-ep-size="large"]'); await wait(150);
+  await ltab('info');
+  check('cards: the tree comes back on the other sub-tabs', await vis('#localTree'));
+
   // 4. Saving: content first, then the source
   check('unsaved changes flagged', (await ev(`document.querySelector('#dirtyState').textContent`)).includes('non enregistrées'));
   await click('#btnSaveStay'); await wait(600);
@@ -472,11 +491,11 @@ try {
   check('reopening: local type and content reloaded', (await ev(`document.querySelector('#editorView').getAttribute('data-source-type')`)) === 'local' && (await ev(`document.querySelectorAll('#localTree .cm-t-item').length`)) === 2);
   await click(`${P} [data-go="content"]`); await wait(200);
   await openTable(seasonId);
-  const quatriemeId = await ev(`Array.from(document.querySelectorAll('#lfEpRows tr[data-node]')).find(function(b){return b.textContent.indexOf('Quatrième')>=0;}).getAttribute('data-node')`);
+  const quatriemeId = await ev(`Array.from(document.querySelectorAll('#lfEpRows .cm-ep-item[data-node]')).find(function(b){return b.textContent.indexOf('Quatrième')>=0;}).getAttribute('data-node')`);
   await openEp(quatriemeId); await wait(150);
   await click(`#localDetail [data-del="${quatriemeId}"]`); await wait(250);
   await openTable(seasonId);
-  check('deleting an episode', (await ev(`document.querySelectorAll('#lfEpRows tr[data-node]').length`)) === 3);
+  check('deleting an episode', (await ev(`document.querySelectorAll('#lfEpRows .cm-ep-item[data-node]').length`)) === 3);
   await click('#btnSaveQuit'); await wait(600);
   const after = JSON.parse(await ev(`JSON.stringify(__mock.local)`));
   const key = Object.keys(after)[0];
