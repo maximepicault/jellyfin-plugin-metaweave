@@ -3663,6 +3663,62 @@
                 });
             }
 
+
+            // Ranking of the suggestions under the Tags / Genres fields: what the neighbours of the edited item already use
+            // (its season and series, then its sibling episodes), and what usually goes with the terms it already carries
+            // (genres and tags together: a genre links to the tags found next to it). The server's popularity order breaks ties.
+            function allLocalNodes() {
+                var out = [];
+                ((localContent && localContent.Series) || []).forEach(function(s) {
+                    out.push(s);
+                    (s.Seasons || []).forEach(function(se) { out.push(se); (se.Episodes || []).forEach(function(e) { out.push(e); }); });
+                });
+                return out;
+            }
+            function relatedNodes(hit) {
+                var rel = [], seen = [hit.node];
+                function add(n, w) { if (n && seen.indexOf(n) < 0) { seen.push(n); rel.push({ node: n, w: w }); } }
+                if (hit.kind === 'episode') {
+                    add(hit.parent, 5); add(hit.grand, 5);
+                    (hit.parent.Episodes || []).forEach(function(e) { add(e, 3); });
+                    (hit.grand.Seasons || []).forEach(function(se) { (se.Episodes || []).forEach(function(e) { add(e, 1.5); }); });
+                } else if (hit.kind === 'season') {
+                    add(hit.parent, 5);
+                    (hit.parent.Seasons || []).forEach(function(se) { add(se, 3); });
+                    (hit.node.Episodes || []).forEach(function(e) { add(e, 2); });
+                } else if (hit.kind === 'series') {
+                    (hit.node.Seasons || []).forEach(function(se) { add(se, 3); (se.Episodes || []).forEach(function(e) { add(e, 1.5); }); });
+                }
+                return rel;
+            }
+            function lowerList(list) { return (list || []).map(function(t) { return String(t).toLowerCase(); }); }
+            // Returns { lower name: score } for the field of the node being edited
+            function termScores(field, node, hit) {
+                var scores = {};
+                function bump(list, w) { lowerList(list).forEach(function(t) { scores[t] = (scores[t] || 0) + w; }); }
+                if (hit) { relatedNodes(hit).forEach(function(r) { bump(r.node[field], r.w); }); }
+                var mine = lowerList(node.Genres).map(function(t) { return 'g:' + t; }).concat(lowerList(node.Tags).map(function(t) { return 't:' + t; }));
+                if (mine.length) {
+                    allLocalNodes().forEach(function(n) {
+                        if (n === (hit && hit.node)) { return; }
+                        var theirs = lowerList(n.Genres).map(function(t) { return 'g:' + t; }).concat(lowerList(n.Tags).map(function(t) { return 't:' + t; }));
+                        var shared = mine.filter(function(t) { return theirs.indexOf(t) >= 0; }).length;
+                        if (shared) { bump(n[field], shared); }
+                    });
+                }
+                return scores;
+            }
+            // names: candidates in popularity order; local terms known to the neighbours are added; returns them best first
+            function rankTerms(field, names, node, hit, typed) {
+                var scores = termScores(field, node, hit), keep = {}, list = [];
+                names.forEach(function(n, i) { var k = n.toLowerCase(); if (!keep[k]) { keep[k] = true; list.push({ name: n, i: i }); } });
+                if (!typed) {
+                    var local = {};
+                    allLocalNodes().forEach(function(n) { (n[field] || []).forEach(function(t) { local[String(t).toLowerCase()] = t; }); });
+                    Object.keys(scores).forEach(function(k) { if (!keep[k] && local[k] && scores[k] > 0) { keep[k] = true; list.push({ name: local[k], i: 1e6 }); } });
+                }
+                return list.sort(function(a, b) { return (scores[b.name.toLowerCase()] || 0) - (scores[a.name.toLowerCase()] || 0) || a.i - b.i; }).map(function(x) { return x.name; });
+            }
             // Alphabetical, accent- and case-insensitive (French collation), to find a term at a glance
             function alpha(a, b) { return String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' }); }
 
@@ -3686,7 +3742,7 @@
                         }).join('');
                     }
                     var have = (node[pair[0]] || []).map(function(t) { return String(t).toLowerCase(); });
-                    var left = (termNames[pair[1]] || []).filter(function(name) { return have.indexOf(name.toLowerCase()) < 0; }).slice(0, 14).sort(alpha);
+                    var left = rankTerms(pair[0], termNames[pair[1]] || [], node, many ? null : hit).filter(function(name) { return have.indexOf(name.toLowerCase()) < 0; }).slice(0, 14);
                     if (!left.length) { return; }
                     var chips = document.createElement('div');
                     chips.className = 'cm-chips';
@@ -3744,7 +3800,11 @@
                 var list = input.closest('.cm-terms').querySelector('.cm-suggest');
                 var q = input.value.trim().toLowerCase();
                 var have = ((node && node[field]) || []).map(function(t) { return String(t).toLowerCase(); });
-                names = names.filter(function(n) { return have.indexOf(n.toLowerCase()) < 0; }).slice(0, 12).sort(alpha);
+                names = names.filter(function(n) { return have.indexOf(n.toLowerCase()) < 0; });
+                // Empty field: recommended first (neighbours, co-occurrence); typed text: the server's match order, ranked the same way
+                var hit0 = localSel && !groupPhotos() ? findNode(localSel) : null;
+                names = (node ? rankTerms(field, names, node, hit0, !!q) : names).filter(function(n) { return have.indexOf(n.toLowerCase()) < 0; });
+                names = names.slice(0, 12);
                 var html = names.map(function(n) { return '<button type="button" role="option" data-sugg="' + field + '" data-term="' + escapeHtml(n) + '">' + escapeHtml(n) + '</button>'; }).join('');
                 if (q && names.every(function(n) { return n.toLowerCase() !== q; }) && have.indexOf(q) < 0) {
                     html += '<button type="button" role="option" class="cm-new" data-sugg="' + field + '" data-term="' + escapeHtml(input.value.trim()) + '">Ajouter « ' + escapeHtml(input.value.trim()) + ' »</button>';
