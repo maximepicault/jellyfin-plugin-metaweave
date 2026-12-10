@@ -12,7 +12,7 @@
  * - series page: "625 / 1 076 vus · 17 manquants" with a bar, "Reprendre · S27 É2" on the play button, a progress
  *   bar on each season poster;
  * - season page: the episode number before each title;
- * - every screen: a video's length as a badge on its picture ("24 min", "1 h 05"), written the same way on rows
+ * - every screen: a video's length as a badge on its picture ("24:05", "1:05:12"), written the same way on rows
  *   without a large picture;
  * - person page: the left column (portrait, birth, links, what the library holds), the jobs over the name, counts
  *   on the section titles, the backdrops as a banner;
@@ -798,7 +798,7 @@
             if (item.ProductionYear) { fact(String(item.ProductionYear)); }
         } else if (item.Type === 'Episode') {
             if (item.PremiereDate) { try { fact(new Date(item.PremiereDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })); } catch (e) { /* no date */ } }
-            if (item.RunTimeTicks >= 600000000) { var em = Math.round(item.RunTimeTicks / 600000000); fact(em >= 60 ? Math.floor(em / 60) + ' h ' + String(em % 60).padStart(2, '0') : em + ' min'); }
+            if (item.RunTimeTicks >= 10000000) { fact(runtimeText(item.RunTimeTicks)); }
             if (item.UserData && item.UserData.Played) { fact('Vu', 'continuing'); }
         } else if (item.Type === 'Series') {
             var ended = item.Status === 'Ended', end = item.EndDate ? new Date(item.EndDate).getFullYear() : null;
@@ -807,7 +807,7 @@
             if (item.ChildCount) { fact(item.ChildCount + (item.ChildCount > 1 ? ' saisons' : ' saison')); }
         } else {
             if (item.ProductionYear) { fact(String(item.ProductionYear)); }
-            if (item.RunTimeTicks >= 600000000) { var min = Math.round(item.RunTimeTicks / 600000000); fact(min >= 60 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : min + ' min'); }
+            if (item.RunTimeTicks >= 10000000) { fact(runtimeText(item.RunTimeTicks)); }
         }
         if (item.OfficialRating) { fact(item.OfficialRating, 'rating'); }
         if (item.CommunityRating) { fact('★ ' + String(Math.round(item.CommunityRating * 10) / 10).replace('.', ',')); }
@@ -948,8 +948,8 @@
     var TIMED = ['Episode', 'Movie', 'Video', 'MusicVideo', 'Trailer'];
     var ticksById = new Map();   // id -> RunTimeTicks (0: unknown length), null while asked
     function runtimeText(ticks) {
-        var m = Math.round(ticks / 600000000);
-        return !m ? '' : m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min';
+        var s = Math.round(ticks / 1e7), h = Math.floor(s / 3600), two = function (n) { return String(n).padStart(2, '0'); };
+        return !s ? '' : (h ? h + ':' : '') + two(Math.floor(s % 3600 / 60)) + ':' + two(s % 60);
     }
     // styled from here, not by projection.css: the stylesheet may come from elsewhere and be older than this script
     function durationStyle() {

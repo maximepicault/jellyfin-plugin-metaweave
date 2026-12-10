@@ -569,6 +569,11 @@
         return null;
     }
     function isWide(r) { return r.Type === 'Episode' || r.Type === 'Video' || r.Type === 'MusicVideo'; }
+    // written as on every other screen of the theme (projection.js, runtimeText)
+    function runtime(ticks) {
+        var s = Math.round((ticks || 0) / 1e7), hours = Math.floor(s / 3600), two = function (n) { return String(n).padStart(2, '0'); };
+        return !s ? '' : (hours ? hours + ':' : '') + two(Math.floor(s % 3600 / 60)) + ':' + two(s % 60);
+    }
     function card(ix, r, inSeries) {
         var ud = r.UserData || {}, href = detailsHref(r.Id), wide = isWide(r), miss = r.LocationType === 'Virtual', folder = r.Type === 'Series' || r.Type === 'Season';
         var sub = r.Type === 'Episode' ? (inSeries ? episodeNumber(r) : [r.SeriesName, episodeNumber(r)].filter(Boolean).join(', ')) : r.Type === 'Season' ? r.SeriesName || '' : r.ProductionYear ? String(r.ProductionYear) : '';
@@ -578,8 +583,8 @@
         if (miss) { frame.appendChild(h('em', { 'class': 'pj-ix-badge', text: 'Manquant' })); }
         else if (ud.Played) { frame.appendChild(h('em', { 'class': 'pj-ix-badge', text: '✓ Vu' })); }
         else if (folder && ud.UnplayedItemCount) { frame.appendChild(h('em', { 'class': 'pj-ix-badge', text: nf(ud.UnplayedItemCount) + ' à voir' })); }
-        var minutes = wide || r.Type === 'Movie' ? Math.round((r.RunTimeTicks || 0) / 600000000) : 0;
-        if (minutes) { frame.appendChild(h('u', { 'class': 'pj-ix-time', text: minutes >= 60 ? Math.floor(minutes / 60) + ' h ' + String(minutes % 60).padStart(2, '0') : minutes + ' min' })); }
+        var time = wide || r.Type === 'Movie' ? runtime(r.RunTimeTicks) : '';
+        if (time) { frame.appendChild(h('u', { 'class': 'pj-ix-time', text: time })); }
         if (!ud.Played && ud.PlayedPercentage) { frame.appendChild(h('span', { 'class': 'pj-ix-progress' }, h('i', { style: 'width:' + Math.round(ud.PlayedPercentage) + '%' }))); }
         var tags = h('div', { 'class': 'pj-ix-tags' }, (r.Tags || []).filter(function (t) { return !has(ix, 'tags', t); }).slice(0, 4).map(function (t) { return button('pj-ix-tag', { 'data-k': 'tags', 'data-v': t, title: 'Ajouter ce filtre', text: t }); }));
         var actions = h('div', { 'class': 'pj-ix-actions' }, [

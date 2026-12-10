@@ -125,7 +125,7 @@
     // "1:02:03" or "4:05", from Jellyfin's ticks
     function length(ticks) {
         var t = Math.round((ticks || 0) / 1e7), s = t % 60, m = Math.floor(t / 60) % 60, hours = Math.floor(t / 3600), two = function (n) { return (n < 10 ? '0' : '') + n; };
-        return t ? (hours ? hours + ':' + two(m) : m) + ':' + two(s) : '';
+        return t ? (hours ? hours + ':' : '') + two(m) + ':' + two(s) : '';
     }
     // "12 photos · 2 vidéos", from the number of media and how many of them are videos
     function mediaCounts(total, videos) {
