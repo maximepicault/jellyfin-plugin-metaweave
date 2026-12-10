@@ -739,8 +739,9 @@ html.layout-desktop:has(.backgroundContainer.withBackdrop) .itemDetailPage .deta
   #listChildrenCollapsible .listItem-largeImage :is(.missingIndicator, .unairedIndicator)::before { font-size: .66rem; }
 }
 
-/* --- season page: a grid of 16:9 cards (2 per row at 1440, 3 at 1920) --- */
-#listChildrenCollapsible .itemsContainer.vertical-list {
+/* --- season page: a grid of 16:9 cards (2 per row at 1440, 3 at 1920) ---
+   only the rows with a large picture: a playlist's rows live in the same container and stay stock */
+#listChildrenCollapsible .itemsContainer.vertical-list:has(.listItem-largeImage) {
   display: grid !important; grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
   gap: 2rem 1.25rem; max-width: 100rem; padding-right: 0 !important;
 }
@@ -752,12 +753,12 @@ html.layout-desktop:has(.backgroundContainer.withBackdrop) .itemDetailPage .deta
 }
 #listChildrenCollapsible .listItemImage-large { grid-column: 1 / -1; grid-row: 1; width: 100% !important; }
 /* the text spans the card; the actions sit at the right end of the title line */
-#listChildrenCollapsible .listItemBody { grid-column: 1 / -1; grid-row: 2; }
-#listChildrenCollapsible .listItemBodyText:first-child { padding-right: 5.5rem !important; }
-#listChildrenCollapsible .listViewUserDataButtons {
+#listChildrenCollapsible .listItem-largeImage .listItemBody { grid-column: 1 / -1; grid-row: 2; }
+#listChildrenCollapsible .listItem-largeImage .listItemBodyText:first-child { padding-right: 5.5rem !important; }
+#listChildrenCollapsible .listItem-largeImage .listViewUserDataButtons {
   grid-column: 2; grid-row: 2; align-self: start; display: flex; margin-top: -.45rem; position: relative; z-index: 1;
 }
-#listChildrenCollapsible .listItem-bottomoverview { display: none !important; }
+#listChildrenCollapsible .listItem-largeImage .listItem-bottomoverview { display: none !important; }
 @media (hover: hover) {
   #listChildrenCollapsible .listItem:hover .listItemImage-large { box-shadow: 0 0 0 1px var(--pj-line-2), 0 10px 24px rgba(0, 0, 0, .45); }
 }
@@ -765,21 +766,21 @@ html.layout-desktop:has(.backgroundContainer.withBackdrop) .itemDetailPage .deta
 
 /* --- phones: rows (frame left, title and runtime right, synopsis under) --- */
 @media (max-width: 600px) {
-  #listChildrenCollapsible .itemsContainer.vertical-list { display: flex !important; flex-direction: column; gap: 0; }
+  #listChildrenCollapsible .itemsContainer.vertical-list:has(.listItem-largeImage) { display: flex !important; flex-direction: column; gap: 0; }
   #listChildrenCollapsible .listItem-largeImage { border-bottom: 1px solid var(--pj-line); padding: .85rem 0 !important; }
   #listChildrenCollapsible .listItem-largeImage:last-child { border-bottom: 0; }
   #listChildrenCollapsible .listItem-largeImage .listItem-content {
     grid-template-columns: 40vw minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .85rem; row-gap: .1rem; height: auto;
   }
   #listChildrenCollapsible .listItemImage-large { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
-  #listChildrenCollapsible .listItemBody { grid-column: 2; grid-row: 1; align-self: end; }
-  #listChildrenCollapsible .listItemBodyText:first-child { padding-right: 0 !important; font-size: 1rem; }
+  #listChildrenCollapsible .listItem-largeImage .listItemBody { grid-column: 2; grid-row: 1; align-self: end; }
+  #listChildrenCollapsible .listItem-largeImage .listItemBodyText:first-child { padding-right: 0 !important; font-size: 1rem; }
   /* actions under the title, so the title keeps the whole column */
-  #listChildrenCollapsible .listViewUserDataButtons { grid-column: 2; grid-row: 2; justify-self: start; align-self: start; margin: 0 0 0 -.55rem; }
+  #listChildrenCollapsible .listItem-largeImage .listViewUserDataButtons { grid-column: 2; grid-row: 2; justify-self: start; align-self: start; margin: 0 0 0 -.55rem; }
   .listItem-largeImage .listItemMediaInfo { display: flex !important; }
   /* the synopsis goes under the row, full width: hide the copy squeezed next to the frame */
-  #listChildrenCollapsible .listItem-overview { display: none !important; }
-  #listChildrenCollapsible .listItem-bottomoverview {
+  #listChildrenCollapsible .listItem-largeImage .listItem-overview { display: none !important; }
+  #listChildrenCollapsible .listItem-largeImage .listItem-bottomoverview {
     display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
     margin: .65rem 0 0; font-size: .88rem; line-height: 1.5; color: var(--pj-dim);
   }
