@@ -722,6 +722,8 @@ html.layout-desktop:has(.backgroundContainer.withBackdrop) .itemDetailPage .deta
 .listItem-largeImage:has(.missingIndicator) .listItemImageButton { display: none !important; }
 /* nothing to play, so no "ends at" time; same for an episode not aired yet */
 .listItem:has(.missingIndicator, .unairedIndicator) .endsAt { display: none; }
+/* season page: "ends at" repeated under every episode says little */
+#listChildrenCollapsible .listItem-largeImage .endsAt { display: none; }
 .listItem-largeImage:has(.missingIndicator) .listViewUserDataButtons { opacity: .6; }
 @media (hover: hover) { .listItem-largeImage:has(.missingIndicator):hover .listViewUserDataButtons { opacity: 1; } }
 /* season page cards: the state goes on the frame itself, top left, where the eye
@@ -789,6 +791,14 @@ html.layout-desktop:has(.backgroundContainer.withBackdrop) .itemDetailPage .deta
   .layout-mobile .listItemImage-large .listItemImageButton { inset: 0; width: auto; height: auto; place-self: stretch; display: flex; background: transparent !important; border-radius: 0; align-items: flex-end; justify-content: flex-start; padding: .4rem; }
   .layout-mobile .listItemImage-large .listItemImageButton-icon { background: rgba(var(--pj-veil), .78); border-radius: 50%; font-size: 1.5rem; padding: .15em; color: var(--pj-text); }
   .layout-mobile .listItem[data-positionticks] .listItemImageButton-icon { background: var(--pj-amber); color: var(--pj-amber-ink); }
+}
+
+/* --- a collection's episodes: 16:9 like everywhere else (stock puts them in poster frames,
+   which crops their pictures to a narrow strip) --- */
+.collectionItemsContainer > .card.portraitCard[data-type="Episode"] { width: 19rem; }
+.collectionItemsContainer > .card.portraitCard[data-type="Episode"] .cardPadder-portrait { padding-bottom: 56.25%; }
+@media (max-width: 600px) {
+  .collectionItemsContainer > .card.portraitCard[data-type="Episode"] { width: 50%; }
 }
 
 /* --- an episode page's "Plus de Saison N" row: watched episodes recede, as on the season

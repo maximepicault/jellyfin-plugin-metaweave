@@ -1008,6 +1008,20 @@
         for (var i = 0; i < ask.length; i += 100) { batch(ask.slice(i, i + 100)); }
     }
 
+    // a collection's episodes are shown wider than the poster frame jellyfin-web sized their picture for (the CSS makes
+    // them 16:9): ask for a sharper one, in the lazy loader's own address too so that it is not undone
+    function sharpenCollections() {
+        document.querySelectorAll('.collectionItemsContainer > .card[data-type="Episode"] .cardImageContainer').forEach(function (box) {
+            var bigger = function (url) {
+                var m = /fillHeight=\d+&fillWidth=(\d+)/.exec(url || '');
+                return m && Number(m[1]) < 640 ? url.replace(m[0], 'fillHeight=360&fillWidth=640') : null;
+            };
+            var lazy = bigger(box.getAttribute('data-src')), shown = bigger(box.style.backgroundImage);
+            if (lazy) { box.setAttribute('data-src', lazy); }
+            if (shown) { box.style.backgroundImage = shown; }
+        });
+    }
+
     // ---------- the preview of an episode, on demand: a button and a viewer with sound ----------
     var infoCache = new Map();
     function previewInfo(id) {
@@ -1457,6 +1471,7 @@
         try { backdropRatio(); } catch (e) { warn('backdrop', e); }
         try { leaveCanvas(); } catch (e) { warn('header reset', e); }
         try { durations(); } catch (e) { warn('durations', e); }
+        try { sharpenCollections(); } catch (e) { warn('collections', e); }
         var page = currentPage();
         if (!page) { return; }
         try { detail(page); } catch (e) { warn('detail', e); }
