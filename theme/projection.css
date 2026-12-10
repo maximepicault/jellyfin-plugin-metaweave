@@ -1947,6 +1947,8 @@ html.pj-ix-locked, html.pj-ix-locked body { overflow: hidden !important; }
 .pj-ix-panelbox .pj-ix-tile:hover { box-shadow: 0 0 0 2px var(--pj-text-2); }
 .pj-ix-panelbox .pj-ix-tile.pj-ix-chosen { box-shadow: 0 0 0 3px var(--pj-amber); }
 .pj-ix-tile.pj-ix-chosen::after, .pj-ix-facechoice.pj-ix-chosen::after { content: "✓"; position: absolute; top: .4rem; right: .4rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--pj-amber); color: var(--pj-amber-ink); font: 800 .8rem system-ui, sans-serif; }
+.pj-ix-tiles.pj-ix-small { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+.pj-ix-small .pj-ix-tile b { font-size: .95rem; overflow-wrap: anywhere; }
 /* words: the bigger, the more results */
 .pj-ix-words { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .35rem; }
 .pj-ix-panelbox .pj-ix-word { padding: .15rem .55rem; border-radius: var(--pj-r-ui); line-height: 1.5; }
@@ -1998,6 +2000,7 @@ html.pj-ix-locked, html.pj-ix-locked body { overflow: hidden !important; }
 /* the overview fits a 900px high screen */
 .pj-ix-overview .pj-ix-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .pj-ix-panelbox .pj-ix-overview .pj-ix-tile { aspect-ratio: auto; height: 5.4rem; }
+.pj-ix-panelbox .pj-ix-overview .pj-ix-small .pj-ix-tile { height: 3.9rem; padding: .4rem .6rem; }
 .pj-ix-overview .pj-ix-facechoice .pj-ix-face-img { width: 3.8rem; height: 3.8rem; }
 .pj-ix-overview .pj-ix-years { height: 5.5rem; }
 .pj-ix-panelbox .pj-ix-overview .pj-ix-state { padding: .5rem .9rem; }

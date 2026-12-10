@@ -132,6 +132,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         /// <summary>An item whose backdrop stands for a genre</summary>
         public Guid? Picture { get; set; }
+
+        /// <summary>Uploaded image chosen for a genre or tag (file name), instead of an item's backdrop</summary>
+        public string Image { get; set; }
     }
 
     public class IndexPerson
@@ -376,13 +379,36 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 .ToList();
         }
 
-        /// <summary>Gives each genre an item whose backdrop can stand for it: a series or a film first.</summary>
-        public void Pictures(List<IndexValue> genres)
+        // candidates kept per genre or tag for its automatic picture
+        private const int PictureCandidates = 8;
+
+        /// <summary>
+        /// Gives each genre or tag a picture: the one chosen by hand when this user may see it, else the backdrop of one of
+        /// its items (a series or a film first), taking the least used so that neighbouring tiles differ.
+        /// </summary>
+        public void Pictures(List<IndexValue> values, string kind, Func<string, TermImage> chosen, Func<Guid, bool> mayShow)
         {
-            var wanted = genres.ToDictionary(g => g.Value, StringComparer.OrdinalIgnoreCase);
-            var strong = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var wanted = new Dictionary<string, List<(Guid Id, int Rank)>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var value in values)
+            {
+                var own = chosen(value.Value);
+                if (own?.File != null)
+                {
+                    value.Image = own.File;
+                }
+                else if (own?.ItemId is Guid item && mayShow(item))
+                {
+                    value.Picture = item;
+                }
+                else
+                {
+                    wanted[value.Value] = new List<(Guid, int)>();
+                }
+            }
+
             foreach (var e in _entries)
             {
+                var terms = kind == TaxonomyStore.GenreKind ? e.Genres : e.Tags;
                 var own = e.HasBackdrop ? e.Id : (Guid?)null;
                 var series = own == null && e.SeriesId.HasValue && _byId.TryGetValue(e.SeriesId.Value, out var s) && s.HasBackdrop ? e.SeriesId : null;
                 if (own == null && series == null)
@@ -390,16 +416,31 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     continue;
                 }
 
-                foreach (var genre in e.Genres)
+                var id = own ?? series.Value;
+                var rank = own == null ? 2 : e.Type == "Series" || e.Type == "Movie" ? 0 : 1;
+                foreach (var term in terms)
                 {
-                    if (wanted.TryGetValue(genre, out var value) && !strong.Contains(genre))
+                    if (!wanted.TryGetValue(term, out var candidates) || candidates.Any(c => c.Id == id))
                     {
-                        value.Picture = own ?? series;
-                        if (own != null && (e.Type == "Series" || e.Type == "Movie"))
-                        {
-                            strong.Add(genre);
-                        }
+                        continue;
                     }
+
+                    candidates.Add((id, rank));
+                    if (candidates.Count > PictureCandidates)
+                    {
+                        candidates.Remove(candidates.MaxBy(c => c.Rank));
+                    }
+                }
+            }
+
+            var used = values.Where(v => v.Picture.HasValue).GroupBy(v => v.Picture.Value).ToDictionary(g => g.Key, g => g.Count());
+            foreach (var value in values)
+            {
+                if (wanted.TryGetValue(value.Value, out var candidates) && candidates.Count > 0)
+                {
+                    var best = candidates.OrderBy(c => used.GetValueOrDefault(c.Id)).ThenBy(c => c.Rank).ThenBy(c => c.Id).First().Id;
+                    used[best] = used.GetValueOrDefault(best) + 1;
+                    value.Picture = best;
                 }
             }
         }

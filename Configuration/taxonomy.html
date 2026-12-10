@@ -98,6 +98,45 @@
         #CustomMetadataTaxonomyPage .cmd-actions button:focus-visible { outline: 2px solid #00a4dc; outline-offset: 2px; }
         #CustomMetadataTaxonomyPage .cmd-actions [data-cmd="ok"] { border-color: #00779f; background: #00779f; }
         #CustomMetadataTaxonomyPage .cmd-actions [data-cmd="ok"].cmd-danger { border-color: #c0392b; background: #c0392b; }
+        #CustomMetadataTaxonomyPage .tx-wrap[data-view="images"] .tx-rulesonly, #CustomMetadataTaxonomyPage .tx-wrap[data-view="rules"] .tx-imagesonly, #CustomMetadataTaxonomyPage .tx-wrap[data-view="images"] .tx-dock[data-idle="true"] { display: none !important; }
+        #CustomMetadataTaxonomyPage .tx-views { display: inline-flex; margin: 0 0 14px; padding: 3px; border: 1px solid var(--tx-border); border-radius: 8px; }
+        #CustomMetadataTaxonomyPage .tx-view { min-height: 36px; padding: 0 20px; border: 0; border-radius: 6px; background: none; color: var(--tx-muted); font: inherit; font-weight: 600; cursor: pointer; }
+        #CustomMetadataTaxonomyPage .tx-view[aria-pressed="true"] { background: #00779f; color: #fff; }
+        #CustomMetadataTaxonomyPage .tx-gallery { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; padding-top: 4px; }
+        #CustomMetadataTaxonomyPage .tx-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+        #CustomMetadataTaxonomyPage .tx-tile { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; aspect-ratio: 16 / 9; padding: 8px 10px; overflow: hidden; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.07); color: #fff; font: inherit; text-align: left; cursor: pointer; isolation: isolate; scroll-margin: 130px 0 90px; }
+        #CustomMetadataTaxonomyPage .tx-tile img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+        #CustomMetadataTaxonomyPage .tx-tile::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(0, 0, 0, .1), rgba(0, 0, 0, .85)); }
+        #CustomMetadataTaxonomyPage .tx-tile b { overflow-wrap: anywhere; line-height: 1.2; }
+        #CustomMetadataTaxonomyPage .tx-tile small { opacity: .8; font-size: 12px; }
+        #CustomMetadataTaxonomyPage .tx-tile i { position: absolute; top: 6px; right: 6px; padding: 1px 8px; border-radius: 9px; background: #00779f; font-size: 11px; font-style: normal; font-weight: 700; }
+        #CustomMetadataTaxonomyPage .tx-tile:hover { box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+        #CustomMetadataTaxonomyPage .tx-tile[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--tx-accent); }
+        #CustomMetadataTaxonomyPage .tx-tile:focus-visible, #CustomMetadataTaxonomyPage .tx-cand:focus-visible, #CustomMetadataTaxonomyPage .tx-view:focus-visible { outline: 2px solid var(--tx-accent); outline-offset: 2px; }
+        #CustomMetadataTaxonomyPage .tx-side { position: sticky; top: 110px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 130px); box-sizing: border-box; padding: 14px; border: 1px solid var(--tx-border); border-radius: 10px; background: #1c1c1c; }
+        #CustomMetadataTaxonomyPage .tx-side h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+        #CustomMetadataTaxonomyPage .tx-side .tx-close { display: none; }
+        #CustomMetadataTaxonomyPage .tx-side[hidden], #CustomMetadataTaxonomyPage .tx-side [hidden] { display: none; }
+        #CustomMetadataTaxonomyPage .tx-hero { flex: none; width: 100%; aspect-ratio: 16 / 7; object-fit: cover; border-radius: 8px; background: rgba(255, 255, 255, 0.07); }
+        #CustomMetadataTaxonomyPage .tx-side p { margin: 0; color: var(--tx-muted); font-size: 13px; line-height: 1.45; }
+        #CustomMetadataTaxonomyPage .tx-side p:empty { display: none; }
+        #CustomMetadataTaxonomyPage .tx-side input[type="search"] { flex: none; height: 40px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--tx-border); border-radius: 6px; background: #121212; color: #fff; font: inherit; font-size: 14px; }
+        #CustomMetadataTaxonomyPage .tx-cands { display: grid; flex: 1 1 auto; min-height: 110px; overflow: auto; align-content: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 3px; }
+        #CustomMetadataTaxonomyPage .tx-cands p { grid-column: 1 / -1; }
+        #CustomMetadataTaxonomyPage .tx-cand { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+        #CustomMetadataTaxonomyPage .tx-cand img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; box-sizing: border-box; border: 2px solid transparent; border-radius: 6px; background: rgba(255, 255, 255, 0.06); }
+        #CustomMetadataTaxonomyPage .tx-cand:hover img, #CustomMetadataTaxonomyPage .tx-cand[aria-pressed="true"] img { border-color: var(--tx-accent); }
+        #CustomMetadataTaxonomyPage .tx-cand span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        #CustomMetadataTaxonomyPage .tx-sideactions { display: flex; flex-wrap: wrap; gap: 8px; }
+        #CustomMetadataTaxonomyPage .tx-gallery .tx-empty { grid-column: 1 / -1; }
+        @container (max-width: 820px) {
+            #CustomMetadataTaxonomyPage .tx-gallery { grid-template-columns: minmax(0, 1fr); }
+            #CustomMetadataTaxonomyPage .tx-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            /* the panel becomes a sheet over the gallery, shown once a term is touched */
+            #CustomMetadataTaxonomyPage .tx-side { position: fixed; top: auto; right: 0; bottom: 0; left: 0; z-index: 1000; max-height: 85vh; border-radius: 14px 14px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .7); }
+            #CustomMetadataTaxonomyPage .tx-side:not(.tx-open) { display: none; }
+            #CustomMetadataTaxonomyPage .tx-side .tx-close { display: inline-block; }
+        }
         @container (max-width: 820px) {
             #CustomMetadataTaxonomyPage .tx-row { grid-template-columns: 24px minmax(0, 1fr); }
             #CustomMetadataTaxonomyPage .tx-row-head { display: none; }
@@ -113,7 +152,7 @@
     </style>
     <div data-role="content">
         <div class="content-primary">
-            <div class="tx-wrap">
+            <div class="tx-wrap" data-view="rules">
                 <nav class="cmn-nav" aria-label="Pages du plugin">
                     <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Configuration <span class="cmn-count" data-cmn-count="sources"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
@@ -124,13 +163,18 @@
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy" aria-current="page">Genres et tags <span class="cmn-count" data-cmn-count="taxonomy"></span></a>
                 </nav>
                 <h2>Genres et tags</h2>
-                <p class="tx-lead">Décidez ici des genres et des tags que le plugin donne à vos séries, saisons et épisodes : renommer, fusionner, ignorer, créer, ou fixer l'orthographe quand Jellyfin en garde plusieurs (« Docu », « DOCU »).</p>
-                <details class="tx-help">
+                <div class="tx-views" role="group" aria-label="Vue">
+                    <button type="button" class="tx-view" data-view-to="rules" aria-pressed="true">Règles</button>
+                    <button type="button" class="tx-view" data-view-to="images" aria-pressed="false">Images</button>
+                </div>
+                <p class="tx-lead tx-imagesonly">Chaque genre et chaque tag a une image dans les filtres du thème. Elle est prise automatiquement dans vos titres ; touchez-en une pour la changer. Le choix est enregistré tout de suite.</p>
+                <p class="tx-lead tx-rulesonly">Décidez ici des genres et des tags que le plugin donne à vos séries, saisons et épisodes : renommer, fusionner, ignorer, créer, ou fixer l'orthographe quand Jellyfin en garde plusieurs (« Docu », « DOCU »).</p>
+                <details class="tx-help tx-rulesonly">
                     <summary>Comment s'appliquent ces règles ?</summary>
                     <p class="tx-authority"><strong>Ces règles ont la plus haute autorité.</strong> Elles s'appliquent à tout ce que le plugin importe, qu'il vienne d'une API, d'une source locale ou d'un épisode avec fichier : même un terme saisi à la main dans une source locale est ignoré ou renommé. Une règle agit dès qu'un élément géré est enregistré ; « Appliquer aux éléments » réécrit ceux qui portent déjà l'ancien terme. Les termes d'un élément que le plugin ne gère pas ne sont jamais touchés.</p>
                 </details>
 
-                <div class="tx-notice" id="txNotice" role="status" hidden>
+                <div class="tx-notice tx-rulesonly" id="txNotice" role="status" hidden>
                     <span id="txNoticeText"></span>
                     <button type="button" class="tx-btn" id="txApply">Appliquer aux éléments</button>
                     <button type="button" class="tx-linkbtn" id="txLater">Plus tard</button>
@@ -141,12 +185,12 @@
                         <button type="button" class="tx-pill" role="tab" data-kind="genre" aria-selected="true">Genres <span class="tx-pill-n" data-kind-count="genre"></span><span class="tx-pill-dot" data-kind-dot="genre" title="Modifications non enregistrées" hidden></span></button>
                         <button type="button" class="tx-pill" role="tab" data-kind="tag" aria-selected="false">Tags <span class="tx-pill-n" data-kind-count="tag"></span><span class="tx-pill-dot" data-kind-dot="tag" title="Modifications non enregistrées" hidden></span></button>
                     </div>
-                    <form class="tx-add" id="txAddForm">
+                    <form class="tx-add tx-rulesonly" id="txAddForm">
                         <input type="text" id="txAddName" placeholder="Nouveau genre…" aria-label="Nom du genre à créer" autocomplete="off" />
                         <button type="submit" class="tx-btn" id="txAddBtn">Créer</button>
                     </form>
                 </div>
-                <p class="tx-addmsg" id="txAddMsg" role="status"></p>
+                <p class="tx-addmsg tx-rulesonly" id="txAddMsg" role="status"></p>
 
                 <div class="tx-toolbar">
                     <input type="search" id="txSearch" placeholder="Rechercher un genre…" aria-label="Rechercher un terme" autocomplete="off" />
@@ -154,17 +198,34 @@
                         <option value="items">Les plus utilisés</option>
                         <option value="name">Nom</option>
                     </select>
-                    <label class="tx-count" style="display:inline-flex;align-items:center;gap:6px;min-height:40px;cursor:pointer"><input type="checkbox" id="txHideIgnored" /> Masquer les ignorés</label>
-                    <label class="tx-count" style="display:inline-flex;align-items:center;gap:6px;min-height:40px;cursor:pointer"><input type="checkbox" id="txHideUnused" /> Masquer les jamais utilisés</label>
-                    <button type="button" class="tx-btn" id="txMirror" hidden></button>
+                    <label class="tx-count tx-rulesonly" style="display:inline-flex;align-items:center;gap:6px;min-height:40px;cursor:pointer"><input type="checkbox" id="txHideIgnored" /> Masquer les ignorés</label>
+                    <label class="tx-count tx-rulesonly" style="display:inline-flex;align-items:center;gap:6px;min-height:40px;cursor:pointer"><input type="checkbox" id="txHideUnused" /> Masquer les jamais utilisés</label>
+                    <button type="button" class="tx-btn tx-rulesonly" id="txMirror" hidden></button>
                     <span class="tx-count tx-total" id="txCount" role="status"></span>
-                    <div class="tx-filters" id="txFilters" role="group" aria-label="Afficher"></div>
+                    <div class="tx-filters tx-rulesonly" id="txFilters" role="group" aria-label="Afficher"></div>
+                    <div class="tx-filters tx-imagesonly" id="txImgFilters" role="group" aria-label="Afficher"></div>
                 </div>
 
-                <div class="tx-rows" id="txRows" role="list"></div>
+                <div class="tx-rows tx-rulesonly" id="txRows" role="list"></div>
+                <div class="tx-gallery tx-imagesonly">
+                    <div class="tx-tiles" id="txTiles"></div>
+                    <aside class="tx-side" id="txSide" aria-label="Image du terme choisi">
+                        <h3><span id="txSideName"></span><button type="button" class="tx-btn tx-close" id="txSideClose">Fermer</button></h3>
+                        <img class="tx-hero" id="txHero" alt="" />
+                        <p id="txSideState"></p>
+                        <div class="tx-sideactions">
+                            <button type="button" class="tx-btn" id="txUpload">Envoyer une image…</button>
+                            <button type="button" class="tx-btn" id="txAuto">Image automatique</button>
+                            <input type="file" id="txFile" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+                        </div>
+                        <p id="txSideMsg" role="status"></p>
+                        <input type="search" id="txCandSearch" placeholder="Chercher une autre série ou un film…" aria-label="Chercher un titre" autocomplete="off" />
+                        <div class="tx-cands" id="txCands"></div>
+                    </aside>
+                </div>
                 <datalist id="txNames"></datalist>
 
-                <div class="tx-dock">
+                <div class="tx-dock" data-idle="true">
                     <div class="tx-merge" id="txMerge" hidden>
                         <span id="txMergeText"></span>
                         <input type="text" id="txMergeTarget" aria-label="Nom qui remplace les termes sélectionnés" placeholder="Nom commun" list="txNames" autocomplete="off" />
@@ -316,6 +377,8 @@
                 var changed = terms.filter(isChanged);
                 el.textContent = !dirty ? 'Aucune modification' : (changed.length ? plural(changed.length, 'modification non enregistrée', 'modifications non enregistrées') : 'Modifications non enregistrées');
                 el.setAttribute('data-dirty', dirty ? 'true' : 'false');
+                // in the images view the save bar only shows for rules left unsaved
+                qs('.tx-dock').setAttribute('data-idle', dirty ? 'false' : 'true');
                 // The other list may hold the changes: a dot on its pill says so
                 ['genre', 'tag'].forEach(function (k) {
                     qs('[data-kind-dot="' + k + '"]').hidden = !dirty || !changed.some(function (t) { return t.Kind === k; });
@@ -437,7 +500,124 @@
                     + '</div>';
             }
 
+            // ---------------- the images view (saved at once, apart from the rules)
+            var view = 'rules', pictures = {}, imgFilter = '', picked = null, candTurn = 0, candTimer = null;
+            function backdropUrl(id, width) { return ApiClient.getScaledImageUrl(String(id).replace(/-/g, ''), { type: 'Backdrop', maxWidth: width }); }
+            function pictureSrc(p, width) { return p.Image ? ApiClient.getUrl('CustomMetadata/Taxonomy/Image/' + p.Image) : (p.Picture ? backdropUrl(p.Picture, width) : ''); }
+            function pictureOf(t) { return pictures[t.Kind + '|' + t.Key]; }
+            // only the terms the library holds have a picture: the others are in no filter
+            function pictured() { return terms.filter(function (t) { return t.Kind === kind && pictureOf(t); }); }
+            function renderImages() {
+                var all = pictured(), search = keyOf(qs('#txSearch').value), sort = qs('#txSort').value;
+                var chosen = all.filter(function (t) { return pictureOf(t).Chosen; }).length;
+                qs('#txImgFilters').innerHTML = [['', 'Toutes', all.length], ['chosen', 'Choisies', chosen], ['auto', 'Automatiques', all.length - chosen]].map(function (f) {
+                    return '<button type="button" class="tx-fchip" data-img-filter="' + f[0] + '" aria-pressed="' + (f[0] === imgFilter) + '">' + f[1] + ' <span>' + f[2] + '</span></button>';
+                }).join('');
+                var list = all.filter(function (t) {
+                    return (!imgFilter || pictureOf(t).Chosen === (imgFilter === 'chosen')) && (!search || keyOf(t.Name).indexOf(search) >= 0);
+                }).sort(function (a, b) { return sort === 'name' ? (a.Key < b.Key ? -1 : 1) : (b.Items - a.Items) || (a.Key < b.Key ? -1 : 1); });
+                var word = kind === 'genre' ? ['genre', 'genres'] : ['tag', 'tags'];
+                qs('#txCount').textContent = list.length === all.length ? plural(all.length, word[0], word[1]) : list.length + ' sur ' + plural(all.length, word[0], word[1]);
+                qs('#txTiles').innerHTML = list.length ? list.map(function (t) {
+                    var p = pictureOf(t), src = pictureSrc(p, 360);
+                    return '<button type="button" class="tx-tile" data-tile="' + escapeHtml(t.Key) + '" aria-pressed="' + (picked === t.Kind + '|' + t.Key) + '">'
+                        + (src ? '<img alt="" loading="lazy" src="' + escapeHtml(src) + '" />' : '') + (p.Chosen ? '<i>choisie</i>' : '')
+                        + '<b>' + escapeHtml(t.Name) + '</b><small>' + plural(t.Items, 'élément', 'éléments') + '</small></button>';
+                }).join('') : '<div class="tx-empty">' + (all.length ? 'Aucun ' + word[0] + ' ne correspond.' : 'Aucun ' + word[0] + ' dans la médiathèque pour le moment.') + '</div>';
+                // the panel always shows a term of this list
+                if (!list.some(function (t) { return picked === t.Kind + '|' + t.Key; })) { pick(list[0] || null, false); }
+            }
+            function pickedTerm() { return terms.filter(function (t) { return picked === t.Kind + '|' + t.Key; })[0]; }
+            // shows a term in the panel; "open" also raises the sheet of narrow screens
+            function pick(t, open) {
+                var changed = picked !== (t ? t.Kind + '|' + t.Key : null);
+                picked = t ? t.Kind + '|' + t.Key : null;
+                var side = qs('#txSide');
+                side.hidden = !t;
+                if (!t || open) { side.classList.toggle('tx-open', !!t); }
+                Array.prototype.forEach.call(page.querySelectorAll('.tx-tile'), function (b) { b.setAttribute('aria-pressed', String(!!t && b.getAttribute('data-tile') === t.Key)); });
+                if (!t) { return; }
+                if (changed) { qs('#txCandSearch').value = ''; qs('#txSideMsg').textContent = ''; }
+                renderSide();
+                if (changed) { loadCandidates(); }
+            }
+            function renderSide() {
+                var t = pickedTerm(), p = t && pictureOf(t);
+                if (!p) { return; }
+                qs('#txSideName').textContent = t.Name;
+                var src = pictureSrc(p, 760), hero = qs('#txHero');
+                if (src) { hero.src = src; } else { hero.removeAttribute('src'); }
+                qs('#txSideState').textContent = p.Chosen ? 'Image choisie par vous.' : (src ? 'Image automatique.' : 'Aucun de ses titres n\'a d\'image de fond : cherchez un autre titre, ou envoyez une image.');
+                qs('#txAuto').hidden = !p.Chosen;
+                markCandidate();
+            }
+            function markCandidate() {
+                var t = pickedTerm(), p = t && pictureOf(t);
+                Array.prototype.forEach.call(page.querySelectorAll('.tx-cand'), function (b) { b.setAttribute('aria-pressed', String(!!p && p.Chosen && p.Picture === b.getAttribute('data-item'))); });
+            }
+            function loadCandidates() {
+                var t = pickedTerm(), mine = ++candTurn, q = qs('#txCandSearch').value.trim(), list = qs('#txCands');
+                list.innerHTML = '';
+                if (!t) { return; }
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Taxonomy/Images/Candidates', { kind: t.Kind, name: t.Name, q: q })).then(function (items) {
+                    if (mine !== candTurn) { return; }
+                    list.innerHTML = items.length ? items.map(function (item) {
+                        return '<button type="button" class="tx-cand" data-item="' + escapeHtml(item.Id) + '" title="' + escapeHtml(item.Name) + '">'
+                            + '<img alt="" loading="lazy" src="' + escapeHtml(backdropUrl(item.Id, 360)) + '" /><span>' + escapeHtml(item.Name) + '</span></button>';
+                    }).join('') : '<p>' + (q ? 'Aucune série ni film avec une image de fond ne porte ce nom.' : 'Aucun titre à proposer.') + '</p>';
+                    markCandidate();
+                }, function () { if (mine === candTurn) { list.innerHTML = '<p>Les titres n\'ont pas pu être lus.</p>'; } });
+            }
+            function loadPictures() {
+                return ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Taxonomy/Images')).then(function (list) {
+                    pictures = {};
+                    list.forEach(function (p) { pictures[p.Kind + '|' + p.Key] = p; });
+                    if (view === 'images') { renderImages(); renderSide(); }
+                }, function () { qs('#txTiles').innerHTML = '<div class="tx-empty">Les images n\'ont pas pu être lues. Consultez le journal de Jellyfin.</div>'; });
+            }
+            function savePicture(request) {
+                var msg = qs('#txSideMsg');
+                msg.textContent = 'Enregistrement…';
+                request.then(function () { msg.textContent = 'Enregistré.'; loadPictures(); }, function (response) {
+                    var fallback = function () { msg.textContent = 'L\'image n\'a pas pu être enregistrée (8 Mo au plus ; JPEG, PNG, WebP ou GIF).'; };
+                    if (response && response.text) { response.text().then(function (text) { if (text) { msg.textContent = text.replace(/^"|"$/g, ''); } else { fallback(); } }, fallback); } else { fallback(); }
+                });
+            }
+            function pictureQuery() { var t = pickedTerm(); return ApiClient.getUrl('CustomMetadata/Taxonomy/Images') + '?kind=' + t.Kind + '&name=' + encodeURIComponent(t.Name); }
+            function showView(to) {
+                view = to;
+                qs('.tx-wrap').setAttribute('data-view', to);
+                Array.prototype.forEach.call(page.querySelectorAll('.tx-view'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-view-to') === to)); });
+                qs('#txSide').classList.remove('tx-open');
+                render();
+                if (to === 'images') { loadPictures(); }
+            }
+            qs('.tx-views').addEventListener('click', function (e) { var b = e.target.closest('[data-view-to]'); if (b) { showView(b.getAttribute('data-view-to')); } });
+            qs('#txImgFilters').addEventListener('click', function (e) { var b = e.target.closest('[data-img-filter]'); if (b) { imgFilter = b.getAttribute('data-img-filter'); renderImages(); } });
+            qs('#txTiles').addEventListener('click', function (e) { var b = e.target.closest('[data-tile]'); if (b) { pick(find(kind, b.getAttribute('data-tile')), true); } });
+            qs('#txCands').addEventListener('click', function (e) {
+                var b = e.target.closest('[data-item]');
+                if (b) { savePicture(ApiClient.ajax({ type: 'PUT', url: pictureQuery() + '&itemId=' + b.getAttribute('data-item') })); }
+            });
+            qs('#txCandSearch').addEventListener('input', function () { clearTimeout(candTimer); candTimer = setTimeout(loadCandidates, 200); });
+            qs('#txUpload').addEventListener('click', function () { qs('#txFile').click(); });
+            qs('#txAuto').addEventListener('click', function () { savePicture(ApiClient.ajax({ type: 'DELETE', url: pictureQuery() })); });
+            qs('#txFile').addEventListener('change', function () {
+                var file = qs('#txFile').files[0];
+                if (!file) { return; }
+                // fetch and not ApiClient.ajax: jellyfin-web's ajax does not pass a raw file through as is
+                savePicture(fetch(pictureQuery(), {
+                    method: 'POST',
+                    headers: { 'Content-Type': file.type || 'application/octet-stream', Authorization: 'MediaBrowser Token="' + ApiClient.accessToken() + '"' },
+                    body: file
+                }).then(function (response) { if (!response.ok) { return Promise.reject(response); } }));
+                qs('#txFile').value = '';
+            });
+            qs('#txSideClose').addEventListener('click', function () { qs('#txSide').classList.remove('tx-open'); });
+            qs('#txSide').addEventListener('keydown', function (e) { if (e.key === 'Escape') { qs('#txSide').classList.remove('tx-open'); } });
+
             function render() {
+                if (view === 'images') { renderFilters(); renderImages(); return; }
                 var list = shown();
                 var head = '<div class="tx-row tx-row-head"><span></span><span>Terme</span><span>Utilisation</span><span>Règle</span></div>';
                 var total = terms.filter(function (t) { return t.Kind === kind && !t.Saved; }).length;
@@ -689,7 +869,7 @@
                 }
             });
 
-            page.addEventListener('pageshow', function () { loadNavStatus(); load(); });
+            page.addEventListener('pageshow', function () { loadNavStatus(); load().then(function () { if (view === 'images') { loadPictures(); } }); });
         })();
     </script>
 </div>

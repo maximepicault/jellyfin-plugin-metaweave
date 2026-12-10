@@ -25,8 +25,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         private readonly LibraryIndexService _index;
         private readonly IUserManager _users;
 
-        public LibraryIndexController(LibraryIndexService index, IUserManager users)
+        private readonly TermImageStore _termImages;
+
+        public LibraryIndexController(LibraryIndexService index, IUserManager users, TermImageStore termImages)
         {
+            _termImages = termImages;
             _index = index;
             _users = users;
         }
@@ -86,9 +89,17 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             if (request.Facets?.Length > 0)
             {
                 response.Facets = request.Facets.Distinct().ToDictionary(f => f, f => query.Facet(f, request.FacetQuery, request.FacetLimit));
-                if (response.Facets.TryGetValue("genres", out var genres))
+                var pictured = new[] { ("genres", TaxonomyStore.GenreKind), ("tags", TaxonomyStore.TagKind) }.Where(f => response.Facets.ContainsKey(f.Item1)).ToList();
+                if (pictured.Count > 0)
                 {
-                    query.Pictures(genres.Values);
+                    var chosen = _termImages.All();
+                    // a chosen item may sit in another library than the one searched
+                    var anywhere = _index.Visible(user, Guid.Empty, snapshot);
+                    foreach (var (facet, kind) in pictured)
+                    {
+                        query.Pictures(response.Facets[facet].Values, kind, name => _termImages.Find(chosen, kind, name),
+                            item => anywhere.Contains(item) && snapshot.ById.TryGetValue(item, out var entry) && entry.HasBackdrop);
+                    }
                 }
 
                 if (response.Facets.TryGetValue("people", out var cast))

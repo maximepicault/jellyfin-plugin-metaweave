@@ -94,6 +94,9 @@ namespace Jellyfin.Plugin.CustomMetadata
                 sp.GetRequiredService<MediaBrowser.Controller.Library.ILibraryManager>(),
                 sp.GetRequiredService<ILogger<AlbumCastService>>()));
 
+            // Pictures chosen for genres and tags
+            serviceCollection.AddSingleton(sp => new TermImageStore(sp.GetRequiredService<ILogger<TermImageStore>>(), sp.GetRequiredService<LocalSourceStore>()));
+
             // Rules on genres and tags: also reachable as TaxonomyStore.Current by the providers and static helpers
             serviceCollection.AddSingleton(sp => new TaxonomyStore(sp.GetRequiredService<ILogger<TaxonomyStore>>()));
             serviceCollection.AddHostedService(sp => sp.GetRequiredService<TaxonomyStore>());

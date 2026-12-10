@@ -52,6 +52,10 @@ jellyfin-web draws its own page first, and the screen mounts a moment later (it 
 - Library names, tags and people are only ever written as text nodes, never as HTML.
 - **Header**: the detail pages' « Affiche » (section 8 of the CSS) around a picture of the results: whole (`contain`, `--pj-ix-ph` high, below the app bar), the picture's ambient light on both sides (`.pj-aff-fill`), the title on the veiled lower left. `projection.js` exposes its colour reading as `window.__projectionColours`; `paint()` keeps the result and `followBar()` gives the page that ground (`html.pj-ix-art-on`, variables `--pj-ix-bg` / `--pj-ix-veil`, so a detail page's own colours are never touched). Without `projection.js` the screen keeps the theme's ink. While a screen shows (`html.pj-ix-shown`), jellyfin-web's own backdrop (« Backdrops » display setting) is hidden.
 
+## Genre and tag pictures
+
+Genres and tags are tiles. `LibraryIndexQuery.Pictures` gives each one the picture chosen on the « Genres et tags » page (`Services/TermImageStore`, `term-images.json`: an item's backdrop or an uploaded file, matched like `TaxonomyStore.Key`), else the backdrop of one of its items, the least used first. A chosen item the user may not see falls back to the automatic one. Routes: `CustomMetadata/Taxonomy/Images` (administrators) and `Taxonomy/Image/{file}` (anonymous, random names). A term renamed by a rule loses its chosen picture.
+
 ## Jellyfin 12
 
 The plugin is built for 12.4 only (D026). Check these screens with `ui-test.sh`, the theme script setting turned on, `theme-seed.mjs`, then `index-real.mjs`.

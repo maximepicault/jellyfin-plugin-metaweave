@@ -762,11 +762,14 @@
         var on = has(panel.ix, k, v);
         return button(cls + (on ? ' pj-ix-chosen' : ''), { 'data-k': k, 'data-v': v, 'aria-pressed': String(on), style: style }, children);
     }
-    function genreTiles(list) {
-        return h('div', { 'class': 'pj-ix-tiles' }, list.map(function (e) {
-            return choice('pj-ix-tile', 'genres', e.Value, [e.Picture ? h('img', { alt: '', loading: 'lazy', src: image(e.Picture.replace(/-/g, ''), 'Backdrop', null, 480) }) : null, h('b', null, marked(e.Value)), h('small', { text: count(e.Count, panel.ix.type) })]);
+    // genres and tags are pictures: the one chosen in the plugin's page, else the backdrop of one of their items
+    function tiles(k, list) {
+        return h('div', { 'class': 'pj-ix-tiles' + (k === 'tags' ? ' pj-ix-small' : '') }, list.map(function (e) {
+            var src = e.Image ? client().getUrl('CustomMetadata/Taxonomy/Image/' + e.Image) : e.Picture ? image(e.Picture.replace(/-/g, ''), 'Backdrop', null, 480) : null;
+            return choice('pj-ix-tile', k, e.Value, [src ? h('img', { alt: '', loading: 'lazy', src: src }) : null, h('b', null, marked(e.Value)), h('small', { text: count(e.Count, panel.ix.type) })]);
         }));
     }
+    function genreTiles(list) { return tiles('genres', list); }
     function faces(list, cls) {
         return h('div', { 'class': 'pj-ix-faces' + (cls || '') }, list.map(function (e) {
             return choice('pj-ix-facechoice', 'people', e.Value, [personFace(panel.ix, e.Value, 160), h('b', null, marked(e.Value)), h('small', { text: nf(e.Count) })]);
@@ -782,9 +785,11 @@
         var row = function (e) { return choice('pj-ix-entryrow', k, e.Value, [h('span', null, marked(e.Value)), h('small', { text: nf(e.Count) })]); };
         var toggleOrder = button('pj-ix-textbtn', { 'data-alpha': true, text: panel.alpha ? 'Les plus fréquentes d’abord' : 'Classer de A à Z' });
         var bar = h('div', { 'class': 'pj-ix-letters' });
+        var pictured = k === 'tags';
         if (!panel.alpha) {
             bar.appendChild(toggleOrder);
-            return [bar, h('div', { 'class': 'pj-ix-columns' }, list.slice().sort(function (a, b) { return b.Count - a.Count || byName(a.Value, b.Value); }).map(row))];
+            var frequent = list.slice().sort(function (a, b) { return b.Count - a.Count || byName(a.Value, b.Value); });
+            return [bar, pictured ? tiles(k, frequent) : h('div', { 'class': 'pj-ix-columns' }, frequent.map(row))];
         }
         var initials = new Map();
         list.slice().sort(function (a, b) { return byName(a.Value, b.Value); }).forEach(function (e) {
@@ -793,9 +798,12 @@
             if (!initials.has(l)) { initials.set(l, []); }
             initials.get(l).push(e);
         });
-        var columns = h('div', { 'class': 'pj-ix-columns' });
+        // pictures stay one dense grid: a letter jumps to its first tile
+        var columns = pictured ? tiles(k, [].concat.apply([], Array.from(initials.values()))) : h('div', { 'class': 'pj-ix-columns' });
+        var at = 0;
         initials.forEach(function (entries, l) {
             bar.appendChild(button('pj-ix-letter', { 'data-letter': l, text: l }));
+            if (pictured) { columns.children[at].setAttribute('data-at', l); at += entries.length; return; }
             columns.appendChild(h('div', { 'class': 'pj-ix-block' + (entries.length <= 12 ? ' pj-ix-keep' : ''), 'data-at': l }, [h('h4', { text: l })].concat(entries.map(row))));
         });
         bar.appendChild(toggleOrder);
@@ -834,7 +842,7 @@
             var first = g[0] || t[0] || s[0] || p[0], out = [];
             if (first) { out.push(h('p', { 'class': 'pj-ix-note pj-ix-enter', text: 'La touche Entrée choisit « ' + first.Value + ' »' })); }
             if (g.length) { out.push(block(FACETS.genres, [genreTiles(g)])); }
-            if (t.length) { out.push(block(FACETS.tags, [words('tags', t)])); }
+            if (t.length) { out.push(block(FACETS.tags, [tiles('tags', t)])); }
             if (s.length) { out.push(block(FACETS.studios, [words('studios', s)])); }
             if (p.length) { out.push(block(FACETS.people, peopleList(d.people))); }
             return out.length ? out : [note('Aucun filtre ne contient « ' + panel.shown + ' » parmi les résultats actuels.')];
@@ -856,7 +864,7 @@
             overview.appendChild(block(title, [content(facet.Values.slice(0, shown))], more ? k : null, more ? 'Voir les ' + nf(facet.Total) + ' ' + word : null));
         };
         add('genres', FACETS.genres, 6, genreTiles, 'genres');
-        add('tags', all.tags.Total > 30 ? 'Étiquettes les plus fréquentes' : FACETS.tags, 30, function (v) { return words('tags', v.slice().sort(function (a, b) { return byName(a.Value, b.Value); })); }, 'étiquettes');
+        add('tags', all.tags.Total > 12 ? 'Étiquettes les plus fréquentes' : FACETS.tags, 12, function (v) { return tiles('tags', v.slice().sort(function (a, b) { return byName(a.Value, b.Value); })); }, 'étiquettes');
         // people: one line of portraits, whatever fits
         if (all.people.Total) { overview.appendChild(block(FACETS.people, [faces(all.people.Values.slice(0, 16), ' pj-ix-oneline')], all.people.Total > 6 ? 'people' : null, 'Voir les ' + nf(all.people.Total) + ' personnes')); }
         overview.appendChild(h('div', { 'class': 'pj-ix-pair' }, [all.years.Total ? block(FACETS.years, [histogram(all.years.Values)]) : null, block(FACETS.state, [states(all.state.Values)])]));

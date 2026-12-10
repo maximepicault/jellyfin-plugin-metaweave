@@ -6,6 +6,8 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
+- Genres and tags have pictures you can manage: in the new « Images » view of the « Genres et tags » page (a gallery with a side panel), choose the backdrop of any title, upload an image, or go back to the automatic one.
+- Theme: tags are shown as picture tiles like genres in « Tous les filtres », and automatic pictures avoid repeating the same backdrop.
 - **Video length on every screen** (Projection theme, script improvements on): a badge on the picture, with the seconds (« 24:05 », « 1:05:12 ») on home, favourites, search, suggestions, detail pages and season lists; playlists write it the same way.
 - Projection theme: a collection's episodes are shown as 16:9 pictures instead of poster frames, and a season's episodes no longer show « Se terminera à ».
 - Fix: Projection theme: playlists were laid out like a season's episodes, on two columns with series names broken mid-word.

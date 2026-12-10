@@ -1,4 +1,9 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Jellyfin.Plugin.CustomMetadata.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -17,8 +22,15 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         private readonly TaxonomyStore _store;
         private readonly TaxonomyService _service;
 
-        public TaxonomyController(TaxonomyStore store, TaxonomyService service)
+        private readonly TermImageStore _images;
+        private readonly LocalSourceStore _files;
+        private readonly LibraryIndexService _index;
+
+        public TaxonomyController(TaxonomyStore store, TaxonomyService service, TermImageStore images, LocalSourceStore files, LibraryIndexService index)
         {
+            _images = images;
+            _files = files;
+            _index = index;
             _store = store;
             _service = service;
         }
@@ -50,6 +62,135 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         [ProducesResponseType(StatusCodes.Status200OK)]
         public ActionResult<Dictionary<string, List<string>>> Names([FromQuery] string kind = null, [FromQuery] string q = null, [FromQuery] int limit = 300) => Ok(_service.Names(kind, q, limit));
 
+        /// <summary>The picture of every genre and tag of the library: chosen by hand, or automatic</summary>
+        [HttpGet("Images")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public ActionResult<List<TermPicture>> Images()
+        {
+            var snapshot = _index.Snapshot();
+            var query = new LibraryIndexQuery(snapshot.Entries, snapshot.ById, new Dictionary<Guid, bool>(), new IndexRequest());
+            var chosen = _images.All();
+            var result = new List<TermPicture>();
+            foreach (var kind in new[] { TaxonomyStore.GenreKind, TaxonomyStore.TagKind })
+            {
+                var values = snapshot.Entries.SelectMany(e => kind == TaxonomyStore.GenreKind ? e.Genres : e.Tags)
+                    .GroupBy(TaxonomyStore.Key)
+                    .Select(g => new IndexValue { Value = g.First() })
+                    .ToList();
+                query.Pictures(values, kind, name => _images.Find(chosen, kind, name), id => snapshot.ById.TryGetValue(id, out var e) && e.HasBackdrop);
+                result.AddRange(values.Select(v => new TermPicture
+                {
+                    Kind = kind,
+                    Key = TaxonomyStore.Key(v.Value),
+                    Chosen = _images.Find(chosen, kind, v.Value) != null,
+                    Picture = v.Picture,
+                    Image = v.Image
+                }));
+            }
+
+            return result;
+        }
+
+        /// <summary>The items whose backdrop can stand for a term: series and films first, 60 at most</summary>
+        [HttpGet("Images/Candidates")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public ActionResult<List<TermCandidate>> Candidates([FromQuery] string kind, [FromQuery] string name, [FromQuery] string q = null)
+        {
+            var k = TaxonomyStore.NormalizeKind(kind);
+            var key = TaxonomyStore.Key(name);
+            var snapshot = _index.Snapshot();
+            var search = TaxonomyStore.Key(q);
+
+            // without a search: the items holding the term (an episode stands through its series when it has no backdrop);
+            // with one: any series or film of that name
+            IEnumerable<IndexEntry> items = search.Length > 0
+                ? snapshot.Entries.Where(e => (e.Type == "Series" || e.Type == "Movie") && TaxonomyStore.Key(e.Name).Contains(search, StringComparison.Ordinal))
+                : snapshot.Entries
+                    .Where(e => (k == TaxonomyStore.GenreKind ? e.Genres : e.Tags).Any(t => TaxonomyStore.Key(t) == key))
+                    .Select(e => e.HasBackdrop || !e.SeriesId.HasValue || !snapshot.ById.TryGetValue(e.SeriesId.Value, out var s) ? e : s);
+
+            return items.Where(e => e.HasBackdrop).DistinctBy(e => e.Id)
+                .OrderBy(e => e.Type == "Series" || e.Type == "Movie" ? 0 : 1).ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Take(60)
+                .Select(e => new TermCandidate { Id = e.Id, Name = e.Name })
+                .ToList();
+        }
+
+        /// <summary>Chooses the backdrop of an item as the picture of a term</summary>
+        [HttpPut("Images")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public ActionResult ChooseImage([FromQuery] string kind, [FromQuery] string name, [FromQuery] Guid itemId)
+        {
+            var k = TaxonomyStore.NormalizeKind(kind);
+            if (k == null || string.IsNullOrWhiteSpace(name) || !_index.Snapshot().ById.TryGetValue(itemId, out var item) || !item.HasBackdrop)
+            {
+                return BadRequest("Ce titre n'a pas d'image de fond");
+            }
+
+            _images.Set(k, name, new TermImage { ItemId = itemId });
+            return NoContent();
+        }
+
+        /// <summary>Uploads the picture of a term (body = image bytes)</summary>
+        [HttpPost("Images")]
+        [RequestSizeLimit(LocalSourceStore.MaxImageBytes + 1024)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<ActionResult> UploadImage([FromQuery] string kind, [FromQuery] string name, CancellationToken cancellationToken)
+        {
+            var k = TaxonomyStore.NormalizeKind(kind);
+            if (k == null || string.IsNullOrWhiteSpace(name))
+            {
+                return BadRequest("Terme manquant");
+            }
+
+            using var buffer = new MemoryStream();
+            await Request.Body.CopyToAsync(buffer, cancellationToken);
+            var url = _files.SaveImage(TermImageStore.ImagesDataId, "t", buffer.ToArray(), out var error);
+            if (url == null)
+            {
+                return BadRequest(error);
+            }
+
+            _images.Set(k, name, new TermImage { File = url.Substring(url.LastIndexOf('/') + 1) });
+            return NoContent();
+        }
+
+        /// <summary>Back to the automatic picture</summary>
+        [HttpDelete("Images")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public ActionResult ResetImage([FromQuery] string kind, [FromQuery] string name)
+        {
+            var k = TaxonomyStore.NormalizeKind(kind);
+            if (k == null || string.IsNullOrWhiteSpace(name))
+            {
+                return BadRequest("Terme manquant");
+            }
+
+            _images.Set(k, name, null);
+            return NoContent();
+        }
+
+        /// <summary>
+        /// An uploaded picture. ANONYMOUS: an &lt;img&gt; sends no token. Only these pictures are served, under a random name.
+        /// </summary>
+        [HttpGet("Image/{file}")]
+        [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public IActionResult Image(string file)
+        {
+            if (!_files.TryReadImage(TermImageStore.ImagesDataId, file, out var data, out var mime))
+            {
+                return NotFound();
+            }
+
+            Response.Headers["Cache-Control"] = "private, max-age=86400";
+            return File(data, mime);
+        }
+
         /// <summary>How many items "Appliquer" would change</summary>
         [HttpGet("Impact")]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -63,6 +204,26 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         [HttpGet("Apply/Status")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public ActionResult<TaxonomyApplyStatus> ApplyStatus() => Ok(TaxonomyService.Status);
+    }
+
+    public class TermPicture
+    {
+        public string Kind { get; set; }
+
+        public string Key { get; set; }
+
+        public bool Chosen { get; set; }
+
+        public Guid? Picture { get; set; }
+
+        public string Image { get; set; }
+    }
+
+    public class TermCandidate
+    {
+        public Guid Id { get; set; }
+
+        public string Name { get; set; }
     }
 
     public class TaxonomyCatalog
