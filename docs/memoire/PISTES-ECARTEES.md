@@ -59,3 +59,9 @@ P057 — 2026-11-29 — Cutting several episodes in a batch: not chosen, the mai
 P058 — 2026-12-04 — Person statistics as summary cards (mockup variant B): not chosen, the maintainer chose A (full tab), reason not stated. See D044.
 P059 — 2026-12-04 — Person statistics as a narrative (mockup variant C): not chosen, the maintainer chose A, reason not stated; its summary sentence was not added either. See D044.
 P060 — 2026-12-04 — Person statistics by month as a year × month grid (heatmap) instead of monthly bars: built, then rejected by the maintainer, who wanted to keep a histogram. See D045.
+P061 — 2026-12-10 — Video length written mm:ss (the maintainer's personal injected script): dropped, seconds don't help choosing and three formats coexisted. See D046. (Reversed the same day: the maintainer asked for the seconds, the format is now « 24:05 » / « 1:05:12 », 823454f.)
+P062 — 2026-12-10 — Season/episode number and series name on home and suggestions cards: rejected by the maintainer, it would overload the display and look ugly. See D047.
+P063 — 2026-12-10 — Managing genre and tag pictures in the theme panel: not chosen, the maintainer chose the plugin's « Genres et tags » page, reason not stated. See D048.
+P064 — 2026-12-10 — Picture tiles only for tags with a chosen picture, or for genres only: not chosen, the maintainer wants all tags as tiles, reason not stated. See D048.
+P065 — 2026-12-10 — Tags in the Index panel as mini images in columns, or as a mosaic (mockup): not chosen, the maintainer chose A, large tiles, reason not stated. See D048.
+P066 — 2026-12-10 — Picture management as a thumbnail column with a modal (built first), or as a one-term-at-a-time screen: not chosen, the maintainer chose 2, an « Images » view with a gallery and a side panel, reason not stated. See D048.
