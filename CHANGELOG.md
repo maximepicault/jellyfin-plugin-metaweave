@@ -6,6 +6,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
+- **Video length on every screen** (Projection theme, script improvements on): a badge on the picture (« 24 min », « 1 h 05 ») on home, favourites, search, suggestions, detail pages and season lists; playlists write it the same way.
 - Fix: Projection theme: playlists were laid out like a season's episodes, on two columns with series names broken mid-word.
 - **Local sources: smarter genre and tag suggestions.** Under the Genres and Tags fields of a series, season or episode, the suggestions are now ranked by relevance: first what its season, series and sibling episodes already use, then what usually goes with the genres and tags it already carries (genres and tags are linked both ways); the most used terms of the library come after.
 - **Local sources: title case.** A source setting (« Casse des titres ») converts a title typed entirely in capitals when leaving the field or pasting a list; buttons under the title force a style, and « Corriger la casse des titres… » fixes a season's existing titles with a preview.

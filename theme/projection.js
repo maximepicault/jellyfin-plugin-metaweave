@@ -12,6 +12,8 @@
  * - series page: "625 / 1 076 vus · 17 manquants" with a bar, "Reprendre · S27 É2" on the play button, a progress
  *   bar on each season poster;
  * - season page: the episode number before each title;
+ * - every screen: a video's length as a badge on its picture ("24 min", "1 h 05"), written the same way on rows
+ *   without a large picture;
  * - person page: the left column (portrait, birth, links, what the library holds), the jobs over the name, counts
  *   on the section titles, the backdrops as a banner;
  * - hover preview of an episode (pointer devices): its trickplay thumbnails scrubbed, or its preview video (missing
@@ -941,6 +943,71 @@
         });
     }
 
+    // ---------- length of the videos, on every screen ----------
+    // one presentation: a badge on the picture, like the library screens (projection-index.js)
+    var TIMED = ['Episode', 'Movie', 'Video', 'MusicVideo', 'Trailer'];
+    var ticksById = new Map();   // id -> RunTimeTicks (0: unknown length), null while asked
+    function runtimeText(ticks) {
+        var m = Math.round(ticks / 600000000);
+        return !m ? '' : m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min';
+    }
+    // styled from here, not by projection.css: the stylesheet may come from elsewhere and be older than this script
+    function durationStyle() {
+        if (document.getElementById(NS + 'duration-style')) { return; }
+        var badge = '.' + NS + 'duration-badge';
+        var style = el('style', null,
+            badge + '{position:absolute;z-index:1;right:.45rem;bottom:.45rem;padding:.1rem .45rem;border-radius:3px;background:rgba(0,0,0,.74);color:#ebe6d9;font:700 .72rem/1.5 system-ui,sans-serif;pointer-events:none}' +
+            '.cardScalable:has(.itemProgressBar)>' + badge + '{bottom:.75rem}' +
+            // a card's buttons come up on hover; on touch its play button holds the right corner
+            '@media (hover:hover){.card:hover ' + badge + '{opacity:0}}' +
+            '@media (hover:none){.card ' + badge + '{right:auto;left:.45rem}}' +
+            '.' + NS + 'stocktime{display:none!important}');
+        style.id = NS + 'duration-style';
+        document.head.appendChild(style);
+    }
+    // the length as jellyfin-web writes it on some rows ("24m", "1h 5m")
+    function stockRuntime(row) {
+        return Array.prototype.filter.call(row.querySelectorAll('.listItemMediaInfo .mediaInfoItem'), function (n) {
+            return /^\s*(\d+\s*h\s*)?\d+\s*(m|min|h)\s*$/i.test(n.textContent);
+        })[0];
+    }
+    // no data-pj mark on these: they live with their card, and would skew the count detail() relies on
+    function showDuration(node, text) {
+        var card = node.classList.contains('card');
+        var picture = node.querySelector(card ? '.cardScalable' : '.listItemImage-large');
+        var stock = card ? null : stockRuntime(node);
+        if (picture) {
+            if (stock) { stock.classList.add(NS + 'stocktime'); }
+            picture.appendChild(el('span', NS + 'duration ' + NS + 'duration-badge', text));
+        } else if (!card) {
+            // a row with a small picture or none (playlist): in the text, written the same way
+            if (stock && stock.getClientRects().length) { stock.textContent = text; stock.classList.add(NS + 'duration'); return; }
+            var line = node.querySelector('.listItemMediaInfo');
+            if (!line || !line.getClientRects().length) { line = node.querySelector('.listItemBody'); }   // phones hide that line
+            if (line) { line.appendChild(el('div', 'secondary mediaInfoItem ' + NS + 'duration', text)); }
+        }
+    }
+    function durations() {
+        var ask = [];
+        durationStyle();
+        document.querySelectorAll('.card[data-id], .listItem[data-id]').forEach(function (node) {
+            if (TIMED.indexOf(node.getAttribute('data-type')) < 0 || node.querySelector('.' + NS + 'duration')) { return; }
+            var id = node.getAttribute('data-id');
+            if (!ticksById.has(id)) { ticksById.set(id, null); ask.push(id); return; }
+            var text = ticksById.get(id) && runtimeText(ticksById.get(id));
+            if (text) { showDuration(node, text); }
+        });
+        // by batches: a long season would not fit in one address
+        var batch = function (ids) {
+            getItems({ Ids: ids.join(',') }).then(function (res) {
+                ids.forEach(function (id) { ticksById.set(id, 0); });
+                (res.Items || []).forEach(function (i) { ticksById.set(i.Id, i.RunTimeTicks || 0); });
+                schedule();
+            }).catch(function (e) { ids.forEach(function (id) { ticksById.delete(id); }); warn('durations', e); });
+        };
+        for (var i = 0; i < ask.length; i += 100) { batch(ask.slice(i, i + 100)); }
+    }
+
     // ---------- the preview of an episode, on demand: a button and a viewer with sound ----------
     var infoCache = new Map();
     function previewInfo(id) {
@@ -1389,6 +1456,7 @@
         if (!client()) { return; }
         try { backdropRatio(); } catch (e) { warn('backdrop', e); }
         try { leaveCanvas(); } catch (e) { warn('header reset', e); }
+        try { durations(); } catch (e) { warn('durations', e); }
         var page = currentPage();
         if (!page) { return; }
         try { detail(page); } catch (e) { warn('detail', e); }
