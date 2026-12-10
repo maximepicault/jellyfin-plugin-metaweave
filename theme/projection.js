@@ -1492,3 +1492,68 @@
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     schedule();
 })();
+
+// A search field over the genres and tags of jellyfin-web's own filter menus (« Filtrer »): the MUI popover of the
+// libraries and the two older dialogs. Options are only hidden, never changed; a ticked one always stays.
+(function () {
+    'use strict';
+    if (window.__projectionFilterSearch) { return; }
+    window.__projectionFilterSearch = true;
+
+    // from this many options the list gets a field
+    var MIN = 10;
+    var LISTS = [
+        ['[id="filtersGenres-content"]', 'Chercher un genre'], ['[id="filtersTags-content"]', 'Chercher une étiquette'],
+        ['.genreFilters .filterOptions', 'Chercher un genre'], ['.tagFilters .filterOptions', 'Chercher une étiquette']
+    ];
+    var plain = function (text) { return String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); };
+
+    function apply(box) {
+        var field = box.querySelector(':scope > .pj-fs');
+        if (!field) { return; }
+        var wanted = plain(field.firstChild.value), shown = 0;
+        Array.prototype.forEach.call(box.querySelectorAll('label'), function (label) {
+            var input = label.querySelector('input');
+            if (!input) { return; }
+            var match = !wanted || plain(label.textContent).indexOf(wanted) >= 0;
+            if (match) { shown++; }
+            var display = match || input.checked ? '' : 'none';
+            if (label.style.display !== display) { label.style.display = display; }
+        });
+        var none = field.lastChild, hidden = !wanted || shown > 0;
+        if (none.hidden !== hidden) { none.hidden = hidden; }
+    }
+
+    function add(box, placeholder) {
+        var field = document.createElement('div');
+        field.className = 'pj-fs';
+        var input = document.createElement('input');
+        input.type = 'search';
+        input.placeholder = placeholder + '…';
+        input.setAttribute('aria-label', placeholder);
+        input.autocomplete = 'off';
+        var none = document.createElement('p');
+        none.textContent = 'Aucun résultat.';
+        none.hidden = true;
+        field.appendChild(input);
+        field.appendChild(none);
+        input.addEventListener('input', function () { apply(box); });
+        // typing must not reach the menu's own shortcuts
+        input.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape' && ev.key !== 'Tab') { ev.stopPropagation(); } });
+        // not a change of the filters themselves
+        input.addEventListener('change', function (ev) { ev.stopPropagation(); });
+        box.insertBefore(field, box.firstChild);
+    }
+
+    var scheduled = null;
+    function run() {
+        scheduled = null;
+        LISTS.forEach(function (list) {
+            Array.prototype.forEach.call(document.querySelectorAll(list[0]), function (box) {
+                if (!box.querySelector(':scope > .pj-fs') && box.querySelectorAll('label input').length >= MIN) { add(box, list[1]); }
+                apply(box);
+            });
+        });
+    }
+    new MutationObserver(function () { if (!scheduled) { scheduled = setTimeout(run, 100); } }).observe(document.body, { childList: true, subtree: true });
+})();
