@@ -124,7 +124,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             var pictured = snapshot.Entries.Where(e => e.Type == "Episode" && e.HasThumb);
             var fromSeries = false;
             var episodes = pictured.Where(e => search.Length > 0 ? Named(e.Name) || Named(e.SeriesName) : Holds(e)).ToList();
-            if (search.Length == 0 && episodes.Count == 0)
+            if (search.Length == 0 && !snapshot.Entries.Any(e => e.Type == "Episode" && Holds(e)))
             {
                 episodes = pictured.Where(e => e.SeriesId.HasValue && snapshot.ById.TryGetValue(e.SeriesId.Value, out var s) && Holds(s)).ToList();
                 fromSeries = episodes.Count > 0;
