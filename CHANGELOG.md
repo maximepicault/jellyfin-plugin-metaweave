@@ -6,7 +6,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
-- Genre and tag pictures can also be an episode thumbnail: the side panel of the « Images » view has two tabs, « Fonds » and « Épisodes » (the episodes carrying the genre or tag; those of its series when no episode does).
+- Genre and tag pictures can also be an episode thumbnail: the side panel of the « Images » view has two tabs, « Fonds » and « Épisodes » (the episodes carrying the genre or tag; those of its series when no episode does; the search stays within them).
 - Genres and tags have pictures you can manage: in the new « Images » view of the « Genres et tags » page (a gallery with a side panel), choose the backdrop of any title, upload an image, or go back to the automatic one.
 - Theme: tags are shown as picture tiles like genres in « Tous les filtres », and automatic pictures avoid repeating the same backdrop.
 - Theme: jellyfin-web's own « Filtres » menu gets a search field over long genre and tag lists.

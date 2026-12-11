@@ -572,7 +572,7 @@
                 qs('#txCandSearch').placeholder = episodes ? 'Chercher un épisode ou une série…' : 'Chercher une autre série ou un film…';
                 var items = episodes ? candidates.Episodes : candidates.Backdrops, total = episodes ? candidates.EpisodeCount : candidates.BackdropCount;
                 var none = episodes
-                    ? (searching ? 'Aucun épisode avec une vignette ne correspond.' : 'Aucun épisode avec une vignette à proposer.')
+                    ? (searching ? 'Aucun épisode de ce ' + (t.Kind === 'genre' ? 'genre' : 'tag') + ' ne correspond.' : 'Aucun épisode avec une vignette à proposer.')
                     : (searching ? 'Aucune série ni film avec une image de fond ne porte ce nom.' : 'Aucun titre à proposer.');
                 var note = episodes && candidates.EpisodesFromSeries ? '<p>Aucun épisode ne porte ce ' + (t.Kind === 'genre' ? 'genre' : 'tag') + ' : voici ceux des séries qui le portent.</p>' : '';
                 list.innerHTML = items.length ? note + items.map(function (item) {

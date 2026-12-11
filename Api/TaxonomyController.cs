@@ -119,16 +119,15 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 .OrderBy(e => e.Type == "Series" || e.Type == "Movie" ? 0 : 1).ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
 
-            // without a search: the episodes holding the term; when none does (genres often sit on the series only), those of
-            // the series holding it. With one: the episodes of that name or of a series of that name
-            var pictured = snapshot.Entries.Where(e => e.Type == "Episode" && e.HasThumb);
-            var fromSeries = false;
-            var episodes = pictured.Where(e => search.Length > 0 ? Named(e.Name) || Named(e.SeriesName) : Holds(e)).ToList();
-            if (search.Length == 0 && !snapshot.Entries.Any(e => e.Type == "Episode" && Holds(e)))
-            {
-                episodes = pictured.Where(e => e.SeriesId.HasValue && snapshot.ById.TryGetValue(e.SeriesId.Value, out var s) && Holds(s)).ToList();
-                fromSeries = episodes.Count > 0;
-            }
+            // the episodes holding the term; when none does (genres often sit on the series only), those of the series
+            // holding it. A search stays within them, by episode or series name
+            var fromSeries = !snapshot.Entries.Any(e => e.Type == "Episode" && Holds(e));
+            var episodes = snapshot.Entries
+                .Where(e => e.Type == "Episode" && e.HasThumb && (fromSeries
+                    ? e.SeriesId.HasValue && snapshot.ById.TryGetValue(e.SeriesId.Value, out var s) && Holds(s)
+                    : Holds(e)))
+                .Where(e => search.Length == 0 || Named(e.Name) || Named(e.SeriesName))
+                .ToList();
 
             // a few of each series first, so that one long series does not fill the whole list
             var shown = episodes
@@ -145,7 +144,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 BackdropCount = backdrops.Count,
                 Episodes = shown.Select(e => new TermCandidate { Id = e.Id, Name = EpisodeLabel(e) }).ToList(),
                 EpisodeCount = episodes.Count,
-                EpisodesFromSeries = fromSeries
+                EpisodesFromSeries = fromSeries && (episodes.Count > 0 || search.Length > 0)
             };
         }
 
