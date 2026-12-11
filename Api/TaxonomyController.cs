@@ -119,13 +119,16 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 .OrderBy(e => e.Type == "Series" || e.Type == "Movie" ? 0 : 1).ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
 
-            // without a search: the episodes holding the term, or whose series holds it (genres often sit on the series only);
-            // with one: the episodes of that name or of a series of that name
-            var episodes = snapshot.Entries
-                .Where(e => e.Type == "Episode" && e.HasThumb && (search.Length > 0
-                    ? Named(e.Name) || Named(e.SeriesName)
-                    : Holds(e) || (e.SeriesId.HasValue && snapshot.ById.TryGetValue(e.SeriesId.Value, out var s) && Holds(s))))
-                .ToList();
+            // without a search: the episodes holding the term; when none does (genres often sit on the series only), those of
+            // the series holding it. With one: the episodes of that name or of a series of that name
+            var pictured = snapshot.Entries.Where(e => e.Type == "Episode" && e.HasThumb);
+            var fromSeries = false;
+            var episodes = pictured.Where(e => search.Length > 0 ? Named(e.Name) || Named(e.SeriesName) : Holds(e)).ToList();
+            if (search.Length == 0 && episodes.Count == 0)
+            {
+                episodes = pictured.Where(e => e.SeriesId.HasValue && snapshot.ById.TryGetValue(e.SeriesId.Value, out var s) && Holds(s)).ToList();
+                fromSeries = episodes.Count > 0;
+            }
 
             // a few of each series first, so that one long series does not fill the whole list
             var shown = episodes
@@ -141,7 +144,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 Backdrops = backdrops.Take(CandidateLimit).Select(e => new TermCandidate { Id = e.Id, Name = e.Name }).ToList(),
                 BackdropCount = backdrops.Count,
                 Episodes = shown.Select(e => new TermCandidate { Id = e.Id, Name = EpisodeLabel(e) }).ToList(),
-                EpisodeCount = episodes.Count
+                EpisodeCount = episodes.Count,
+                EpisodesFromSeries = fromSeries
             };
         }
 
@@ -272,6 +276,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         public List<TermCandidate> Episodes { get; set; }
 
         public int EpisodeCount { get; set; }
+
+        /// <summary>No episode holds the term: these are the episodes of the series that do</summary>
+        public bool EpisodesFromSeries { get; set; }
     }
 
     public class TaxonomyCatalog

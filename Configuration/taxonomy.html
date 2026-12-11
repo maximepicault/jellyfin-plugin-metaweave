@@ -574,7 +574,8 @@
                 var none = episodes
                     ? (searching ? 'Aucun épisode avec une vignette ne correspond.' : 'Aucun épisode avec une vignette à proposer.')
                     : (searching ? 'Aucune série ni film avec une image de fond ne porte ce nom.' : 'Aucun titre à proposer.');
-                list.innerHTML = items.length ? items.map(function (item) {
+                var note = episodes && candidates.EpisodesFromSeries ? '<p>Aucun épisode ne porte ce ' + (t.Kind === 'genre' ? 'genre' : 'tag') + ' : voici ceux des séries qui le portent.</p>' : '';
+                list.innerHTML = items.length ? note + items.map(function (item) {
                     return '<button type="button" class="tx-cand" data-item="' + escapeHtml(item.Id) + '" title="' + escapeHtml(item.Name) + '">'
                         + '<img alt="" loading="lazy" src="' + escapeHtml(itemUrl(item.Id, episodes, 360)) + '" /><span>' + escapeHtml(item.Name) + '</span></button>';
                 }).join('') + (total > items.length ? '<p>' + items.length + ' sur ' + total + ' : cherchez pour trouver les autres.</p>' : '') : '<p>' + none + '</p>';
