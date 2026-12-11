@@ -765,7 +765,7 @@
     // genres and tags are pictures: the one chosen in the plugin's page, else the backdrop of one of their items
     function tiles(k, list) {
         return h('div', { 'class': 'pj-ix-tiles' + (k === 'tags' ? ' pj-ix-small' : '') }, list.map(function (e) {
-            var src = e.Image ? client().getUrl('CustomMetadata/Taxonomy/Image/' + e.Image) : e.Picture ? image(e.Picture.replace(/-/g, ''), 'Backdrop', null, 480) : null;
+            var src = e.Image ? client().getUrl('CustomMetadata/Taxonomy/Image/' + e.Image) : e.Picture ? image(e.Picture.replace(/-/g, ''), e.Thumb ? 'Primary' : 'Backdrop', null, 480) : null;
             return choice('pj-ix-tile', k, e.Value, [src ? h('img', { alt: '', loading: 'lazy', src: src }) : null, h('b', null, marked(e.Value)), h('small', { text: count(e.Count, panel.ix.type) })]);
         }));
     }

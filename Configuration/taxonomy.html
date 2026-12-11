@@ -123,6 +123,8 @@
         #CustomMetadataTaxonomyPage .tx-side input[type="search"] { flex: none; height: 40px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--tx-border); border-radius: 6px; background: #121212; color: #fff; font: inherit; font-size: 14px; }
         #CustomMetadataTaxonomyPage .tx-cands { display: grid; flex: 1 1 auto; min-height: 110px; overflow: auto; align-content: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 3px; }
         #CustomMetadataTaxonomyPage .tx-cands p { grid-column: 1 / -1; }
+        #CustomMetadataTaxonomyPage .tx-candtabs { display: flex; flex: none; gap: 6px; }
+        #CustomMetadataTaxonomyPage .tx-candtabs:empty { display: none; }
         #CustomMetadataTaxonomyPage .tx-cand { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
         #CustomMetadataTaxonomyPage .tx-cand img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; box-sizing: border-box; border: 2px solid transparent; border-radius: 6px; background: rgba(255, 255, 255, 0.06); }
         #CustomMetadataTaxonomyPage .tx-cand:hover img, #CustomMetadataTaxonomyPage .tx-cand[aria-pressed="true"] img { border-color: var(--tx-accent); }
@@ -220,6 +222,7 @@
                         </div>
                         <p id="txSideMsg" role="status"></p>
                         <input type="search" id="txCandSearch" placeholder="Chercher une autre série ou un film…" aria-label="Chercher un titre" autocomplete="off" />
+                        <div class="tx-candtabs" id="txCandTabs" role="group" aria-label="Images proposées"></div>
                         <div class="tx-cands" id="txCands"></div>
                     </aside>
                 </div>
@@ -501,9 +504,9 @@
             }
 
             // ---------------- the images view (saved at once, apart from the rules)
-            var view = 'rules', pictures = {}, imgFilter = '', picked = null, candTurn = 0, candTimer = null;
-            function backdropUrl(id, width) { return ApiClient.getScaledImageUrl(String(id).replace(/-/g, ''), { type: 'Backdrop', maxWidth: width }); }
-            function pictureSrc(p, width) { return p.Image ? ApiClient.getUrl('CustomMetadata/Taxonomy/Image/' + p.Image) : (p.Picture ? backdropUrl(p.Picture, width) : ''); }
+            var view = 'rules', pictures = {}, imgFilter = '', picked = null, candTurn = 0, candTimer = null, candidates = null, candTab = null;
+            function itemUrl(id, thumb, width) { return ApiClient.getScaledImageUrl(String(id).replace(/-/g, ''), { type: thumb ? 'Primary' : 'Backdrop', maxWidth: width }); }
+            function pictureSrc(p, width) { return p.Image ? ApiClient.getUrl('CustomMetadata/Taxonomy/Image/' + p.Image) : (p.Picture ? itemUrl(p.Picture, p.Thumb, width) : ''); }
             function pictureOf(t) { return pictures[t.Kind + '|' + t.Key]; }
             // only the terms the library holds have a picture: the others are in no filter
             function pictured() { return terms.filter(function (t) { return t.Kind === kind && pictureOf(t); }); }
@@ -537,7 +540,7 @@
                 if (!t || open) { side.classList.toggle('tx-open', !!t); }
                 Array.prototype.forEach.call(page.querySelectorAll('.tx-tile'), function (b) { b.setAttribute('aria-pressed', String(!!t && b.getAttribute('data-tile') === t.Key)); });
                 if (!t) { return; }
-                if (changed) { qs('#txCandSearch').value = ''; qs('#txSideMsg').textContent = ''; }
+                if (changed) { qs('#txCandSearch').value = ''; qs('#txSideMsg').textContent = ''; candTab = null; }
                 renderSide();
                 if (changed) { loadCandidates(); }
             }
@@ -547,25 +550,46 @@
                 qs('#txSideName').textContent = t.Name;
                 var src = pictureSrc(p, 760), hero = qs('#txHero');
                 if (src) { hero.src = src; } else { hero.removeAttribute('src'); }
-                qs('#txSideState').textContent = p.Chosen ? 'Image choisie par vous.' : (src ? 'Image automatique.' : 'Aucun de ses titres n\'a d\'image de fond : cherchez un autre titre, ou envoyez une image.');
+                qs('#txSideState').textContent = p.Chosen ? 'Image choisie par vous.' : (src ? 'Image automatique.' : 'Aucun de ses titres n\'a d\'image de fond : prenez une vignette d\'épisode, cherchez un autre titre, ou envoyez une image.');
                 qs('#txAuto').hidden = !p.Chosen;
                 markCandidate();
             }
             function markCandidate() {
                 var t = pickedTerm(), p = t && pictureOf(t);
-                Array.prototype.forEach.call(page.querySelectorAll('.tx-cand'), function (b) { b.setAttribute('aria-pressed', String(!!p && p.Chosen && p.Picture === b.getAttribute('data-item'))); });
+                var mine = !!p && p.Chosen && !!p.Thumb === (candTab === 'episodes');
+                Array.prototype.forEach.call(page.querySelectorAll('.tx-cand'), function (b) { b.setAttribute('aria-pressed', String(mine && p.Picture === b.getAttribute('data-item'))); });
+            }
+            // the two tabs of proposed pictures: backdrops and episode thumbnails
+            function renderCandidates() {
+                var t = pickedTerm(), p = t && pictureOf(t), list = qs('#txCands'), searching = !!qs('#txCandSearch').value.trim();
+                if (!candidates) { return; }
+                // a term opens on the tab of its chosen picture, else on the one that has something
+                if (!candTab) { candTab = (p && p.Chosen && p.Thumb) || (!candidates.BackdropCount && candidates.EpisodeCount) ? 'episodes' : 'backdrops'; }
+                var episodes = candTab === 'episodes';
+                qs('#txCandTabs').innerHTML = [['backdrops', 'Fonds', candidates.BackdropCount], ['episodes', 'Épisodes', candidates.EpisodeCount]].map(function (tab) {
+                    return '<button type="button" class="tx-fchip" data-cand-tab="' + tab[0] + '" aria-pressed="' + (tab[0] === candTab) + '">' + tab[1] + ' <span>' + tab[2] + '</span></button>';
+                }).join('');
+                qs('#txCandSearch').placeholder = episodes ? 'Chercher un épisode ou une série…' : 'Chercher une autre série ou un film…';
+                var items = episodes ? candidates.Episodes : candidates.Backdrops, total = episodes ? candidates.EpisodeCount : candidates.BackdropCount;
+                var none = episodes
+                    ? (searching ? 'Aucun épisode avec une vignette ne correspond.' : 'Aucun épisode avec une vignette à proposer.')
+                    : (searching ? 'Aucune série ni film avec une image de fond ne porte ce nom.' : 'Aucun titre à proposer.');
+                list.innerHTML = items.length ? items.map(function (item) {
+                    return '<button type="button" class="tx-cand" data-item="' + escapeHtml(item.Id) + '" title="' + escapeHtml(item.Name) + '">'
+                        + '<img alt="" loading="lazy" src="' + escapeHtml(itemUrl(item.Id, episodes, 360)) + '" /><span>' + escapeHtml(item.Name) + '</span></button>';
+                }).join('') + (total > items.length ? '<p>' + items.length + ' sur ' + total + ' : cherchez pour trouver les autres.</p>' : '') : '<p>' + none + '</p>';
+                markCandidate();
             }
             function loadCandidates() {
                 var t = pickedTerm(), mine = ++candTurn, q = qs('#txCandSearch').value.trim(), list = qs('#txCands');
                 list.innerHTML = '';
+                qs('#txCandTabs').innerHTML = '';
+                candidates = null;
                 if (!t) { return; }
-                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Taxonomy/Images/Candidates', { kind: t.Kind, name: t.Name, q: q })).then(function (items) {
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Taxonomy/Images/Candidates', { kind: t.Kind, name: t.Name, q: q })).then(function (found) {
                     if (mine !== candTurn) { return; }
-                    list.innerHTML = items.length ? items.map(function (item) {
-                        return '<button type="button" class="tx-cand" data-item="' + escapeHtml(item.Id) + '" title="' + escapeHtml(item.Name) + '">'
-                            + '<img alt="" loading="lazy" src="' + escapeHtml(backdropUrl(item.Id, 360)) + '" /><span>' + escapeHtml(item.Name) + '</span></button>';
-                    }).join('') : '<p>' + (q ? 'Aucune série ni film avec une image de fond ne porte ce nom.' : 'Aucun titre à proposer.') + '</p>';
-                    markCandidate();
+                    candidates = found;
+                    renderCandidates();
                 }, function () { if (mine === candTurn) { list.innerHTML = '<p>Les titres n\'ont pas pu être lus.</p>'; } });
             }
             function loadPictures() {
@@ -597,8 +621,9 @@
             qs('#txTiles').addEventListener('click', function (e) { var b = e.target.closest('[data-tile]'); if (b) { pick(find(kind, b.getAttribute('data-tile')), true); } });
             qs('#txCands').addEventListener('click', function (e) {
                 var b = e.target.closest('[data-item]');
-                if (b) { savePicture(ApiClient.ajax({ type: 'PUT', url: pictureQuery() + '&itemId=' + b.getAttribute('data-item') })); }
+                if (b) { savePicture(ApiClient.ajax({ type: 'PUT', url: pictureQuery() + '&itemId=' + b.getAttribute('data-item') + '&thumb=' + (candTab === 'episodes') })); }
             });
+            qs('#txCandTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-cand-tab]'); if (b) { candTab = b.getAttribute('data-cand-tab'); renderCandidates(); } });
             qs('#txCandSearch').addEventListener('input', function () { clearTimeout(candTimer); candTimer = setTimeout(loadCandidates, 200); });
             qs('#txUpload').addEventListener('click', function () { qs('#txFile').click(); });
             qs('#txAuto').addEventListener('click', function () { savePicture(ApiClient.ajax({ type: 'DELETE', url: pictureQuery() })); });

@@ -130,8 +130,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>The results one gets by choosing it</summary>
         public int Count { get; set; }
 
-        /// <summary>An item whose backdrop stands for a genre</summary>
+        /// <summary>An item whose backdrop (or episode picture, see <see cref="Thumb"/>) stands for a genre or tag</summary>
         public Guid? Picture { get; set; }
+
+        /// <summary>Use the primary image of <see cref="Picture"/>, an episode, instead of its backdrop</summary>
+        public bool Thumb { get; set; }
 
         /// <summary>Uploaded image chosen for a genre or tag (file name), instead of an item's backdrop</summary>
         public string Image { get; set; }
@@ -386,7 +389,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// Gives each genre or tag a picture: the one chosen by hand when this user may see it, else the backdrop of one of
         /// its items (a series or a film first), taking the least used so that neighbouring tiles differ.
         /// </summary>
-        public void Pictures(List<IndexValue> values, string kind, Func<string, TermImage> chosen, Func<Guid, bool> mayShow)
+        public void Pictures(List<IndexValue> values, string kind, Func<string, TermImage> chosen, Func<TermImage, bool> mayShow)
         {
             var wanted = new Dictionary<string, List<(Guid Id, int Rank)>>(StringComparer.OrdinalIgnoreCase);
             foreach (var value in values)
@@ -396,9 +399,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 {
                     value.Image = own.File;
                 }
-                else if (own?.ItemId is Guid item && mayShow(item))
+                else if (own?.ItemId is Guid item && mayShow(own))
                 {
                     value.Picture = item;
+                    value.Thumb = own.Thumb;
                 }
                 else
                 {

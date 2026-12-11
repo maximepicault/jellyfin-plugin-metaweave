@@ -54,7 +54,7 @@ jellyfin-web draws its own page first, and the screen mounts a moment later (it 
 
 ## Genre and tag pictures
 
-Genres and tags are tiles. `LibraryIndexQuery.Pictures` gives each one the picture chosen on the « Genres et tags » page (`Services/TermImageStore`, `term-images.json`: an item's backdrop or an uploaded file, matched like `TaxonomyStore.Key`), else the backdrop of one of its items, the least used first. A chosen item the user may not see falls back to the automatic one. Routes: `CustomMetadata/Taxonomy/Images` (administrators) and `Taxonomy/Image/{file}` (anonymous, random names). A term renamed by a rule loses its chosen picture.
+Genres and tags are tiles. `LibraryIndexQuery.Pictures` gives each one the picture chosen on the « Genres et tags » page (`Services/TermImageStore`, `term-images.json`: an item's backdrop, an episode's own picture (`Thumb`, never chosen automatically) or an uploaded file, matched like `TaxonomyStore.Key`), else the backdrop of one of its items, the least used first. A chosen item the user may not see falls back to the automatic one. Routes: `CustomMetadata/Taxonomy/Images` (administrators) and `Taxonomy/Image/{file}` (anonymous, random names). A term renamed by a rule loses its chosen picture.
 
 The last part of `theme/projection.js` adds a search field (from 10 options) to the genre and tag lists of jellyfin-web's own filter menus (CSS section 20).
 

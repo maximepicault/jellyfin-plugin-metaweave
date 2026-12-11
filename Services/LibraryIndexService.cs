@@ -44,6 +44,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         public float? Rating;
         public long Ticks;
         public bool HasBackdrop;
+
+        /// <summary>An episode with its own picture (primary image)</summary>
+        public bool HasThumb;
         public string[] Genres;
         public string[] Tags;
         public string[] Studios;
@@ -301,6 +304,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 .Distinct()
                 .ToHashSet();
 
+            var episodeType = typeof(Episode).FullName;
+            var thumbs = db.BaseItemImageInfos.AsNoTracking()
+                .Where(m => m.ImageType == ImageInfoImageType.Primary && items.Any(i => i.Id == m.ItemId && i.Type == episodeType))
+                .Select(m => m.ItemId)
+                .Distinct()
+                .ToHashSet();
+
             var entries = rows.Select(r => new IndexEntry
             {
                 Id = r.Id,
@@ -322,6 +332,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 Rating = r.CommunityRating,
                 Ticks = r.RunTimeTicks ?? 0,
                 HasBackdrop = backdrops.Contains(r.Id),
+                HasThumb = thumbs.Contains(r.Id),
                 Genres = Split(r.Genres),
                 Tags = Split(r.Tags),
                 Studios = Split(r.Studios),

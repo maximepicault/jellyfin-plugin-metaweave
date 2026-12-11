@@ -98,7 +98,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                     foreach (var (facet, kind) in pictured)
                     {
                         query.Pictures(response.Facets[facet].Values, kind, name => _termImages.Find(chosen, kind, name),
-                            item => anywhere.Contains(item) && snapshot.ById.TryGetValue(item, out var entry) && entry.HasBackdrop);
+                            own => anywhere.Contains(own.ItemId.Value) && snapshot.ById.TryGetValue(own.ItemId.Value, out var entry)
+                                && (own.Thumb ? entry.HasThumb : entry.HasBackdrop));
                     }
                 }
 

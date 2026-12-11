@@ -77,13 +77,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                     .GroupBy(TaxonomyStore.Key)
                     .Select(g => new IndexValue { Value = g.First() })
                     .ToList();
-                query.Pictures(values, kind, name => _images.Find(chosen, kind, name), id => snapshot.ById.TryGetValue(id, out var e) && e.HasBackdrop);
+                query.Pictures(values, kind, name => _images.Find(chosen, kind, name), own => snapshot.ById.TryGetValue(own.ItemId.Value, out var e) && (own.Thumb ? e.HasThumb : e.HasBackdrop));
                 result.AddRange(values.Select(v => new TermPicture
                 {
                     Kind = kind,
                     Key = TaxonomyStore.Key(v.Value),
                     Chosen = _images.Find(chosen, kind, v.Value) != null,
                     Picture = v.Picture,
+                    Thumb = v.Thumb,
                     Image = v.Image
                 }));
             }
@@ -91,44 +92,78 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             return result;
         }
 
-        /// <summary>The items whose backdrop can stand for a term: series and films first, 60 at most</summary>
+        // candidates sent per list: a search narrows the rest down
+        private const int CandidateLimit = 60;
+
+        /// <summary>The pictures that can stand for a term: backdrops (series and films first) and episode pictures,
+        /// 60 of each at most, with the total of each</summary>
         [HttpGet("Images/Candidates")]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public ActionResult<List<TermCandidate>> Candidates([FromQuery] string kind, [FromQuery] string name, [FromQuery] string q = null)
+        public ActionResult<TermCandidates> Candidates([FromQuery] string kind, [FromQuery] string name, [FromQuery] string q = null)
         {
             var k = TaxonomyStore.NormalizeKind(kind);
             var key = TaxonomyStore.Key(name);
             var snapshot = _index.Snapshot();
             var search = TaxonomyStore.Key(q);
+            bool Holds(IndexEntry e) => (k == TaxonomyStore.GenreKind ? e.Genres : e.Tags).Any(t => TaxonomyStore.Key(t) == key);
+            bool Named(string text) => TaxonomyStore.Key(text).Contains(search, StringComparison.Ordinal);
 
             // without a search: the items holding the term (an episode stands through its series when it has no backdrop);
             // with one: any series or film of that name
             IEnumerable<IndexEntry> items = search.Length > 0
-                ? snapshot.Entries.Where(e => (e.Type == "Series" || e.Type == "Movie") && TaxonomyStore.Key(e.Name).Contains(search, StringComparison.Ordinal))
+                ? snapshot.Entries.Where(e => (e.Type == "Series" || e.Type == "Movie") && Named(e.Name))
                 : snapshot.Entries
-                    .Where(e => (k == TaxonomyStore.GenreKind ? e.Genres : e.Tags).Any(t => TaxonomyStore.Key(t) == key))
+                    .Where(Holds)
                     .Select(e => e.HasBackdrop || !e.SeriesId.HasValue || !snapshot.ById.TryGetValue(e.SeriesId.Value, out var s) ? e : s);
-
-            return items.Where(e => e.HasBackdrop).DistinctBy(e => e.Id)
+            var backdrops = items.Where(e => e.HasBackdrop).DistinctBy(e => e.Id)
                 .OrderBy(e => e.Type == "Series" || e.Type == "Movie" ? 0 : 1).ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Take(60)
-                .Select(e => new TermCandidate { Id = e.Id, Name = e.Name })
                 .ToList();
+
+            // without a search: the episodes holding the term, or whose series holds it (genres often sit on the series only);
+            // with one: the episodes of that name or of a series of that name
+            var episodes = snapshot.Entries
+                .Where(e => e.Type == "Episode" && e.HasThumb && (search.Length > 0
+                    ? Named(e.Name) || Named(e.SeriesName)
+                    : Holds(e) || (e.SeriesId.HasValue && snapshot.ById.TryGetValue(e.SeriesId.Value, out var s) && Holds(s))))
+                .ToList();
+
+            // a few of each series first, so that one long series does not fill the whole list
+            var shown = episodes
+                .GroupBy(e => e.SeriesId ?? e.Id)
+                .SelectMany(g => g.OrderBy(e => e.SeasonNumber).ThenBy(e => e.Number).Select((e, rank) => (Entry: e, Rank: rank)))
+                .OrderBy(x => x.Rank).ThenBy(x => x.Entry.SeriesName, StringComparer.CurrentCultureIgnoreCase)
+                .Take(CandidateLimit)
+                .Select(x => x.Entry)
+                .OrderBy(e => e.SeriesName, StringComparer.CurrentCultureIgnoreCase).ThenBy(e => e.SeasonNumber).ThenBy(e => e.Number);
+
+            return new TermCandidates
+            {
+                Backdrops = backdrops.Take(CandidateLimit).Select(e => new TermCandidate { Id = e.Id, Name = e.Name }).ToList(),
+                BackdropCount = backdrops.Count,
+                Episodes = shown.Select(e => new TermCandidate { Id = e.Id, Name = EpisodeLabel(e) }).ToList(),
+                EpisodeCount = episodes.Count
+            };
         }
 
-        /// <summary>Chooses the backdrop of an item as the picture of a term</summary>
+        private static string EpisodeLabel(IndexEntry e)
+        {
+            var number = e.Number.HasValue ? (e.SeasonNumber.HasValue ? "S" + e.SeasonNumber : string.Empty) + "E" + e.Number : null;
+            return string.Join(" · ", new[] { e.SeriesName, number, e.Name }.Where(part => !string.IsNullOrWhiteSpace(part)));
+        }
+
+        /// <summary>Chooses the backdrop of an item, or with <c>thumb</c> the picture of an episode, for a term</summary>
         [HttpPut("Images")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public ActionResult ChooseImage([FromQuery] string kind, [FromQuery] string name, [FromQuery] Guid itemId)
+        public ActionResult ChooseImage([FromQuery] string kind, [FromQuery] string name, [FromQuery] Guid itemId, [FromQuery] bool thumb = false)
         {
             var k = TaxonomyStore.NormalizeKind(kind);
-            if (k == null || string.IsNullOrWhiteSpace(name) || !_index.Snapshot().ById.TryGetValue(itemId, out var item) || !item.HasBackdrop)
+            if (k == null || string.IsNullOrWhiteSpace(name) || !_index.Snapshot().ById.TryGetValue(itemId, out var item) || !(thumb ? item.HasThumb : item.HasBackdrop))
             {
-                return BadRequest("Ce titre n'a pas d'image de fond");
+                return BadRequest(thumb ? "Cet épisode n'a pas de vignette" : "Ce titre n'a pas d'image de fond");
             }
 
-            _images.Set(k, name, new TermImage { ItemId = itemId });
+            _images.Set(k, name, new TermImage { ItemId = itemId, Thumb = thumb });
             return NoContent();
         }
 
@@ -216,6 +251,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
         public Guid? Picture { get; set; }
 
+        public bool Thumb { get; set; }
+
         public string Image { get; set; }
     }
 
@@ -224,6 +261,17 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         public Guid Id { get; set; }
 
         public string Name { get; set; }
+    }
+
+    public class TermCandidates
+    {
+        public List<TermCandidate> Backdrops { get; set; }
+
+        public int BackdropCount { get; set; }
+
+        public List<TermCandidate> Episodes { get; set; }
+
+        public int EpisodeCount { get; set; }
     }
 
     public class TaxonomyCatalog

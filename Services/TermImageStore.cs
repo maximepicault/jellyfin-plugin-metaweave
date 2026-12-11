@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.CustomMetadata.Services
 {
-    /// <summary>The picture chosen for a genre or a tag: the backdrop of an item, or an uploaded image</summary>
+    /// <summary>The picture chosen for a genre or a tag: the backdrop of an item, the picture of an episode, or an uploaded image</summary>
     public class TermImage
     {
         /// <summary>"genre" or "tag"</summary>
@@ -15,8 +15,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         public string Name { get; set; }
 
-        /// <summary>Item whose backdrop stands for the term</summary>
+        /// <summary>Item whose backdrop (or episode picture, see <see cref="Thumb"/>) stands for the term</summary>
         public Guid? ItemId { get; set; }
+
+        /// <summary>The item is an episode and its own picture is used, not a backdrop</summary>
+        public bool Thumb { get; set; }
 
         /// <summary>File name of an uploaded image (served by CustomMetadata/Taxonomy/Image/{file})</summary>
         public string File { get; set; }
