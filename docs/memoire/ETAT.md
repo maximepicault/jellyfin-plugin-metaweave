@@ -15,11 +15,12 @@ Jellyfin 12.4 (only, D026; 10.11.6 up to 0.0.8) metadata/image provider plugin (
 - Test results and what was not verified: see each decision.
 
 ## Déployé
-Last successful deployment: d73c271, develop, 2026-12-23
+Last successful deployment: 0ab79ec, develop, 2026-12-23
 - e585b7a includes D027 (f265ba3) and 0cd0284 (missing episodes hidden by default on the Index screens): both are on the server since that deployment (Check and Deploy reported successful, backup /var/backups/metaweave/20261128-003546). Plugin loading in the server log not checked.
 - 04bab89 (`perf(theme)`, pictures show sooner; `docs/architecture/photo-albums.md` « Pictures sooner »): gain not measured on the real server; a first visit still waited for the server (follow-up: D031).
 
 ## En cours
+- D055 (maintainer's request: watched states put back after a file or folder is renamed): committed in 6448f40 and c9f7a51; `watch-marks.mjs` 17 checks and `watch-repair.mjs` 10 checks (repair of states lost earlier, task started by hand) on the 12.4 bench, not verified on the maintainer's server. Details in `docs/architecture/maintenance.md` (« Watched states after a rename »).
 - D054 (« Mon année », variant A « Mur d'affiches »): committed in 6a4d558, deployed in d73c271; `discover-real` 118/118 reported on the 12.4 bench at 1440, 1920 and 390.
 - D053 (maintainer's request: « Mon année » stored, to see it and later compare years): committed on develop in 650ed09; `discover-real` 108/108 and `maintenance-real` 46/46 reported on the 12.4 bench, build 0 warnings. Details in `docs/architecture/theme-discover.md` (« Kept years »).
 - Audit of 2026-12-23: D049 (library kept when a source is down), D050 (season number of real episodes), D051 (backup and restore): committed in c1e09d6, 2ced4d1 and 0c5bb00; details in `docs/architecture/maintenance.md`.

@@ -1,4 +1,5 @@
 # Index
+D055 | active | Watched states are kept under the files' tags (`watch-marks/{userId}.json`) and put back after a rename, through Jellyfin's user data manager, never in its database; a task started by hand repairs the ones lost earlier | dépend de D005
 D054 | active | « Mon année » is displayed as a wall of posters (variant A « Mur d'affiches »): the page's pictures come from what was watched (amends the display part of D052) | dépend de D053 ; motivée par P074 ; motivée par P075
 D053 | active | The years in review are kept on the server: per user and year, the watched items themselves, not the computed figures; the current year follows Jellyfin, a past year only grows (amends D052's known limit) | dépend de D052 ; dépend de D005 ; dépend de D051
 D052 | active | Projection theme: home « À l'affiche » with « how long do you have » buttons, search on one page by type with the reason of each match, « Dans le même esprit » row saying what is shared, year in review as a macro view with statistics | dépend de D019 ; dépend de D025 ; motivée par P070 ; motivée par P071 ; motivée par P072 ; motivée par P073
@@ -55,6 +56,19 @@ D002 | active | Multi-source configuration keyed by tag prefix; legacy single-so
 D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, ExcludeAssets=runtime) | remplacée par D026
 
 # Détail
+
+## D055 — Watched states are kept under the files' tags and put back after a rename
+- Date : 2026-12-23 (committed in 6448f40 and c9f7a51)
+- Contexte : the maintainer asked whether renaming a file or series loses the users' history, then said yes to automatic restoration. For Jellyfin a new path is a new item. Measured on the 12.4 bench: a tagged file renamed alone keeps its state; a renamed season or series folder usually loses it (same tag or not); an untagged file renamed loses it; a full metadata refresh or an edited episode number keeps it; another scan does not bring it back.
+- Décision : `WatchMarksService` keeps, per user, one mark per item under the tags of its own name, noted at each user change (`UserDataSaved` event) and by a pass over the library. A mark whose item is gone goes to an item with the same tags, closest path first. Written with `IUserDataManager.SaveUserData`, never in the database. Only a user's own click empties a mark, a full pass never does: a state missing in Jellyfin may just be the one it lost. Series and seasons: favourite only.
+- Second part (maintainer's request, same day: repair the links already lost): `WatchRepairService`, a task started by hand, reads the states Jellyfin sets aside under a placeholder item and gives back those whose data key a single item can own. A renamed series without a TMDB/TVDB/IMDb id is found by its former id, a hash of its path: read in Jellyfin's log or computed from likely former names.
+- Alternatives écartées : matching a former series by the set of its episode numbers → a deleted series would give its states to another one. Running the repair by itself → it changes users' states from a deduction, the administrator decides when.
+- Conséquences : no tag, no return for the marks. The repair misses a former name neither logged nor guessable. Jellyfin's own task `CleanupUserDataTask` (no trigger by default) deletes states set aside for 90 days: run the repair before it. `watch-marks` is in the backup (`BackupService.Folders`, see D051) and a restore never removes a file absent from it, like the years of D053. The pass also runs in D053's scheduled task, before the years are read. A deleted account takes its file with it. No on/off option.
+- Piège : Jellyfin reuses the internal number of a deleted user, so a test account created after a deletion shows the deleted one's states until a restart.
+- Liens : dépend de D005
+- Code : Services/WatchMarks.cs, Services/WatchRepair.cs, ScheduledTasks/WatchRepairTask.cs, tools/ui-test/watch-repair.mjs, ScheduledTasks/WatchHistoryTask.cs, Services/BackupService.cs, docs/architecture/maintenance.md (« Watched states after a rename »), tools/ui-test/watch-marks.mjs
+- À réévaluer si : Jellyfin keeps user data across renames by itself.
+- Fiabilité : [vérifié: reported by the main agent, 12.4 bench] `watch-marks.mjs`, 17 checks, `watch-repair.mjs`, 10 checks. [supposé] cause of the loss: the season and episode numbers are not known yet when Jellyfin looks for the old state (not checked in its source). Not verified: the maintainer's server.
 
 ## D054 — « Mon année » as a wall of posters
 - Date : 2026-12-23 (committed in 6a4d558)
