@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 using Jellyfin.Plugin.CustomMetadata.Api;
 using Jellyfin.Plugin.CustomMetadata.Configuration;
 using Jellyfin.Plugin.CustomMetadata.Services;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
@@ -31,6 +33,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
         private readonly CastInheritance _inheritance;
         private readonly PeopleStore _people;
 
+        private readonly ILibraryManager _library;
+
         public CustomSeasonProvider(
             IHttpClientFactory httpClientFactory,
             ILogger<CustomSeasonProvider> logger,
@@ -38,8 +42,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
             SourceResolver sourceResolver,
             CastOverlayStore castOverlay,
             CastInheritance inheritance,
-            PeopleStore people)
+            PeopleStore people,
+            ILibraryManager library)
         {
+            _library = library;
             _castOverlay = castOverlay;
             _inheritance = inheritance;
             _people = people;
@@ -124,7 +130,16 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                 }
 
                 // API call to fetch the source's metadata
-                var metadata = await _apiClient.GetMetadataAsync(itemId, "season", source, cancellationToken, bypassCache: !info.IsAutomated);
+                var unanswered = false;
+                var metadata = await _apiClient.GetMetadataAsync(itemId, "season", source, cancellationToken, bypassCache: !info.IsAutomated, unanswered: () => unanswered = true);
+                BaseItem known = null;
+                if (unanswered)
+                {
+                    known = KnownMetadata.Find(_library, info.Path, true, idWithPrefix);
+                    metadata = KnownMetadata.Complete(metadata, known);
+                    _logger.LogWarning("📁 [SEASON PROVIDER] 🛟 The source did not answer for '{Id}': what the library already holds is kept", idWithPrefix);
+                }
+
 
                 if (metadata == null)
                 {
@@ -162,6 +177,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                     _castOverlay.Get("season", new[] { idWithPrefix }),
                     _inheritance.ForSeason(info.Path)));
                 CastMapper.AddCast(result, overlayCast.Count > 0 ? MetadataMerger.UnionCast(new[] { metadata.Cast, overlayCast }) : metadata.Cast, _logger);
+                KnownMetadata.KeepPeople(result, known, _library);
 
                 _logger.LogInformation(
                     "Successfully enriched metadata for source '{IdWithPrefix}'", idWithPrefix);

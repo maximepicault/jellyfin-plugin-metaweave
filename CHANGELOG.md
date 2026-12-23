@@ -7,6 +7,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 ## Unreleased
 
 - **Fix: « Reprendre » and « À suivre » jumped from one season to another.** Episodes in a tagged season folder had no season number when their file name gave none, so Jellyfin sorted all the seasons together. They now get their season's number: at the next refresh, and for those already in the library at the next missing-episodes analysis.
+- **Fix: refreshing while a source was down erased synopses and genres.** The plugin now gives back what the library already holds, also for Jellyfin's own « Remplacer toutes les métadonnées ». « Actualiser les éléments » stops after five unanswered calls and says so.
 - Genre and tag pictures can also be an episode thumbnail: the side panel of the « Images » view has two tabs, « Fonds » and « Épisodes » (the episodes carrying the genre or tag; those of its series when no episode does; the search stays within them).
 - Genres and tags have pictures you can manage: in the new « Images » view of the « Genres et tags » page (a gallery with a side panel), choose the backdrop of any title, upload an image, or go back to the automatic one.
 - Theme: tags are shown as picture tiles like genres in « Tous les filtres », and automatic pictures avoid repeating the same backdrop.

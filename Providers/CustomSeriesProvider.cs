@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 using Jellyfin.Plugin.CustomMetadata.Api;
 using Jellyfin.Plugin.CustomMetadata.Configuration;
 using Jellyfin.Plugin.CustomMetadata.Services;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
@@ -29,14 +31,18 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
         private readonly CastOverlayStore _castOverlay;
         private readonly PeopleStore _people;
 
+        private readonly ILibraryManager _library;
+
         public CustomSeriesProvider(
             IHttpClientFactory httpClientFactory,
             ILogger<CustomSeriesProvider> logger,
             CustomApiClient apiClient,
             SourceResolver sourceResolver,
             CastOverlayStore castOverlay,
-            PeopleStore people)
+            PeopleStore people,
+            ILibraryManager library)
         {
+            _library = library;
             _castOverlay = castOverlay;
             _people = people;
             logger.LogInformation("📺 [SERIES PROVIDER] ========== PROVIDER INITIALIZING ==========");
@@ -121,7 +127,16 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                 }
 
                 // API call
-                var metadata = await _apiClient.GetMetadataAsync(itemId, "series", source, cancellationToken, bypassCache: !info.IsAutomated);
+                var unanswered = false;
+                var metadata = await _apiClient.GetMetadataAsync(itemId, "series", source, cancellationToken, bypassCache: !info.IsAutomated, unanswered: () => unanswered = true);
+                BaseItem known = null;
+                if (unanswered)
+                {
+                    known = KnownMetadata.Find(_library, info.Path, true, idWithPrefix);
+                    metadata = KnownMetadata.Complete(metadata, known);
+                    _logger.LogWarning("📺 [SERIES PROVIDER] 🛟 The source did not answer for '{Id}': what the library already holds is kept", idWithPrefix);
+                }
+
                 
                 if (metadata == null)
                 {
@@ -161,6 +176,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                 // Cast added to this series in the People screen (by its tag), without duplicates with the API cast
                 var overlayCast = _people.ResolveCast(_castOverlay.Get("series", new[] { idWithPrefix }));
                 CastMapper.AddCast(result, overlayCast.Count > 0 ? MetadataMerger.UnionCast(new[] { metadata.Cast, overlayCast }) : metadata.Cast, _logger);
+                KnownMetadata.KeepPeople(result, known, _library);
 
                 _logger.LogInformation("Successfully enriched metadata for series {SeriesName}", series.Name);
             }

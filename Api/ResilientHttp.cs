@@ -245,6 +245,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             }
 
             result.DurationMs = stopwatch.ElapsedMilliseconds;
+            Services.SourceHealth.Record(source, result, logTag.Contains("SOURCE TEST", StringComparison.Ordinal), _logger);
             return result;
         }
 

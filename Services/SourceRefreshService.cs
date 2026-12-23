@@ -67,6 +67,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>Image files left in media folders (poster.jpg…) although the plugin applied another image: they come back at the next scan</summary>
         public int LocalFilesKept { get; set; }
 
+        /// <summary>Stopped before the end: the source no longer answered. What was in the library is kept.</summary>
+        public bool SourceDown { get; set; }
+
         /// <summary>Why nothing was started (a refresh is already running…)</summary>
         public string Message { get; set; }
     }
@@ -113,7 +116,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private static SourceRefreshStatus Copy(SourceRefreshStatus s) => new SourceRefreshStatus
         {
             Running = s.Running, Prefix = s.Prefix, Total = s.Total, Done = s.Done, Failed = s.Failed,
-            Series = s.Series, Seasons = s.Seasons, Episodes = s.Episodes, Albums = s.Albums, Photos = s.Photos, Videos = s.Videos, Movies = s.Movies, Phase = s.Phase, Scanned = s.Scanned, Matched = s.Matched, StartedAt = s.StartedAt, FinishedAt = s.FinishedAt, Message = s.Message, LocalFilesKept = s.LocalFilesKept
+            Series = s.Series, Seasons = s.Seasons, Episodes = s.Episodes, Albums = s.Albums, Photos = s.Photos, Videos = s.Videos, Movies = s.Movies, Phase = s.Phase, Scanned = s.Scanned, Matched = s.Matched, StartedAt = s.StartedAt, FinishedAt = s.FinishedAt, Message = s.Message, SourceDown = s.SourceDown, LocalFilesKept = s.LocalFilesKept
         };
 
         /// <summary>Finds the items, then refreshes them in the background. Returns at once with the counts.</summary>
@@ -206,8 +209,19 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>Refreshes the items one at a time (full refresh, plugin cache bypassed); a failure is counted and logged, never fatal</summary>
         private async Task RefreshItemsAsync(List<BaseItem> items, bool replaceImagesWanted)
         {
+            var sources = (Plugin.Instance?.Configuration?.Sources ?? new List<Configuration.SourceConfiguration>())
+                .Where(s => s.Enabled && !s.IsPeople && string.Equals((s.Prefix ?? string.Empty).Trim(), Status().Prefix, StringComparison.OrdinalIgnoreCase)).ToList();
             foreach (var item in items)
             {
+                // A source that failed several times in a row (each with its retries and timeouts) will not answer for the
+                // hundreds that follow. With a local source on the same prefix, what is typed there is still applied.
+                if (Unanswered(sources) >= SourceHealth.FailuresBeforeAlert && !sources.Any(s => s.IsLocal) && Status().Failed >= SourceHealth.FailuresBeforeAlert)
+                {
+                    _logger.LogWarning("🔁 [SOURCE REFRESH] ⚠️ Stopped after {Done} of {Total} item(s): the source does not answer", Status().Done + Status().Failed, items.Count);
+                    lock (StatusLock) { _status.SourceDown = true; }
+                    return;
+                }
+
                 try
                 {
                     // A photo's image is its own file, a video's comes from its frames: the source gives none, nothing is replaced
@@ -243,7 +257,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     // against the plugin's image step. The plugin's own part (matching + reading the dump in memory) is a few milliseconds.
                     _logger.LogInformation("🔁 [SOURCE REFRESH] ⏱️ '{Name}': {Total} ms (Jellyfin refresh {Jellyfin} ms{Images})",
                         item.Name, watch.ElapsedMilliseconds, jellyfinMs, replaceImages ? $", plugin images {imagesMs} ms" : ", images not replaced");
-                    lock (StatusLock) { _status.Done++; }
+                    lock (StatusLock)
+                    {
+                        // The providers kept what the library knew (KnownMetadata): nothing lost, but nothing refreshed either
+                        if (Unanswered(sources) > 0) { _status.Failed++; } else { _status.Done++; }
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -252,6 +270,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 }
             }
         }
+
+        /// <summary>Calls the sources failed in a row, the last one included (0 = the last call was answered)</summary>
+        private int Unanswered(List<Configuration.SourceConfiguration> sources)
+            => SourceHealth.Snapshot(sources, _logger).Select(h => h.FailuresInARow).DefaultIfEmpty(0).Max();
 
         /// <summary>
         /// Writes what the dump says straight onto the items, WITHOUT Jellyfin's own refresh. Everything a dump gives is already in

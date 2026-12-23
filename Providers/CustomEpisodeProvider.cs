@@ -169,7 +169,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                 }
 
                 // API call (always in multi-source mode now)
-                var metadata = await _apiClient.GetMetadataAsync(itemId, "episode", source, cancellationToken, bypassCache: !info.IsAutomated);
+                var unanswered = false;
+                var metadata = await _apiClient.GetMetadataAsync(itemId, "episode", source, cancellationToken, bypassCache: !info.IsAutomated, unanswered: () => unanswered = true);
 
                 // File bundling several API episodes ("Ep {dm-1} {dm-2}.mkv"): the following IDs complete
                 // the first one (lists merged without duplicates, single values as a fallback when empty in the first)
@@ -184,7 +185,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                     }
 
                     var extra = await _apiClient.GetMetadataAsync(
-                        _sourceResolver.ExtractIdWithoutPrefix(extraId), "episode", extraSource, cancellationToken, bypassCache: !info.IsAutomated);
+                        _sourceResolver.ExtractIdWithoutPrefix(extraId), "episode", extraSource, cancellationToken, bypassCache: !info.IsAutomated, unanswered: () => unanswered = true);
                     if (extra == null)
                     {
                         _logger.LogWarning("🎬 [EPISODE PROVIDER] ⚠️ Additional tag '{ExtraId}': no metadata returned - ignored", extraId);
@@ -210,6 +211,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                 {
                     metadata = MetadataMerger.WithExtraCast(metadata, overlayCast);
                     _logger.LogInformation("🎬 [EPISODE PROVIDER] 👥 {Count} people added from the cast overlay of '{Key}'", overlayCast.Count, idWithPrefix);
+                }
+
+                BaseItem known = null;
+                if (unanswered)
+                {
+                    known = KnownMetadata.Find(_library, info.Path, false, idWithPrefix);
+                    metadata = KnownMetadata.Complete(metadata, known);
+                    _logger.LogWarning("🎬 [EPISODE PROVIDER] 🛟 The source did not answer for '{Id}': what the library already holds is kept", idWithPrefix);
                 }
 
                 if (metadata == null)
@@ -341,6 +350,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                 result.HasMetadata = true;
 
                 CastMapper.AddCast(result, metadata.Cast, _logger);
+                KnownMetadata.KeepPeople(result, known, _library);
 
                 _logger.LogInformation(
                     "Successfully enriched metadata for episode {EpisodeName}",
