@@ -30,12 +30,14 @@ REST: `Api/MaintenanceController` (administrators only). Pages: `config.html` (R
 
 **States lost earlier (`WatchRepairService`, task « Retrouver les « vu » perdus », key `CustomMetadataWatchRepair`, no trigger: started by hand; log `🩹 [WATCH REPAIR]`).**
 - Jellyfin keeps the states of a removed item under a placeholder item, by data key: the item's own id, and series id + season + episode number. **The numbered keys are never used**: numbers get given again, and a state would go to the wrong episode (the first version did use them).
-- The item's id is a hash of its path; its name is not kept. So former paths are looked for, and a path whose hash is there is a proof:
-  1. every video path still in Jellyfin's logs, matched by tag, else by a title only one video has (`TitleOf`: letters only, without tag, number, « E03 », « Saison 2 »);
+- The item's id is a hash of its path; its name is not kept. So former paths and names are looked for; a path whose hash is there is a proof:
+  0. `WatchTraces` reads what still ties the old id to a path or a name: Jellyfin's backups (`data/backups/*.zip`) and the copies of its database left by upgrades (`data/SQLiteBackups`, `library.db.old`…), its activity list (30 days by default, « X is playing Series - Episode on Y »), the Playback Reporting plugin's database, the years kept for « Mon année ». Read only (`immutable=1`); an unreadable source is skipped with a warning;
+  1. every video path still in Jellyfin's logs, playlists and collections. For 0 and 1: the same tag, else the same title in the same series, else a title of 12 letters or more that no other video has (`TitleOf`: letters only, without tag, number, « E03 », « Saison 2 »);
   2. the same file name under former series and season folder names (`FormerNames`: without the tag, by the title, with the year; `Seasons`; series paths of the « Removing item » log lines);
   3. the same tag or title with any other number, in any season folder of the series, with or without the tag, and the usual ways to write the episode's title (`FormerFiles`).
-- Left alone: an item its user has something on or marked unwatched, a title two videos share. Copies with the same tag are one video: the closest path gets the state. The latest « non vu » wins over older states.
-- Not found: a file whose tag AND title changed, or whose folder had a name neither in the logs nor guessable.
+- Left alone: an item its user has something on or marked unwatched, a title two videos share, a short title in another series. Copies with the same tag are one video: the closest path gets the state. The latest « non vu » wins over older states.
+- What is left is counted per user in three parts: held by another video (same date: Jellyfin hands a state to the video that takes the same number), known by name but not found in the library (named in the log), without a trace.
+- Not found: a file whose tag AND title changed, or whose folder had a name neither in those sources nor guessable.
 - Cost: about 30 s for a series of 1000 episodes in 10 seasons on half of 8 cores; at most 40 folders per series.
 - The result is one line per user in the dashboard's activity (administrators see the name and the count, not the titles).
 - Test: `tools/ui-test/watch-repair.mjs`.

@@ -72,7 +72,8 @@
 | `QualityService` | library, Jellyfin's database context (read only) | Maintenance controller |
 | `AutoRefreshService` | `SourceRefreshService` | `AutoRefreshTask` |
 | `WatchHistoryService` | `LibraryIndexService` | `WatchHistoryTask`, `DiscoverController`, `WatchHistoryUserDeleted` |
-| `WatchRepairService` | the database (read), `IUserDataManager`, `WatchMarksService`, Jellyfin's log | `WatchRepairTask` |
+| `WatchRepairService` | the database (read), `IUserDataManager`, `WatchMarksService`, `WatchTraces`, Jellyfin's log | `WatchRepairTask` |
+| `WatchTraces` | Jellyfin's backups, database copies and activity list, Playback Reporting, `watch-history` (all read only) | `WatchRepairService` |
 | `WatchMarksService` (also a hosted service) | the database (read), `IUserDataManager` | library and user data events, `WatchHistoryTask`, `WatchHistoryUserDeleted` |
 | `NotificationService` (hosted) | `IHttpClientFactory`; listens to static `SourceHealth.Changed` | `MissingEpisodeService`, `VideoDownloadService`, Maintenance controller |
 | `DiagnosticService` | library, `CustomApiClient` | Diagnostic controller |

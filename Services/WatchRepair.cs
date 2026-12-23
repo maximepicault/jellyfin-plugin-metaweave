@@ -25,7 +25,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
     /// <summary>
     /// Gives back the watched states lost before <see cref="WatchMarksService"/> kept them. Jellyfin sets the states of a removed
-    /// item aside under its id, a hash of its path: its name is not kept. So former paths are looked for: in Jellyfin's logs, and
+    /// item aside under its id, a hash of its path: its name is not kept. So former paths and names are looked for: in what
+    /// <see cref="WatchTraces"/> reads (backups, activity list…), in Jellyfin's logs, and
     /// among likely ones (the same tag or the same title, with any number, in any season folder of the series, under other folder
     /// names). The hash is there or it is not: a found one is a proof. Jellyfin's series + season + number keys are never used,
     /// numbers may have been given again. Only adds, to items their user has nothing on; reads the database, writes through
@@ -39,6 +40,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         /// <summary>Letters a title needs to tell a video from another</summary>
         private const int ShortestTitle = 4;
+
+        /// <summary>Letters it needs when the series is not known to be the same</summary>
+        private const int TellingTitle = 12;
 
         /// <summary>Folders tried per series, so that a very large one does not take hours</summary>
         private const int MostFolders = 40;
@@ -54,9 +58,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly IUserDataManager _userData;
         private readonly IActivityManager _activity;
         private readonly WatchMarksService _marks;
+        private readonly WatchTraces _traces;
         private readonly ILogger<WatchRepairService> _logger;
 
-        public WatchRepairService(IDbContextFactory<JellyfinDbContext> database, ILibraryManager library, IApplicationPaths paths, IUserManager users, IUserDataManager userData, IActivityManager activity, WatchMarksService marks, ILogger<WatchRepairService> logger)
+        public WatchRepairService(IDbContextFactory<JellyfinDbContext> database, ILibraryManager library, IApplicationPaths paths, IUserManager users, IUserDataManager userData, IActivityManager activity, WatchMarksService marks, WatchTraces traces, ILogger<WatchRepairService> logger)
         {
             _database = database;
             _library = library;
@@ -65,6 +70,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             _userData = userData;
             _activity = activity;
             _marks = marks;
+            _traces = traces;
             _logger = logger;
         }
 
@@ -74,7 +80,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 .Where(i => !string.IsNullOrEmpty(i.Path)).GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First());
             var orphans = Orphans(items);
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var former = orphans.Count == 0 ? Enumerable.Empty<Guid>().ToLookup(x => x) : FormerIds(items.Values, orphans, progress, cancellationToken);
+            var traces = orphans.Count == 0 ? new List<WatchTrace>() : _traces.Read(orphans, cancellationToken);
+            var traced = traces.ToLookup(t => t.Id);
+            var former = orphans.Count == 0 ? Enumerable.Empty<Guid>().ToLookup(x => x) : FormerIds(items.Values, orphans, traces, progress, cancellationToken);
             var known = former.SelectMany(g => g).ToHashSet();
             _logger.LogInformation("🩹 [WATCH REPAIR] {Lost} removed video(s) with a state, {Known} recognised by a former path, in {Seconds} s", orphans.Count, known.Count, (int)watch.Elapsed.TotalSeconds);
 
@@ -82,7 +90,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             foreach (var user in _users.GetUsers().ToList())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var (lost, touched) = Read(user.Id);
+                var (lost, touched, dates) = Read(user.Id);
                 touched.UnionWith(_marks.Emptied(user.Id));
                 var given = 0;
                 foreach (var (id, state) in Match(ids, lost, touched))
@@ -104,14 +112,25 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     _logger.LogInformation("🩹 [WATCH REPAIR] {Path}: watched state of {At:u} given back to user {User}", item.Path, state.At, user.Id);
                 }
 
-                var unknown = lost.Count(l => !l.Value.State.IsEmpty && Guid.TryParseExact(l.Key, "D", out var id) && orphans.Contains(id) && !known.Contains(id));
-                _logger.LogInformation("🩹 [WATCH REPAIR] ✅ User {User}: {Given} given back, {Unknown} removed video(s) not recognised", user.Id, given, unknown);
-                if (given > 0 || unknown > 0)
+                // what is left: held by another video (Jellyfin hands a state to the one that takes the same number), known by name
+                // but gone from the library, or without any trace
+                var left = lost.Where(l => !l.Value.State.IsEmpty).Select(l => (Id: Guid.TryParseExact(l.Key, "D", out var id) ? id : Guid.Empty, l.Value.State)).Where(l => orphans.Contains(l.Id) && !known.Contains(l.Id)).ToList();
+                var held = left.Where(l => l.State.At.HasValue && dates.Contains(l.State.At.Value)).ToList();
+                var gone = left.Except(held).Where(l => traced[l.Id].Any()).ToList();
+                var unknown = left.Count - held.Count - gone.Count;
+                foreach (var (id, state) in gone)
+                {
+                    var trace = traced[id].First();
+                    _logger.LogInformation("🩹 [WATCH REPAIR] Not in the library any more, or several could be it: {Name} ({At:u}, user {User})", trace.Path ?? $"{trace.Series} - {trace.Name}", state.At, user.Id);
+                }
+
+                _logger.LogInformation("🩹 [WATCH REPAIR] ✅ User {User}: {Given} given back; left: {Held} held by another video, {Gone} known but not found, {Unknown} without a trace", user.Id, given, held.Count, gone.Count, unknown);
+                if (given > 0 || left.Count > 0)
                 {
                     // the administrator reads the result in Jellyfin's activity list
                     await _activity.CreateAsync(new ActivityLog($"« Vu » retrouvés pour {user.Username} : {given}", "CustomMetadataWatchRepair", user.Id)
                     {
-                        ShortOverview = unknown > 0 ? $"{unknown} ancien(s) « vu » sans vidéo reconnue : supprimée, ou renommée sans trace de son ancien nom." : null
+                        ShortOverview = left.Count > 0 ? $"{left.Count} ancien(s) « vu » non rattaché(s) : {held.Count} déjà porté(s) par une autre vidéo, {gone.Count} de vidéos connues mais introuvables, {unknown} sans trace de leur ancien nom." : null
                     });
                 }
             }
@@ -131,18 +150,18 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         }
 
         /// <summary>Videos of the library → the ids they had under other paths</summary>
-        private ILookup<Guid, Guid> FormerIds(IReadOnlyCollection<BaseItem> items, HashSet<Guid> orphans, IProgress<double> progress, CancellationToken cancellationToken)
+        private ILookup<Guid, Guid> FormerIds(IReadOnlyCollection<BaseItem> items, HashSet<Guid> orphans, List<WatchTrace> traces, IProgress<double> progress, CancellationToken cancellationToken)
         {
             var prefixes = WatchMarksService.Prefixes();
             string KeyOf(string path) => WatchMarks.KeyOf(typeof(Episode).FullName, path, prefixes);
             string SeriesKeyOf(string path) => WatchMarks.KeyOf(typeof(Series).FullName, path, prefixes) ?? string.Empty;
             // former id → the videos it can be; a title two videos share leaves both without it
-            var hits = new Dictionary<Guid, (string Path, HashSet<BaseItem> Owners)>();
+            var hits = new Dictionary<Guid, (string Path, bool Tag, HashSet<BaseItem> Owners)>();
             // folder of today → the ones its videos came from
             var formerFolders = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-            void Try(BaseItem item, string path)
+            void Try(BaseItem item, string path) => Hit(_library.GetNewItemId(path, item is Movie ? typeof(Movie) : typeof(Episode)), item, path);
+            void Hit(Guid id, BaseItem item, string path)
             {
-                var id = _library.GetNewItemId(path, item is Movie ? typeof(Movie) : typeof(Episode));
                 if (!orphans.Contains(id))
                 {
                     return;
@@ -150,26 +169,61 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
                 lock (hits)
                 {
-                    (hits.TryGetValue(id, out var hit) ? hit : hits[id] = (path, new HashSet<BaseItem>())).Owners.Add(item);
+                    // the same tag wins over the same title
+                    var tag = path != null && KeyOf(path) is { } key && key == KeyOf(item.Path);
+                    if (!hits.TryGetValue(id, out var hit) || (tag && !hit.Tag))
+                    {
+                        hit = hits[id] = (path ?? string.Empty, tag, new HashSet<BaseItem>());
+                    }
+
+                    if (hit.Tag && !tag)
+                    {
+                        return;
+                    }
+
+                    hit.Owners.Add(item);
+                    if (path == null)
+                    {
+                        return;
+                    }
+
                     var now = Path.GetDirectoryName(item.Path) ?? string.Empty;
                     (formerFolders.TryGetValue(now, out var set) ? set : formerFolders[now] = new HashSet<string>(StringComparer.Ordinal)).Add(Path.GetDirectoryName(path) ?? string.Empty);
                 }
             }
 
-            // 1. every video path still in the logs: the same tag, or the title of a single video of the library
+            // 1. every former path or name still written somewhere: the same tag, else the same title in the same series, else a
+            // long title no other video has
             var byKey = items.Select(i => (Item: i, Key: KeyOf(i.Path))).Where(i => i.Key != null).ToLookup(i => i.Key, i => i.Item);
             var byTitle = items.SelectMany(i => new[] { TitleOf(i.Path), TitleOf(i.Name) }.Where(t => t.Length >= ShortestTitle).Distinct().Select(t => (Title: t, Item: i))).ToLookup(t => t.Title, t => t.Item);
+            var seriesTitles = items.OfType<Episode>().Where(e => e.Series != null).Select(e => e.Series).DistinctBy(s => s.Id)
+                .ToDictionary(s => s.Id, s => new[] { s.Name, s.OriginalTitle, TagParser.GetOwnName(s.Path) }.Select(TitleOf).Where(t => t.Length > 0).ToHashSet());
+            bool SameSeries(BaseItem item, IEnumerable<string> names) => item is not Episode e || (seriesTitles.TryGetValue(e.SeriesId, out var own) && names.Any(own.Contains));
+            List<BaseItem> Find(string path, IEnumerable<string> seriesNames, params string[] titles)
+            {
+                // a video named before its metadata came has its tag in its name
+                if (titles.Prepend(path).Where(t => t != null).Select(KeyOf).FirstOrDefault(k => k != null && byKey[k].Any()) is { } key)
+                {
+                    return new List<BaseItem> { byKey[key].MaxBy(i => WatchMarks.Likeness(i.Path, path ?? string.Empty)) };
+                }
+
+                var names = seriesNames.Select(TitleOf).Where(n => n.Length > 0).ToHashSet();
+                var all = titles.Select(TitleOf).Where(t => t.Length >= ShortestTitle && !names.Contains(t)).Distinct().SelectMany(t => byTitle[t].Select(i => (Item: i, Title: t))).ToList();
+                var same = all.Where(i => SameSeries(i.Item, names)).Select(i => i.Item).Distinct().ToList();
+                return same.Count > 0 ? same : all.Where(i => i.Title.Length >= TellingTitle).Select(i => i.Item).Distinct().ToList();
+            }
+
+            static IEnumerable<string> Folders(string path) => (Path.GetDirectoryName(path) ?? string.Empty).Split('/', '\\');
             var (videos, series) = LoggedPaths(cancellationToken);
             foreach (var path in videos)
             {
-                if (KeyOf(path) is { } key && byKey[key].Any())
-                {
-                    Try(byKey[key].MaxBy(i => WatchMarks.Likeness(i.Path, path)), path);
-                }
-                else if (KeyOf(path) == null && byTitle[TitleOf(path)].Take(2).ToList() is { Count: 1 } one)
-                {
-                    Try(one[0], path);
-                }
+                Find(path, Folders(path), path).ForEach(i => Try(i, path));
+            }
+
+            foreach (var trace in traces)
+            {
+                Find(trace.Path, (trace.Path == null ? Enumerable.Empty<string>() : Folders(trace.Path)).Append(trace.Series), trace.Path, trace.Name)
+                    .Where(i => i is Movie == trace.Movie).ToList().ForEach(i => Hit(trace.Id, i, trace.Path));
             }
 
             progress?.Report(20);
@@ -330,25 +384,21 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             var videos = new HashSet<string>(StringComparer.Ordinal);
             var series = new HashSet<string>(StringComparer.Ordinal);
             var roots = _library.GetVirtualFolders().SelectMany(f => f.Locations ?? Array.Empty<string>()).Select(l => l.TrimEnd('/', '\\') + Path.DirectorySeparatorChar).Distinct().ToList();
-            foreach (var file in Directory.Exists(_paths.LogDirectoryPath) ? Directory.EnumerateFiles(_paths.LogDirectoryPath, "*.log") : Enumerable.Empty<string>())
+            foreach (var line in LogLines().Concat(_traces.Lists()))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                using var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-                while (reader.ReadLine() is { } line)
+                if (RemovedSeries.Match(line) is { Success: true } removed)
                 {
-                    if (RemovedSeries.Match(line) is { Success: true } removed)
-                    {
-                        series.Add(removed.Groups[1].Value);
-                    }
+                    series.Add(removed.Groups[1].Value);
+                }
 
-                    foreach (var root in roots)
+                foreach (var root in roots)
+                {
+                    for (var at = line.IndexOf(root, StringComparison.Ordinal); at >= 0; at = line.IndexOf(root, at + root.Length, StringComparison.Ordinal))
                     {
-                        for (var at = line.IndexOf(root, StringComparison.Ordinal); at >= 0; at = line.IndexOf(root, at + root.Length, StringComparison.Ordinal))
+                        if (Video.Match(line, at) is { Success: true } end)
                         {
-                            if (Video.Match(line, at) is { Success: true } end)
-                            {
-                                videos.Add(line[at..(end.Index + end.Length)]);
-                            }
+                            videos.Add(line[at..(end.Index + end.Length)]);
                         }
                     }
                 }
@@ -357,7 +407,19 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return (videos, series);
         }
 
-        private (Dictionary<string, LostState> Lost, HashSet<Guid> Touched) Read(Guid userId)
+        private IEnumerable<string> LogLines()
+        {
+            foreach (var file in Directory.Exists(_paths.LogDirectoryPath) ? Directory.EnumerateFiles(_paths.LogDirectoryPath, "*.log") : Enumerable.Empty<string>())
+            {
+                using var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+                while (reader.ReadLine() is { } line)
+                {
+                    yield return line;
+                }
+            }
+        }
+
+        private (Dictionary<string, LostState> Lost, HashSet<Guid> Touched, HashSet<DateTime> Dates) Read(Guid userId)
         {
             using var db = _database.CreateDbContext();
             var lost = db.UserData.AsNoTracking()
@@ -378,7 +440,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             var touched = db.UserData.AsNoTracking()
                 .Where(u => u.UserId == userId && u.ItemId != SetAside && (u.Played || u.PlaybackPositionTicks > 0 || u.IsFavorite || u.LastPlayedDate == null))
                 .Select(u => u.ItemId).Distinct().ToHashSet();
-            return (lost, touched);
+            var dates = db.UserData.AsNoTracking()
+                .Where(u => u.UserId == userId && u.ItemId != SetAside && u.LastPlayedDate != null)
+                .Select(u => u.LastPlayedDate.Value).ToList().Select(d => DateTime.SpecifyKind(d, DateTimeKind.Utc)).ToHashSet();
+            return (lost, touched, dates);
         }
 
         /// <summary>
