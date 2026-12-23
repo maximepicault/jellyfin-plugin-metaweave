@@ -78,9 +78,13 @@ try {
   // ---- the pages
   browser = await chromium.launch({ channel: 'chrome' });
   const errors = [];
-  const open = async (width, height) => {
+  const open = async (width, height, before) => {
     const context = await browser.newContext({ viewport: { width, height }, locale: 'fr-FR', timezoneId: 'Europe/Paris', ...(width < 500 ? { hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' } : {}) });
+    // jellyfin-web makes this id from the time: two contexts opened in the same millisecond would share it, and the second
+    // login would then end the first one's session
+    await context.addInitScript(id => { localStorage.setItem('_deviceId2', id); }, 'discover-real-' + width);
     const p = await context.newPage();
+    if (before) { await before(p); }
     p.on('pageerror', e => { if (/Theme\/projection/.test(e.stack || '')) { errors.push(e.message); } });
     p.on('console', m => { if (/projection discover/.test(m.text())) { errors.push(m.text()); } });
     await p.goto(J + '/web/'); await wait(2500);
@@ -140,7 +144,16 @@ try {
       [a.Stats.Genres, a.Stats.Tags, a.Stats.People, a.Stats.Studios, a.Stats.TopSeries, a.Stats.Finished, a.Stats.Replayed].forEach(up);
       await r.fulfill({ json: a });
     });
-    await go(p, '#/home?view=annee&annee=' + year, '.pj-dc-yearhead');
+    await go(p, '#/home', '.pj-dc-home .pj-dc-row');
+    check('menu: no second way at the foot of the home' + tag, !await p.locator('.pj-dc-band').count());
+    if (width < 900) { await p.getByRole('button', { name: 'Ouvrir le menu' }).click(); await wait(600); }
+    const entry = p.locator('.pj-dc-menu').filter({ visible: true });
+    check('menu: « Mon année », once and last' + tag, await entry.count() === 1 && await entry.evaluate(e => e.textContent === 'Mon année' && !e.nextElementSibling));
+    const box = await entry.boundingBox();
+    check('menu: the entry is wholly on screen' + tag, box.x >= 0 && box.x + box.width <= width, JSON.stringify(box));
+    await shot(p, `menu-${width}`, false);
+    await entry.click(); await p.waitForSelector('.pj-dc-yearhead', { timeout: 15000 }); await wait(900);
+    check('menu: shown as the current page' + tag, width < 900 ? !await p.locator('.MuiDrawer-paper').filter({ visible: true }).count() : await entry.getAttribute('aria-current') === 'page', width < 900 ? 'drawer closed' : '');
     check('year: the page' + tag, new RegExp('en ' + year).test(await p.locator('.pj-dc-yearhead').textContent()), await p.locator('.pj-dc-yearhead').textContent());
     check('year: twelve months, seven days' + tag, await p.locator('.pj-dc-months li').count() === 12 && await p.locator('.pj-dc-heat tbody tr').count() === 7);
     check('year: no sideways scroll' + tag, await sideways(p) <= 0);
@@ -148,9 +161,10 @@ try {
     await shot(p, `year-${width}`);
     if (main) {
       await p.locator('.pj-dc-years a').first().click(); await wait(1200);
+      check('menu: current on another year too', await p.locator('.pj-dc-menu').getAttribute('aria-current') === 'page');
       check('year: the year before', (await p.locator('.pj-dc-years b').textContent()) === String(year - 1));
       await go(p, '#/home', '.pj-dc-home .pj-dc-hero'); check('home again after the year', await p.locator('.pj-dc-year').count() === 0);
-      await go(p, '#/home?tab=1', '#favoritesTab'); check('favourites stay jellyfin-web\'s', !await p.locator('.pj-dc:visible').count());
+      await go(p, '#/home?tab=1', '#favoritesTab'); check('menu: not current on the favourites', await p.locator('.pj-dc-menu').getAttribute('aria-current') === null); check('favourites stay jellyfin-web\'s', !await p.locator('.pj-dc:visible').count());
       // last: a demo video ends by itself after two seconds and goes back
       await go(p, '#/home', '.pj-dc-home .pj-dc-hero');
       await p.locator('.pj-dc-hero .pj-ix-go').click();
@@ -159,7 +173,23 @@ try {
     }
     await p.context().close();
   };
-  for (const r of await Promise.allSettled([widths(1440, 900), widths(1920, 1080), widths(390, 844)])) {
+  // a narrow window and many libraries: the entry gives up its words, not the bar's buttons their line
+  const crowded = async () => {
+    const p = await open(900, 700, x => x.route('**/UserViews*', async r => {
+      const a = await (await r.fetch()).json(), t = a.Items[0];
+      for (let i = 0; i < 7; i++) { a.Items.push({ ...t, Name: 'Médiathèque ' + i, Id: t.Id.slice(0, 30) + (10 + i) }); }
+      await r.fulfill({ json: a });
+    }));
+    await wait(800);
+    const line = () => p.evaluate(() => { const b = document.querySelector('.MuiAppBar-root .MuiToolbar-root'); return b.lastElementChild.getBoundingClientRect().top < b.firstElementChild.getBoundingClientRect().bottom; });
+    check('menu: one line in a narrow, crowded bar', await line() && await p.locator('.pj-dc-short').count() === 1);
+    check('menu: its name is still read out', await p.getByRole('link', { name: 'Mon année' }).count() === 1);
+    await shot(p, 'menu-crowded', false);
+    await p.setViewportSize({ width: 1440, height: 900 }); await wait(500);
+    check('menu: its words are back when there is room', await line() && !await p.locator('.pj-dc-short').count());
+    await p.context().close();
+  };
+  for (const r of await Promise.allSettled([widths(1440, 900), widths(1920, 1080), widths(390, 844), crowded()])) {
     if (r.reason) { failed++; console.log('FAIL stopped:', r.reason.stack.split('\n').slice(0, 4).join(' ')); }
   }
   check('no script error', !errors.length, [...new Set(errors)].join(' | '));

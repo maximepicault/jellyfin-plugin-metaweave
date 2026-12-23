@@ -202,7 +202,6 @@
         s.heroBox = s.root.appendChild(h('div', { 'class': 'pj-dc-herobox' }));
         s.timeBox = s.root.appendChild(h('div', { 'class': 'pj-dc-time' }));
         s.rowsBox = s.root.appendChild(h('div', { 'class': 'pj-dc-rows' }));
-        s.yearBox = s.root.appendChild(h('div', { 'class': 'pj-dc-yearbox' }));
         s.budget = s.back.budget || 0;
         timeBar(s);
         sections(s).catch(function (e) { warn('sections', e); });
@@ -223,11 +222,10 @@
             });
         };
         s.refresh().catch(function (e) { if (had) { warn('home refresh', e); } else { failed(s, e); } });
-        ask('CustomMetadata/Discover/Year', { year: new Date().getFullYear(), zone: zone() }).then(function (a) {
-            if (!alive(s) || !a.Stats.Items) { return; }
-            s.yearBox.replaceChildren(h('a', { 'class': 'pj-dc-band', href: yearHref(a.Stats.Year) }, [
-                h('span', null, [h('b', { text: 'Votre année ' + a.Stats.Year }), h('small', { text: hours(a.Stats.Ticks) + ' regardées, ' + plural(a.Stats.Items, 'vidéo', 'vidéos') + ' : genres, séries, habitudes' })]), icon('arrow_forward')]));
-        }).catch(function (e) { warn('year band', e); });
+        // the menu leads to the year; a layout without that menu keeps a link here
+        if (!document.querySelector('.MuiAppBar-root')) {
+            s.root.appendChild(h('a', { 'class': 'pj-dc-band', href: yearHref(new Date().getFullYear()) }, [h('b', { text: 'Mon année' }), icon('arrow_forward')]));
+        }
     }
     function drawHome(s, data) {
         s.shown = JSON.stringify(data);
@@ -557,6 +555,44 @@
         return wanted;
     }
 
+    // ---------- « Mon année » in jellyfin-web's menu: the app bar on wide screens, the drawer on narrow ones ----------
+    // A copy of the Favourites entry, kept last: React adds and removes its own entries around it.
+    window.addEventListener('resize', function () { menu(); });
+    var YEAR_ICON = 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z';
+    // many libraries on a narrow window: the entry keeps its icon only, or the bar's buttons go to a second line
+    function fit(list, ours) {
+        var key = window.innerWidth + '|' + list.textContent, bar = list.parentNode;
+        if (list.__pjFit === key) { return; }
+        list.__pjFit = key;
+        ours.classList.remove('pj-dc-short');
+        ours.classList.toggle('pj-dc-short', bar.lastElementChild.getBoundingClientRect().top >= list.getBoundingClientRect().bottom);
+    }
+    function menu() {
+        var on = themed(), r = route(), here = !!r && r.kind === 'year';
+        [['.MuiAppBar-root .MuiStack-root > a[href="#/home?tab=1"]', false], ['.MuiDrawer-paper li > a[href="#/home?tab=1"]', true]].forEach(function (m) {
+            var model = document.querySelector(m[0]);
+            if (!model) { return; }
+            var from = m[1] ? model.parentNode : model, list = from.parentNode, ours = list.querySelector(':scope > .pj-dc-menu');
+            if (!on) { if (ours) { ours.remove(); } return; }
+            if (!ours) {
+                ours = from.cloneNode(true);
+                ours.classList.add('pj-dc-menu');
+                var svg = ours.querySelector('svg'), label = ours.querySelector('.MuiListItemText-primary'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', YEAR_ICON);
+                if (svg) { svg.removeAttribute('data-testid'); svg.replaceChildren(path); }
+                if (label) { label.textContent = 'Mon année'; }
+                else { Array.prototype.slice.call(ours.childNodes).forEach(function (n) { if (n.nodeType === 3) { n.remove(); } }); ours.appendChild(h('span', { 'class': 'pj-dc-menulabel', text: 'Mon année' })); ours.title = 'Mon année'; }
+            }
+            var link = m[1] ? ours.querySelector('a') : ours, href = yearHref(new Date().getFullYear());
+            if (link.getAttribute('href') !== href) { link.setAttribute('href', href); }
+            if (list.lastElementChild !== ours) { list.appendChild(ours); }
+            // the copy may have been made while Favourites was the current page
+            link.classList.toggle(m[1] ? 'Mui-selected' : 'MuiButton-textPrimary', here);
+            if (here) { link.setAttribute('aria-current', 'page'); } else { link.removeAttribute('aria-current'); }
+            if (!m[1]) { fit(list, ours); }
+        });
+    }
+
     // ---------- runner ----------
     var scheduled = null, last = '';
     function run() {
@@ -565,6 +601,7 @@
         var page = C.currentPage();
         if (!page) { return; }
         var r = route(), host = hostOf(r, page);
+        menu();
         document.documentElement.classList.toggle('pj-dc-shown', !!host && !refused.has(location.hash));
         if (host && !refused.has(location.hash)) {
             var s = host.__pjDc;
@@ -587,7 +624,7 @@
             if (s) { keep(s); }
         }, 200);
     }, { passive: true });
-    window.addEventListener('hashchange', function () { veil(); schedule(30); });
+    window.addEventListener('hashchange', function () { veil(); menu(); schedule(30); });
     document.addEventListener('viewshow', function (ev) {
         veil();
         // a detail page shown again keeps its row; what was watched since may change it
@@ -595,11 +632,13 @@
         schedule(0);
     }, true);
     new MutationObserver(function (records) {
+        menu();
         for (var i = 0; i < records.length; i++) {
             var t = records[i].target;
             if (!(t.closest && t.closest('.pj-ix, .pj-ix-panelbox, .pj-preview'))) { schedule(veil() ? 0 : 120); return; }
         }
     }).observe(document.body, { childList: true, subtree: true });
     veil();
+    menu();
     schedule(0);
 })();

@@ -28,5 +28,6 @@
 
 ## The year (`#/home?view=annee&annee=2026`)
 
+- Reached from « Mon année », last entry of jellyfin-web's menu (`menu()`): a copy of its Favourites entry, in the app bar (900 px and more) and in the drawer. React manages the other entries, so ours is put back last after each change. When the bar would need a second line (many libraries, narrow window), `fit()` keeps the icon only. A layout without that app bar has a link at the foot of the home instead.
 - `Discover/Year?year=&zone=`: `zone` is the browser's IANA time zone, for days and hours.
 - **Limit**: Jellyfin keeps only the last play date of each item. A rewatched video counts once, in its latest year, so an older year shrinks as things are watched again. Marking as seen by hand counts too. The page says so.
