@@ -504,7 +504,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return result;
         }
 
-        /// <summary>How many folder or file names two paths share, from the start and from the end</summary>
+        /// <summary>How close two paths are: the folders they share from the start first (same library), then the names from the end</summary>
         internal static int Likeness(string a, string b)
         {
             string[] x = (a ?? string.Empty).Split('/', '\\'), y = (b ?? string.Empty).Split('/', '\\');
@@ -519,7 +519,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 end++;
             }
 
-            return start + end;
+            return (start * 1000) + end;
         }
 
         /// <summary>
