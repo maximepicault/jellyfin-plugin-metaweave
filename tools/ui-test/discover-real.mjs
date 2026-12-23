@@ -198,12 +198,36 @@ try {
     const box = await entry.boundingBox();
     check('menu: the entry is wholly on screen' + tag, box.x >= 0 && box.x + box.width <= width, JSON.stringify(box));
     await shot(p, `menu-${width}`, false);
-    await entry.click(); await p.waitForSelector('.pj-dc-yearhead', { timeout: 15000 }); await wait(900);
+    await entry.click(); await p.waitForSelector('.pj-dc-yearhead', { timeout: 15000 });
+    const total = await p.locator('.pj-dc-yearhead h1').getAttribute('aria-label'), big = () => p.locator('.pj-dc-big').textContent();
+    const slid = () => p.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.pj-dc-wall > div > div')).transform).m41);
+    const early = await big(); await p.waitForSelector('.pj-dc-dealt', { state: 'attached' });
+    check('wall: on arrival the posters fall and the hours count up' + tag, early !== total, `${early} then ${total}`);
+    await wait(2700);
+    const s1 = await slid(); await wait(600); const s2 = await slid();
+    check('wall: then it slides to the left' + tag, await big() === total && s2 < s1 && s1 - s2 < 40, `${s1} ${s2}`);
+    const seam = await p.evaluate(() => { const d = document.querySelector('.pj-dc-wall > div > div'), k = d.children; return { off: k[12].offsetLeft - k[0].offsetLeft - (d.offsetWidth + parseFloat(getComputedStyle(d).columnGap)) / 2, spare: d.offsetWidth / 2 - innerWidth * 1.1, same: k[12].firstChild.src === k[0].firstChild.src }; });
+    check('wall: no seam where it starts again' + tag, Math.abs(seam.off) < 1.5 && seam.spare > 0 && seam.same, JSON.stringify(seam));
+    await p.locator('.pj-dc-motion').click(); const s3 = await slid(); await wait(400);
+    check('wall: it can be stopped' + tag, await slid() === s3 && await p.locator('.pj-dc-motion').textContent() !== '', s3);
+    if (main) {
+      await p.reload(); await p.waitForSelector('.pj-dc-wall', { state: 'attached', timeout: 20000 }); await wait(500);
+      check('wall: stopped, it stays so the next time', await slid() === 0 && !await p.locator('.pj-dc-dealing').count() && await big() === total);
+      await p.locator('.pj-dc-motion').click(); await wait(500);
+      check('wall: and starts again', await slid() < 0);
+      await p.evaluate(() => scrollTo(0, 2000)); await wait(400); const s4 = await slid(); await wait(400);
+      check('wall: nothing moves out of sight', await slid() === s4, s4); await p.evaluate(() => scrollTo(0, 0));
+      await p.locator('.pj-dc-podium .pj-ix-link').first().click(); await wait(2000); await p.goBack(); await p.waitForSelector('.pj-dc-wall', { state: 'attached' }); await wait(300);
+      check('wall: no second arrival on "back"', !await p.locator('.pj-dc-dealing').count() && await big() === total);
+      await p.emulateMedia({ reducedMotion: 'reduce' }); await wait(300);
+      check('wall: still when the device asks for less motion', await slid() === 0 && !await p.locator('.pj-dc-motion').isVisible());
+      await p.emulateMedia({ reducedMotion: null });
+    }
     check('menu: shown as the current page' + tag, width < 900 ? !await p.locator('.MuiDrawer-paper').filter({ visible: true }).count() : await entry.getAttribute('aria-current') === 'page', width < 900 ? 'drawer closed' : '');
     check('year: the page' + tag, new RegExp('en ' + year).test(await p.locator('.pj-dc-yearhead').textContent()), await p.locator('.pj-dc-yearhead').textContent());
     check('year: twelve months, seven days' + tag, await p.locator('.pj-dc-months li').count() === 12 && await p.locator('.pj-dc-heat tbody tr').count() === 7);
     const shown = await p.evaluate(() => { const top = s => Math.round(document.querySelector(s).getBoundingClientRect().top); return { wall: document.querySelectorAll('.pj-dc-wall span').length, genres: document.querySelectorAll('.pj-dc-genres a').length, order: top('.pj-dc-yearhead') < top('.pj-dc-figures'), feet: [...new Set([...document.querySelectorAll('.pj-dc-podium .pj-ix-frame')].map(f => Math.round(f.getBoundingClientRect().bottom)))] }; });
-    check('year: posters behind the hours, genres as pictures' + tag, shown.wall === 27 && shown.genres > 2 && shown.order, JSON.stringify(shown));
+    check('year: posters behind the hours, genres as pictures' + tag, shown.wall === 72 && shown.genres > 2 && shown.order, JSON.stringify(shown));
     check('year: the series stand on one line' + tag, Math.max(...shown.feet) - Math.min(...shown.feet) <= 1, shown.feet.join());
     check('year: a month carries the picture of what was watched' + tag, await p.locator('.pj-dc-months img').count() > 0 || !y.MonthTop.some(m => m && full.Details.find(d => d.Id === m.Id)?.ImageTags?.Primary), await p.locator('.pj-dc-months img').count());
     check('year: no sideways scroll' + tag, await sideways(p) <= 0);

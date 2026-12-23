@@ -134,6 +134,7 @@
         var root = h('div', { 'class': 'pj-ix pj-dc pj-dc-' + r.kind });
         var s = { kind: r.kind, route: r, hash: location.hash, host: host, root: root, run: 0, visit: visit() };
         s.back = memory.get(s.visit) || {};
+        s.arriving = !memory.has(s.visit);
         host.__pjDc = s;
         host.classList.add('pj-dc-on');
         host.appendChild(root);
@@ -481,8 +482,9 @@
         var what = [y.Episodes ? plural(y.Episodes, 'épisode', 'épisodes') + (y.Series > 1 ? ' de ' + nf(y.Series) + ' séries' : '') : null, y.Movies ? plural(y.Movies, 'film', 'films') : null].filter(Boolean).join(' et ') || plural(y.Items, 'vidéo', 'vidéos');
         var change = y.PreviousTicks ? Math.round(100 * (y.Ticks - y.PreviousTicks) / y.PreviousTicks) : null;
         var wall = wallOf(y, byId);
+        if (wall) { nav.appendChild(motion(wall)); }
         var out = [h('div', { 'class': 'pj-dc-walled' + (wall ? '' : ' pj-dc-nowall') }, [wall, nav, h('header', { 'class': 'pj-dc-yearhead' }, [
-            h('h1', null, [h('span', { 'class': 'pj-dc-big', text: hours(y.Ticks) })]),
+            h('h1', { 'aria-label': hours(y.Ticks) }, [h('span', { 'class': 'pj-dc-big', text: hours(y.Ticks) })]),
             h('p', { text: 'C’est ce que vous avez regardé en ' + y.Year + '\u00a0: ' + what + '. ' + habit(y.Hours) }),
             change !== null && Math.abs(change) < 1000 ? h('p', { 'class': 'pj-dc-dim', text: change === 0 ? 'Autant qu’en ' + (y.Year - 1) + '.' : Math.abs(change) + ' % de ' + (change > 0 ? 'plus' : 'moins') + ' qu’en ' + (y.Year - 1) + ' (' + hours(y.PreviousTicks) + ').' }) : null])])];
 
@@ -512,6 +514,7 @@
         line('Vos repères', [[y.First, 'Le premier de l’année'], [y.Last, 'Le dernier en date'], [y.Longest, 'Le plus long']].map(function (l) { return l[0] && { Id: l[0].Id, Name: l[0].Name, t: l[1] }; }), function (x) { return x.t; });
         out.push(h('p', { 'class': 'pj-dc-dim pj-dc-foot', text: 'Chaque année est enregistrée sur le serveur : revoir ou supprimer une vidéo plus tard ne change pas les années passées. Une vidéo vue plusieurs fois dans l’année compte une seule fois. Ce que vous marquez « vu » à la main compte aussi. Cette page ne montre votre historique qu’à vous.' }));
         s.root.replaceChildren.apply(s.root, out);
+        deal(s, wall, y.Ticks);
     }
     // deleted since: its name is all that is left
     function goneCard(x, why, poster) {
@@ -551,10 +554,58 @@
     function wallOf(y, byId) {
         var all = (y.Wall || []).map(function (id) { return poster(byId.get(bare(id)), 320); }).filter(Boolean);
         if (all.length < 6) { return null; }
-        var cells = [];
-        // a second round starts elsewhere, so that a picture is not under itself
-        for (var n = 0; n < 27; n++) { cells.push(h('span', null, picture(all[(n + 4 * Math.floor(n / all.length)) % all.length]))); }
-        return h('div', { 'class': 'pj-dc-wall', 'aria-hidden': 'true' }, h('div', null, cells));
+        // three rows of twelve; a row holds its posters twice, so that sliding by half comes back to the same picture. A second
+        // round of the same posters starts elsewhere, so that one is not under itself
+        var rows = [0, 1, 2].map(function (r) {
+            var cells = [];
+            for (var c = 0; c < 24; c++) {
+                var n = r * 12 + c % 12, img = picture(all[(n + 4 * Math.floor(n / all.length)) % all.length]);
+                img.loading = 'eager';
+                cells.push(h('span', c < 10 ? { style: '--n:' + (r * 10 + c) } : null, img));
+            }
+            return h('div', null, cells);
+        });
+        return h('div', { 'class': 'pj-dc-wall', 'aria-hidden': 'true' }, h('div', null, rows));
+    }
+    // --- the wall moves: its posters fall in place on arrival while the hours count up, then its rows slide along
+    var STILL = 'pj-dc-still';
+    function still(set) { try { if (set === undefined) { return localStorage.getItem(STILL) === '1'; } localStorage.setItem(STILL, set ? '1' : '0'); } catch (e) { /* no storage */ } return !!set; }
+    function calm() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+    // what moves by itself can be stopped, and stays so the next time
+    function motion(wall) {
+        var b = button('pj-dc-pill pj-dc-motion', {});
+        var show = function (off) {
+            wall.classList.toggle('pj-dc-stopped', off);
+            b.replaceChildren(icon(off ? 'play_arrow' : 'pause'), document.createTextNode(off ? 'Animer' : 'Arrêter'));
+            b.setAttribute('aria-label', off ? 'Animer le mur d’affiches' : 'Arrêter l’animation du mur d’affiches');
+        };
+        show(still());
+        b.addEventListener('click', function () { show(still(!still())); });
+        // nothing moves out of sight
+        if (window.IntersectionObserver) { new IntersectionObserver(function (seen) { wall.classList.toggle('pj-dc-unseen', !seen[seen.length - 1].isIntersecting); }).observe(wall); }
+        return b;
+    }
+    function deal(s, wall, ticks) {
+        if (!wall || !s.arriving || still() || calm()) { return; }
+        s.arriving = false;
+        wall.classList.add('pj-dc-dealing');
+        var big = s.root.querySelector('.pj-dc-big'), text = big.textContent, whole = Math.floor(ticks / 3.6e10), started = false;
+        if (whole > 1) { big.textContent = '0 h'; }
+        // the posters fall once there are posters to see, or after a second and a half
+        var start = function () {
+            if (started) { return; }
+            started = true;
+            wall.classList.add('pj-dc-dealt');
+            if (whole < 2) { return; }
+            var from = performance.now(), step = function (now) {
+                var p = Math.min(1, Math.max(0, (now - from) / 1700));
+                big.textContent = p < 1 ? nf(Math.round(whole * (1 - Math.pow(1 - p, 3)))) + ' h' : text;
+                if (p < 1 && big.isConnected) { requestAnimationFrame(step); }
+            };
+            requestAnimationFrame(step);
+        };
+        Promise.all(Array.prototype.map.call(wall.querySelectorAll('[style] img'), function (img) { return img.decode().catch(function () { /* an empty frame falls too */ }); })).then(start);
+        setTimeout(start, 1500);
     }
     // the more hours, the larger
     function genreWall(genres, pictures, byId) {

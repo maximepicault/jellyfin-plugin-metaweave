@@ -2395,8 +2395,18 @@ html.pj-dc-shown .backdropContainer { display: none !important; }
 .pj-ix .pj-dc-walled .pj-dc-pill { background: rgba(var(--pj-veil), .8); }
 .pj-dc-walled .pj-dc-years b { text-shadow: 0 1px 8px var(--pj-bg), 0 0 2px var(--pj-bg); }
 .pj-dc-wall { position: absolute; inset: 0; z-index: -1; }
-.pj-dc-wall > div { position: absolute; inset: -5rem -4% auto; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: .7rem; transform: rotate(-4deg); }
-.pj-dc-wall span { aspect-ratio: 2 / 3; overflow: hidden; border-radius: var(--pj-r); background: var(--pj-raise); }
+.pj-dc-wall > div { --pj-dc-gap: .7rem; --pj-dc-cell: max(9.5rem, 11.6vw); position: absolute; inset: -5rem -4% auto; display: grid; gap: var(--pj-dc-gap); transform: rotate(-4deg); }
+.pj-dc-wall > div > div { display: flex; gap: var(--pj-dc-gap); width: max-content; animation: pj-dc-slide 120s linear infinite; }
+.pj-dc-dealing > div > div { animation-delay: 2.4s; }
+.pj-dc-dealing:not(.pj-dc-dealt) > div > div, .pj-dc-wall:is(.pj-dc-stopped, .pj-dc-unseen) > div > div { animation-play-state: paused; }
+.pj-dc-dealing [style] { opacity: 0; }
+.pj-dc-dealt [style] { opacity: 1; animation: pj-dc-fall .75s calc(var(--n) * 40ms) cubic-bezier(.2, .8, .25, 1) backwards; }
+@keyframes pj-dc-slide { to { transform: translateX(calc(-50% - var(--pj-dc-gap) / 2)); } }
+@keyframes pj-dc-fall { from { opacity: 0; transform: translateY(-60vh) rotate(14deg) scale(1.15); } }
+.pj-ix .pj-dc-motion { margin-left: auto; }
+.pj-dc-motion .material-icons { font-size: 1.2rem; }
+@media (prefers-reduced-motion: reduce) { .pj-dc-wall > div > div, .pj-dc-dealt [style] { animation: none; } .pj-dc-motion { display: none !important; } }
+.pj-dc-wall span { flex: none; width: var(--pj-dc-cell); aspect-ratio: 2 / 3; overflow: hidden; border-radius: var(--pj-r); background: var(--pj-raise); }
 .pj-dc-wall img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pj-dc-wall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, var(--pj-bg) 2%, transparent 42%), linear-gradient(90deg, rgba(var(--pj-veil), .95) 6%, rgba(var(--pj-veil), .8) 42%, rgba(var(--pj-veil), .12) 88%); }
 .pj-dc-big { display: block; font: 800 clamp(4.2rem, 15vw, 13rem)/.9 var(--pj-serif); letter-spacing: -.03em; color: var(--pj-amber); }
@@ -2468,7 +2478,7 @@ html.pj-dc-shown .backdropContainer { display: none !important; }
   .pj-dc-block > .pj-ix-wide { --pj-ix-card: 100%; }
   .pj-dc-walled { min-height: 31rem; }
   .pj-dc-nowall { min-height: 0; }
-  .pj-dc-wall > div { inset: -3rem -8% auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; }
+  .pj-dc-wall > div { --pj-dc-gap: .45rem; --pj-dc-cell: 27vw; inset: -3rem -8% auto; }
   .pj-dc-wall::after { background: linear-gradient(0deg, var(--pj-bg) 34%, rgba(var(--pj-veil), .3) 80%, rgba(var(--pj-veil), .6)); }
   .pj-dc-months li > span[aria-hidden] { height: 14rem; }
   .pj-dc-months i { width: calc(100% - 1px); border-radius: 2px 2px 0 0; }
