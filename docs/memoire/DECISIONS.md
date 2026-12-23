@@ -1,4 +1,8 @@
 # Index
+D052 | active | Projection theme: home « À l'affiche » with « how long do you have » buttons, search on one page by type with the reason of each match, « Dans le même esprit » row saying what is shared, year in review as a macro view with statistics | dépend de D019 ; dépend de D025 ; motivée par P070 ; motivée par P071 ; motivée par P072 ; motivée par P073
+D051 | active | A backup is one zip of the typed data plus the configuration; caches and data describing only this server are left out; a restore replaces the whole set after saving the current state | —
+D050 | active | A real episode without a season number gets its season's number, from the provider and at the start of the missing-episodes analysis; only empty numbers, never on a locked item | —
+D049 | active | When a source does not answer, the series, season and episode providers give back what the library already holds; a source refresh stops after 5 failures in a row | motivée par P069
 D048 | active | Genres and tags have pictures managed in an « Images » view of the plugin's « Genres et tags » page (gallery and side panel), every tag is a picture tile in the Index panel, and jellyfin-web's own « Filtres » menu gets a search field over long genre and tag lists (amends D024; built 2026-12-10, committed in add1841 and bb44f72; amended 2026-12-11: the side panel also offers episode pictures in an « Épisodes » tab beside « Fonds », used only when chosen by hand, committed in 7430a77; that tab offers only the episodes carrying the term, those of its series when none does, 717c93a, fallback fixed in 9f19814; its search stays within them, 42e3512) | dépend de D012 ; dépend de D019 ; dépend de D024 ; dépend de D025 ; motivée par P063 ; motivée par P064 ; motivée par P065 ; motivée par P066 ; motivée par P067 ; motivée par P068
 D047 | active | Projection theme: a collection's episodes are 16:9 cards, and « Se terminera à » is hidden on a season's episode rows; cards get no series name or season/episode number | dépend de D019 ; motivée par P062
 D046 | active | Projection theme: a video's length has one presentation, a badge on the picture on every screen (same text on rows without a large picture), drawn and styled by the theme script (amended 2026-12-10: written with the seconds, « 24:05 » / « 1:05:12 », also on the library screens, detail header and photo libraries' videos; committed in 823454f, deployed) | dépend de D019
@@ -49,6 +53,50 @@ D002 | active | Multi-source configuration keyed by tag prefix; legacy single-so
 D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, ExcludeAssets=runtime) | remplacée par D026
 
 # Détail
+
+## D052 — Home, search, similar items and year in review of the Projection theme
+- Date : 2026-12-23 (committed in 6ed5a7d)
+- Contexte : visual variants left to choose after the 2026-12-23 audit; the maintainer chose on the mockup `theme/previews/accueil-recherche-poc.html` (untracked).
+- Décision : home = variant A « À l'affiche » (what one was watching, full width, then rows) plus variant C's « how long do you have » buttons above the rows. Search = variant A, one page, results by type, each with the reason it matched. « Dans le même esprit » = variant A, a row that says what is shared; it replaces jellyfin-web's own similar list. Year in review = variant A, macro view of the year with statistics.
+- Alternatives écartées : year B « Mois par mois » (the assistant's recommendation) → looks like a list with not much behind it, the maintainer finds the macro view with statistics much better (P073); home B « Le programme » (P070), search B « palette » Ctrl+K (P071), similar B « three beside the synopsis » (P072) → reason not stated by the maintainer.
+- Conséquences : known limit, Jellyfin keeps only the last play date per item, so a rewatched video counts once, in its latest year.
+- Liens : dépend de D019 ; dépend de D025 ; motivée par P070 ; motivée par P071 ; motivée par P072 ; motivée par P073
+- Code : theme/projection-discover.js, theme/projection.css (section 21), Api/DiscoverController.cs, Services/LibraryDiscovery.cs; docs/architecture/theme-discover.md
+- À réévaluer si : not stated.
+- Fiabilité : [vérifié: read in docs/architecture/theme-discover.md] dependence on the theme script insertion (D019) and on the Index snapshot (D025). [supposé: reported] Jellyfin's single play date. Test results not reported; not yet validated by the maintainer on the real library.
+
+## D051 — A backup is one zip of the typed data and the configuration
+- Date : 2026-12-23 (committed in 0c5bb00)
+- Contexte : backup and restore of what was typed in the plugin (configuration, local sources, people, casts, genre and tag rules and pictures, intros, ignored episodes).
+- Décision : one zip holds the typed data and the configuration. Caches, and data that only describes this server's library or files, are left out. A restore replaces the whole set, after saving the current state in `DataFolderPath/backups`, so it can be undone.
+- Alternatives écartées : none reported.
+- Conséquences : a new store of typed data MUST be added to the `Files` or `Folders` list of `BackupService`, otherwise it is silently missing from backups. Data absent from the backup is removed by a restore (it is in the safety copy), except preview videos when the backup was made without them.
+- Liens : —
+- Code : Services/BackupService.cs, Api/MaintenanceController.cs; docs/architecture/maintenance.md; tools/ui-test/maintenance-real.mjs
+- À réévaluer si : not stated.
+- Fiabilité : [vérifié: read in the code] content lists, safety copy, removal of extra files. Tested: tools/ui-test/maintenance-real.mjs, 46 checks passed on 12.4.
+
+## D050 — Real episodes without a season number get their season's number
+- Date : 2026-12-23 (committed in c1e09d6)
+- Contexte : in a tagged season folder Jellyfin leaves the episode's `ParentIndexNumber` empty for ever; NextUp then jumped from season 2023 episode 1 to season 2024.
+- Décision : such an episode gets its season's number, in `CustomEpisodeProvider` (season of the folder holding the file) and, for those already in the library, at the start of the missing-episodes analysis. Only an empty number is filled, never on a locked item.
+- Alternatives écartées : none reported.
+- Conséquences : seasons without a number stay as Jellyfin orders them. Compatible with D009: virtual episodes in season -1 are not touched (the fill takes real episodes only).
+- Liens : —
+- Code : Services/SeasonNumbers.cs (`ForFile`, `FillAsync`), Providers/CustomEpisodeProvider.cs, Services/MissingEpisodeService.cs; docs/architecture/missing-episodes.md; tools/ui-test/maintenance-real.mjs
+- À réévaluer si : not stated.
+- Fiabilité : [vérifié: read in the code] where and when the number is filled. [supposé: reported] Jellyfin's empty number and the NextUp jump.
+
+## D049 — A source that does not answer never empties the library
+- Date : 2026-12-23 (committed in 2ced4d1)
+- Contexte : a refresh with `ReplaceAllMetadata` while the API was down emptied the synopsis and genres of episodes: Jellyfin treats "nothing" as the new state, and returning `HasMetadata=false` does not prevent it.
+- Décision : when a source does not answer (network error, timeout, 5xx; in the code any error status except 404 and 410, which are answers), the series, season and episode providers return what the library already holds. `SourceRefreshService` also stops after 5 failures in a row when no local source shares the prefix (with one, what is typed there is still applied).
+- Alternatives écartées : probing the source before each item → doubles the calls and does not protect Jellyfin's own « replace all metadata » (P069).
+- Conséquences : accepted cost: during an outage, tags removed at the source stay until the next refresh. A new provider or call of `GetMetadataAsync` must pass `unanswered` to get this protection; the movie provider is not covered.
+- Liens : motivée par P069
+- Code : Services/KnownMetadata.cs, Api/CustomApiClient.cs (`GetMetadataAsync`, `unanswered`), Providers/CustomSeriesProvider.cs, CustomSeasonProvider.cs, CustomEpisodeProvider.cs, Services/SourceRefreshService.cs, Services/SourceHealth.cs (`FailuresBeforeAlert`); docs/architecture/maintenance.md; tools/ui-test/maintenance-real.mjs
+- À réévaluer si : Jellyfin stops erasing fields on an empty provider result.
+- Fiabilité : [vérifié: read in the code] the fallback and the stop. [supposé: reported] the erasure, measured on the 12.4 test container, and the `HasMetadata=false` result.
 
 ## D048 — Pictures for genres and tags, and a search in the stock filter menus
 - Date : 2026-12-10 (built; committed in add1841 and bb44f72); amended 2026-12-11 (7430a77, 717c93a, 9f19814, 42e3512)
