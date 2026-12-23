@@ -46,7 +46,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             "intros.json", "taxonomy.json", "term-images.json", "missing-ignored.json"
         };
 
-        private static readonly string[] Folders = { "local-sources", "network-icons", "intro-clips", WatchHistoryService.FolderName };
+        private static readonly string[] Folders = { "local-sources", "network-icons", "intro-clips", WatchHistoryService.FolderName, WatchMarksService.FolderName };
         private static readonly Regex IdPattern = new Regex(@"^(pending|before-restore)-[0-9a-z\-]{8,60}$", RegexOptions.Compiled);
         private static readonly SemaphoreSlim RunLock = new SemaphoreSlim(1, 1);
 
@@ -265,8 +265,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     }
 
                     // What did not exist at the time of the backup goes away (it is in the copy). A backup without the preview
-                    // videos says nothing about them: they stay. So do the years in review it does not hold.
-                    foreach (var extra in DataFiles().Where(f => !restored.Contains(f) && !f.StartsWith(WatchHistoryService.FolderName + "/", StringComparison.Ordinal) && (content.Manifest.HasVideos || !IsVideo(f))))
+                    // videos says nothing about them: they stay. So do the years in review and the watched states it does not hold.
+                    foreach (var extra in DataFiles().Where(f => !restored.Contains(f) && !f.StartsWith(WatchHistoryService.FolderName + "/", StringComparison.Ordinal) && !f.StartsWith(WatchMarksService.FolderName + "/", StringComparison.Ordinal) && (content.Manifest.HasVideos || !IsVideo(f))))
                     {
                         TryDelete(Path.Combine(Root(), extra));
                     }

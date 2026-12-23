@@ -37,7 +37,7 @@
 | `PersonNetworkSlot00…` (`PersonNetworkUrlProviders.cs`) | `IExternalUrlProvider` | Fixed pool of link slots on Jellyfin's person page, filled at runtime from `PersonNetworkStore` |
 | `MissingEpisodesTask` | `IScheduledTask` | Runs `MissingEpisodeService.AnalyzeAsync`, then `CastApplyService.SyncUntaggedAsync` (cast of the tag-less children of cascading series/seasons) |
 | `AutoRefreshTask` | `IScheduledTask` | Runs `AutoRefreshService.RunAsync` (daily, 6:00; sources with `AutoRefreshDays` > 0) |
-| `WatchHistoryTask` | `IScheduledTask` | Runs `WatchHistoryService.UpdateAll` (every 3 h) |
+| `WatchHistoryTask` | `IScheduledTask` | Runs `WatchMarksService.Pass`, then `WatchHistoryService.UpdateAll` (every 3 h) |
 | `ImagePreparationTask` | `IScheduledTask` | Runs `ImagePreparationService.PrepareAsync` (settings `PrepareLibraryImages`, `EnableThemeScript`); see `photo-albums.md` |
 | Controllers in `Api/*Controller.cs` | `ControllerBase` | §6 |
 
@@ -71,6 +71,7 @@
 | `QualityService` | library, Jellyfin's database context (read only) | Maintenance controller |
 | `AutoRefreshService` | `SourceRefreshService` | `AutoRefreshTask` |
 | `WatchHistoryService` | `LibraryIndexService` | `WatchHistoryTask`, `DiscoverController`, `WatchHistoryUserDeleted` |
+| `WatchMarksService` (also a hosted service) | the database (read), `IUserDataManager` | library and user data events, `WatchHistoryTask`, `WatchHistoryUserDeleted` |
 | `NotificationService` (hosted) | `IHttpClientFactory`; listens to static `SourceHealth.Changed` | `MissingEpisodeService`, `VideoDownloadService`, Maintenance controller |
 | `DiagnosticService` | library, `CustomApiClient` | Diagnostic controller |
 | `LibraryIndexService` (hosted) | Jellyfin's database context (read only), library, `IDtoService` | LibraryIndex controller (`theme-index.md`), Discover controller (`theme-discover.md`) |
@@ -149,6 +150,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `taxonomy.json`, `taxonomy-seen.json` | `TaxonomyStore` |
 | `diagnostic.json` | `DiagnosticService` |
 | `watch-history/{userId}/{year}.json` | `WatchHistoryService` (what each user watched, for the year in review) |
+| `watch-marks/{userId}.json` | `WatchMarksService` (each user's watched states under the files' tags) |
 | memory only: dump catalogues, download history, refresh status, CORS choice, image origins | `DumpStore`, `VideoDownloadService`, `SourceRefreshService`, `SourceHeaders.OriginMemory`, `CustomImageProvider.ImageSourcePrefixes` |
 | plugin XML config (`Jellyfin.Plugin.CustomMetadata.xml`) | `PluginConfiguration` via `XmlSerializer`: no `Dictionary`, element names = C# names (D002) |
 

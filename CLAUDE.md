@@ -110,7 +110,7 @@ The per-feature detail lives in `docs/architecture/`. **Read the matching file b
 | `docs/architecture/photo-albums.md` | photo albums and photos: content of a source, album / folder / photo providers, local albums, targeted refresh |
 | `docs/architecture/theme-index.md` | the theme's filtered lists and library screens, `theme/projection-index.js`, the server search `CustomMetadata/Index` (`LibraryIndex*`) |
 | `docs/architecture/theme-discover.md` | the theme's home, search page, « Dans le même esprit » row and year in review, `theme/projection-discover.js`, `CustomMetadata/Discover` |
-| `docs/architecture/maintenance.md` | backup and restore, source health, scheduled refresh, notifications, incomplete elements, keeping known data when a source is down |
+| `docs/architecture/maintenance.md` | backup and restore, source health, scheduled refresh, notifications, incomplete elements, keeping known data when a source is down, watched states after a rename |
 | `docs/architecture/taxonomy.md` | genres and tags rules |
 | `docs/architecture/http-and-cache.md` | `ResilientHttp`, headers, CORS, source test, metadata cache |
 

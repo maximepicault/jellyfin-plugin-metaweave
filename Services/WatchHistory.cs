@@ -207,15 +207,17 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         }
     }
 
-    /// <summary>Removes a deleted user's years</summary>
+    /// <summary>Removes a deleted user's years and watched states</summary>
     public sealed class WatchHistoryUserDeleted : IEventConsumer<UserDeletedEventArgs>
     {
         private readonly WatchHistoryService _history;
+        private readonly WatchMarksService _marks;
         private readonly ILogger<WatchHistoryUserDeleted> _logger;
 
-        public WatchHistoryUserDeleted(WatchHistoryService history, ILogger<WatchHistoryUserDeleted> logger)
+        public WatchHistoryUserDeleted(WatchHistoryService history, WatchMarksService marks, ILogger<WatchHistoryUserDeleted> logger)
         {
             _history = history;
+            _marks = marks;
             _logger = logger;
         }
 
@@ -224,6 +226,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             try
             {
                 _history.Forget(eventArgs.Argument.Id);
+                _marks.Forget(eventArgs.Argument.Id);
             }
             catch (Exception ex)
             {

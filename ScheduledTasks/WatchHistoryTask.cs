@@ -11,22 +11,26 @@ namespace Jellyfin.Plugin.CustomMetadata.ScheduledTasks
     public class WatchHistoryTask : IScheduledTask
     {
         private readonly WatchHistoryService _history;
+        private readonly WatchMarksService _marks;
 
-        public WatchHistoryTask(WatchHistoryService history)
+        public WatchHistoryTask(WatchHistoryService history, WatchMarksService marks)
         {
             _history = history;
+            _marks = marks;
         }
 
         public string Name => "Enregistrer les bilans annuels";
 
         public string Key => "CustomMetadataWatchHistory";
 
-        public string Description => "Garde ce que chaque utilisateur a regardé, année par année, pour « Mon année » : revoir ou supprimer une vidéo ne change plus les années passées.";
+        public string Description => "Garde ce que chaque utilisateur a regardé, année par année, pour « Mon année » : revoir ou supprimer une vidéo ne change plus les années passées. Remet aussi les « vu » perdus par un fichier ou un dossier renommé (nom avec un identifiant {PREFIXE-ID}).";
 
         public string Category => "Custom Metadata Provider";
 
         public Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
         {
+            // first: a renamed video has its state again when the years are read
+            _marks.Pass(cancellationToken);
             _history.UpdateAll(progress, cancellationToken);
             return Task.CompletedTask;
         }
