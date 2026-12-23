@@ -17,7 +17,7 @@
 | `tools/ui-test/` | Test bench (Docker Jellyfin 12.4 on 8097, mock API `server.py`, demo data `data.py`/`gen.py`, CDP/Playwright scripts) |
 | `deploy/` | Server-side updater (systemd timer) and its sandbox test |
 | `web/gallery.js` | Episode photo gallery script, embedded in the DLL, added to jellyfin-web’s page by `ThemeScriptMiddleware` when `EnableEpisodePhotos` is on |
-| `theme/projection.css`, `theme/projection.js`, `theme/projection-index.js`, `theme/projection-photos.js` | Optional jellyfin-web theme (D013) and its optional scripts (filtered lists, `theme-index.md`; photo libraries, `photo-albums.md`), embedded in the DLL and served by `ThemeController`; `Services/ThemeScriptMiddleware.cs` adds the scripts to jellyfin-web's page |
+| `theme/projection.css`, `theme/projection.js`, `theme/projection-index.js`, `theme/projection-photos.js`, `theme/projection-discover.js` | Optional jellyfin-web theme (D013) and its optional scripts (filtered lists, `theme-index.md`; photo libraries, `photo-albums.md`), embedded in the DLL and served by `ThemeController`; `Services/ThemeScriptMiddleware.cs` adds the scripts to jellyfin-web's page |
 
 ## 2. Wiring
 
@@ -71,7 +71,7 @@
 | `AutoRefreshService` | `SourceRefreshService` | `AutoRefreshTask` |
 | `NotificationService` (hosted) | `IHttpClientFactory`; listens to static `SourceHealth.Changed` | `MissingEpisodeService`, `VideoDownloadService`, Maintenance controller |
 | `DiagnosticService` | library, `CustomApiClient` | Diagnostic controller |
-| `LibraryIndexService` (hosted) | Jellyfin's database context (read only), library, `IDtoService` | LibraryIndex controller (`theme-index.md`) |
+| `LibraryIndexService` (hosted) | Jellyfin's database context (read only), library, `IDtoService` | LibraryIndex controller (`theme-index.md`), Discover controller (`theme-discover.md`) |
 
 Helpers get a non-generic `ILogger` from the registrator, so their log lines carry their own category (CLAUDE.md, logging).
 
@@ -163,6 +163,8 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `Theme/projection.js` (anonymous GET, ETag, revalidated on every load) | `ThemeController` → `theme/projection.js` embedded in the DLL (`ThemeAssets`) | jellyfin-web's index.html, where `ThemeScriptMiddleware` (an `IStartupFilter` registered by `PluginServiceRegistrator`) inserts the script tag when `EnableThemeScript` is on |
 | `Theme/projection-index.js` (same as `projection.js`) | `ThemeController` → `theme/projection-index.js` | inserted with `projection.js`; the « Index » screens (`theme-index.md`) |
 | `Theme/projection-photos.js` (same) | `ThemeController` → `theme/projection-photos.js` | inserted with `projection.js`; the photo library screens (`photo-albums.md`) |
+| `Theme/projection-discover.js` (same) | `ThemeController` → `theme/projection-discover.js` | home, search, similar items, year (`theme-discover.md`) |
+| `Discover/Search`, `Terms`, `Time`, `Similar`, `Year` (GET, any signed-in user, own data only) | `DiscoverController` → `LibraryDiscovery` | `theme/projection-discover.js` |
 | `Backup`, `Backup/Check`, `Backup/Restore`, `Sources/Health`, `Quality`, `Notifications/Test` (administrators) | `MaintenanceController` | `config.html`, `diagnostic.html` (`maintenance.md`) |
 | `Index` (POST, any signed-in user, over what that user sees) | `LibraryIndexController` → `LibraryIndexService` (in-memory snapshot of the library read from Jellyfin's database, read only), `LibraryIndexQuery` | the theme's « Index » screens: a page of ids and their items, counts, filters on offer |
 | `Preview/{itemId}` (any signed-in user, `api_key` in the URL; Range forwarded) | `PreviewController` → `EpisodePreviewService` (first a local episode's own preview, `LocalSourceStore.FindEpisodePreview`, read live; else the season episode list, 30 min cache) | the theme script's hover preview of a real episode: its source's `preview.url`, streamed with the source's headers |

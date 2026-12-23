@@ -86,6 +86,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     tags.Append("<script defer " + ThemeMarker + " src=\"../CustomMetadata/Theme/projection.js?v=" + ThemeAssets.ScriptVersion + "\"></script>");
                     tags.Append("<script defer " + ThemeMarker + " src=\"../CustomMetadata/Theme/projection-index.js?v=" + ThemeAssets.IndexScriptVersion + "\"></script>");
                     tags.Append("<script defer " + ThemeMarker + " src=\"../CustomMetadata/Theme/projection-photos.js?v=" + ThemeAssets.PhotosScriptVersion + "\"></script>");
+                    tags.Append("<script defer " + ThemeMarker + " src=\"../CustomMetadata/Theme/projection-discover.js?v=" + ThemeAssets.DiscoverScriptVersion + "\"></script>");
                 }
 
                 if (gallery && !html.Contains(GalleryMarker, StringComparison.Ordinal))

@@ -47,6 +47,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         /// <summary>An episode with its own picture (primary image)</summary>
         public bool HasThumb;
+        public string Overview;
         public string[] Genres;
         public string[] Tags;
         public string[] Studios;
@@ -57,6 +58,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
     }
 
     /// <summary>The library's video items as read at one moment. Shared between requests: never modified.</summary>
+    public sealed class PlayedItem
+    {
+        public bool Played;
+        public int PlayCount;
+        public DateTime? LastPlayedUtc;
+        public long PositionTicks;
+    }
+
     public sealed class IndexSnapshot
     {
         public IReadOnlyList<IndexEntry> Entries;
@@ -232,6 +241,28 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return watched;
         }
 
+        /// <summary>What the user played: when for the last time, how often, and where it was left. One line per item.</summary>
+        public Dictionary<Guid, PlayedItem> Plays(Guid userId)
+        {
+            using var db = _database.CreateDbContext();
+            return db.UserData.AsNoTracking()
+                .Where(u => u.UserId == userId && (u.Played || u.PlaybackPositionTicks > 0))
+                .Select(u => new { u.ItemId, u.Played, u.PlayCount, u.LastPlayedDate, u.PlaybackPositionTicks })
+                .ToList()
+                // several rows per item are possible (one per data key)
+                .GroupBy(u => u.ItemId)
+                .ToDictionary(g => g.Key, g => new PlayedItem
+                {
+                    Played = g.Any(u => u.Played),
+                    PlayCount = g.Max(u => u.PlayCount),
+                    LastPlayedUtc = g.Max(u => u.LastPlayedDate),
+                    PositionTicks = g.OrderByDescending(u => u.LastPlayedDate).First().PlaybackPositionTicks
+                });
+        }
+
+        /// <summary>The id Jellyfin gives a genre, for a link to its list</summary>
+        public Guid GenreId(string name) => _library.GetGenreId(name);
+
         /// <summary>The person items behind names of the cast: their id, and whether they have a picture.</summary>
         public Dictionary<string, (Guid Id, bool HasImage)> Persons(IReadOnlyCollection<string> names)
         {
@@ -288,7 +319,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             var rows = items.Where(i => i.ExtraType == null && EF.Property<object>(i, "PrimaryVersionId") == null).Select(i => new
             {
                 i.Id, i.Type, i.Name, i.SortName, i.SeriesId, i.SeriesName, i.SeasonId, i.SeasonName, i.TopParentId, i.IndexNumber, i.ParentIndexNumber,
-                i.PremiereDate, i.DateCreated, i.ProductionYear, i.IsVirtualItem, i.CommunityRating, i.RunTimeTicks, i.Genres, i.Tags, i.Studios
+                i.PremiereDate, i.DateCreated, i.ProductionYear, i.IsVirtualItem, i.CommunityRating, i.RunTimeTicks, i.Overview, i.Genres, i.Tags, i.Studios
             }).ToList();
 
             var cast = db.PeopleBaseItemMap.AsNoTracking()
@@ -333,6 +364,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 Ticks = r.RunTimeTicks ?? 0,
                 HasBackdrop = backdrops.Contains(r.Id),
                 HasThumb = thumbs.Contains(r.Id),
+                Overview = r.Overview,
                 Genres = Split(r.Genres),
                 Tags = Split(r.Tags),
                 Studios = Split(r.Studios),

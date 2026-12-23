@@ -624,6 +624,15 @@
         });
     }
 
+    // the pieces projection-discover.js (home, search, similar items, year) is built from: one kind of card everywhere
+    window.__projectionCards = {
+        h: h, button: button, icon: icon, nf: nf, plain: plain, client: client, image: image, params: params, detailsHref: detailsHref, runtime: runtime, episodeNumber: episodeNumber,
+        currentPage: currentPage, serverId: serverId, isWide: isWide,
+        card: function (raw) { return card({ sel: {} }, raw, false); },
+        face: function (name, person, width) { return personFace({ people: new Map([[name, person]]) }, name, width); },
+        tiled: function (t, width) { return t.Image ? client().getUrl('CustomMetadata/Taxonomy/Image/' + t.Image) : t.Picture ? image(t.Picture.replace(/-/g, ''), t.Thumb ? 'Primary' : 'Backdrop', null, width) : null; }
+    };
+
     // ---------- playing: jellyfin-web's "play all from here" on a hidden queue ----------
     function play(ix, shuffle) {
         query(ix, { Play: shuffle ? 'shuffle' : 'all' }).then(function (answer) {
@@ -917,7 +926,7 @@
     function coming() {
         var m = /^#\/(tv|movies)(\.html)?\?/.exec(location.hash), parent = m && params().get('topParentId');
         if (ignored.has(location.hash) || !(parent ? addressedType(m[1], parent) : listRoute())) { return false; }
-        var there = Array.prototype.some.call(document.querySelectorAll('.page:not(.hide) .pj-ix'), function (r) { return r.__pjIx.hash === location.hash; });
+        var there = Array.prototype.some.call(document.querySelectorAll('.page:not(.hide) .pj-ix'), function (r) { return r.__pjIx && r.__pjIx.hash === location.hash; });
         return !there && themed();
     }
     function veil() {

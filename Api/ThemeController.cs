@@ -17,6 +17,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private static readonly Lazy<(byte[] Data, string ETag)> JsFile = new(() => Load("theme.projection.js"));
         private static readonly Lazy<(byte[] Data, string ETag)> IndexJsFile = new(() => Load("theme.projection-index.js"));
         private static readonly Lazy<(byte[] Data, string ETag)> PhotosJsFile = new(() => Load("theme.projection-photos.js"));
+        private static readonly Lazy<(byte[] Data, string ETag)> DiscoverJsFile = new(() => Load("theme.projection-discover.js"));
         private static readonly Lazy<(byte[] Data, string ETag)> GalleryFile = new(() => Load("web.gallery.js"));
 
         public static (byte[] Data, string ETag) Css => CssFile.Value;
@@ -29,6 +30,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>The theme's third script: the photo libraries and their albums, served by ThemeController</summary>
         public static (byte[] Data, string ETag) PhotosJs => PhotosJsFile.Value;
 
+        /// <summary>The theme's fourth script: home, search, similar items and the year in review, served by ThemeController</summary>
+        public static (byte[] Data, string ETag) DiscoverJs => DiscoverJsFile.Value;
+
         /// <summary>The episode photo gallery's script (web/gallery.js), served by PhotosController</summary>
         public static (byte[] Data, string ETag) Gallery => GalleryFile.Value;
 
@@ -38,6 +42,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         public static string IndexScriptVersion => Version(IndexJsFile.Value);
 
         public static string PhotosScriptVersion => Version(PhotosJsFile.Value);
+
+        public static string DiscoverScriptVersion => Version(DiscoverJsFile.Value);
 
         public static string GalleryVersion => Version(GalleryFile.Value);
 
@@ -113,6 +119,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         [ProducesResponseType(StatusCodes.Status304NotModified)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public IActionResult PhotosScript() => Serve(ThemeAssets.PhotosJs, "text/javascript; charset=utf-8", "projection-photos.js");
+
+        /// <summary>The theme's home, search and year screens (text/javascript). 304 when the browser already has this version.</summary>
+        [HttpGet("projection-discover.js")]
+        [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status304NotModified)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public IActionResult DiscoverScript() => Serve(ThemeAssets.DiscoverJs, "text/javascript; charset=utf-8", "projection-discover.js");
 
         private IActionResult Serve((byte[] Data, string ETag) file, string contentType, string name)
         {
