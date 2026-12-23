@@ -436,11 +436,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// </summary>
         public DiscoverYear Year(int year, TimeZoneInfo zone, IReadOnlyDictionary<int, WatchYear> kept)
         {
-            var visible = _entries.Select(e => e.Id).ToHashSet();
+            // Jellyfin lists a series spread over several folders once: the other ones are seen through their episodes
+            var visible = _entries.Select(e => e.Id).Concat(_entries.Where(e => e.SeriesId.HasValue).Select(e => e.SeriesId.Value)).ToHashSet();
             bool Shown(Guid? id) => id.HasValue && (visible.Contains(id.Value) || !_byId.TryGetValue(id.Value, out var entry) || entry.IsVirtual);
 
             // the copies are cut at the server's midnight, the answer at the browser's: an item may be twice in a year around it
-            var seen = kept.Values.SelectMany(y => y.Items).Where(r => Shown(r.Id) && (r.SeriesId == null || Shown(r.SeriesId)))
+            var seen = kept.Values.SelectMany(y => y.Items).Where(r => _byId.ContainsKey(r.Id) ? Shown(r.Id) : r.SeriesId == null || Shown(r.SeriesId))
                 .Select(r => (Entry: r, At: TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(r.At, DateTimeKind.Utc), zone), r.Ticks))
                 .GroupBy(s => (s.Entry.Id, s.At.Year)).Select(g => g.MaxBy(s => s.At)).ToList();
 
