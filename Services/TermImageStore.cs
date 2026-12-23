@@ -102,6 +102,15 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return _cached = all;
         }
 
+        /// <summary>Reads term-images.json again at the next call: a backup was restored over it</summary>
+        public void Forget()
+        {
+            lock (_lock)
+            {
+                _cached = null;
+            }
+        }
+
         /// <summary>Chooses the picture of a term; null goes back to the automatic one</summary>
         public void Set(string kind, string name, TermImage image)
         {

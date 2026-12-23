@@ -109,6 +109,7 @@ The per-feature detail lives in `docs/architecture/`. **Read the matching file b
 | `docs/architecture/episode-photos.md` | episode photo gallery: photo folders, local « Photo » images, signed links, `web/gallery.js` |
 | `docs/architecture/photo-albums.md` | photo albums and photos: content of a source, album / folder / photo providers, local albums, targeted refresh |
 | `docs/architecture/theme-index.md` | the theme's filtered lists and library screens, `theme/projection-index.js`, the server search `CustomMetadata/Index` (`LibraryIndex*`) |
+| `docs/architecture/maintenance.md` | backup and restore, source health, scheduled refresh, notifications, incomplete elements, keeping known data when a source is down |
 | `docs/architecture/taxonomy.md` | genres and tags rules |
 | `docs/architecture/http-and-cache.md` | `ResilientHttp`, headers, CORS, source test, metadata cache |
 

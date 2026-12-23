@@ -43,17 +43,24 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly ConcurrentDictionary<string, byte> _pending = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, DateTime> _failed = new ConcurrentDictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
+        private readonly NotificationService _notifications;
+
+        // Finished since the last message: one notification per batch, not one per file
+        private readonly ConcurrentQueue<(string Title, bool Ok)> _toNotify = new ConcurrentQueue<(string, bool)>();
+
         public VideoDownloadService(
             IHttpClientFactory httpClientFactory,
             IMediaEncoder mediaEncoder,
             ILibraryManager libraryManager,
             ITaskManager taskManager,
+            NotificationService notifications,
             ILogger<VideoDownloadService> logger)
         {
             _httpClientFactory = httpClientFactory;
             _mediaEncoder = mediaEncoder;
             _libraryManager = libraryManager;
             _taskManager = taskManager;
+            _notifications = notifications;
             _logger = logger;
         }
 
@@ -367,6 +374,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 job.FinishedAt = DateTime.UtcNow;
                 _pending.TryRemove(job.Key, out _);
                 TrimFinished();
+                if (job.Status == StatusDone || job.Status == StatusFailed)
+                {
+                    _toNotify.Enqueue((job.Title, job.Status == StatusDone));
+                }
             }
         }
 
@@ -375,6 +386,17 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         {
             lock (_scanLock)
             {
+                if (Volatile.Read(ref _held) == 0 && _queue.Reader.Count == 0 && !_toNotify.IsEmpty)
+                {
+                    var finished = new List<(string Title, bool Ok)>();
+                    while (_toNotify.TryDequeue(out var one))
+                    {
+                        finished.Add(one);
+                    }
+
+                    _notifications.Downloads(finished.Where(f => f.Ok).Select(f => f.Title).ToList(), finished.Where(f => !f.Ok).Select(f => f.Title).ToList());
+                }
+
                 if (!_scanNeeded || Volatile.Read(ref _held) > 0 || _queue.Reader.Count > 0)
                 {
                     return;

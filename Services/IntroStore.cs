@@ -341,6 +341,15 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
         }
 
+        /// <summary>Reads intros.json again at the next call: a backup was restored over it</summary>
+        public void Forget()
+        {
+            lock (_lock)
+            {
+                _data = null;
+            }
+        }
+
         private Data Load()
         {
             if (_data != null)

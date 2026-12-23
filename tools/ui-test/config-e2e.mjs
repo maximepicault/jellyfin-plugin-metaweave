@@ -94,6 +94,7 @@ try {
 
   await open();
   const original = await getCfg();
+  const own = original.Sources.length;   // the bench may already hold other sources
   // field missing from the form, customised "by hand" (as in the XML)
   const seeded = JSON.parse(JSON.stringify(original));
   seeded.Sources[0].VideoFieldMappings.Cast = 'castX'; seeded.Sources[0].VideoFieldMappings.ProductionYear = 'yearX'; seeded.Sources[0].SeriesFieldMappings.BannerUrl = 'bannerX';
@@ -126,24 +127,24 @@ try {
   await set('srcName', 'Nouvelle'); await set('srcPrefix', 'nv'); await set('srcBaseUrl', 'http://172.17.0.1:8765');
   await click(`${C} #btnSaveQuit`); await wait(2500);
   c = await getCfg();
-  ok('source added', c.Sources.length === 2 && c.Sources[1].Prefix === 'nv', String(c.Sources.length));
-  ok('default mapping saved', c.Sources[1].VideoFieldMappings.Title === 'title' && c.Sources[1].VideoFieldMappings.ImagesArray === 'images');
+  ok('source added', c.Sources.length === own + 1 && c.Sources[own].Prefix === 'nv', String(c.Sources.length));
+  ok('default mapping saved', c.Sources[own].VideoFieldMappings.Title === 'title' && c.Sources[own].VideoFieldMappings.ImagesArray === 'images');
 
   // 4. cancel without saving, then delete
   // Cards are grouped by prefix, so the card is found by its name; confirm() is answered yes (a native dialog would block the driving)
   const editByName = name => evalJs(`(function(){window.__cmdAnswer='ok'; if(!window.__cmdAuto){window.__cmdAuto=new MutationObserver(function(){var b=document.querySelector('.cmd-backdrop [data-cmd='+window.__cmdAnswer+']'); if(b){b.click();}}); window.__cmdAuto.observe(document.documentElement,{childList:true,subtree:true});} var c=Array.from(document.querySelectorAll('${C} .cm-card')).find(function(x){return x.textContent.indexOf(${JSON.stringify(name)})>=0;}); if(!c) return false; c.querySelector('button.raised').click(); return true;})()`);
   ok('new source card found', await editByName('Nouvelle')); await wait(500);
   await set('srcName', 'Ne doit pas être gardé'); await click(`${C} #btnCancelEdit`); await wait(500);
-  c = await getCfg(); ok('cancel: nothing saved', c.Sources[1].Name === 'Nouvelle', c.Sources[1].Name);
+  c = await getCfg(); ok('cancel: nothing saved', c.Sources[own].Name === 'Nouvelle', c.Sources[own].Name);
   await editByName('Nouvelle'); await wait(500);
   await click(`${C} #btnDeleteSource`); await wait(2500);
-  c = await getCfg(); ok('source deleted', c.Sources.length === 1, String(c.Sources.length));
+  c = await getCfg(); ok('source deleted', c.Sources.length === own, String(c.Sources.length));
 
   // 5. global settings: saved with their own button, without touching the sources
   await open(); await click(`${C} [data-tab=settings]`); await wait(300);
   await evalJs(`(function(){var e=document.querySelector('${C} #chkEnableCasting'); e.checked=false; e.dispatchEvent(new Event('change',{bubbles:true})); return true;})()`);
   await click(`${C} #paneSettings button[type=submit]`); await wait(2500);
-  c = await getCfg(); ok('setting saved', c.EnableCasting === false && c.Sources.length === 1);
+  c = await getCfg(); ok('setting saved', c.EnableCasting === false && c.Sources.length === own);
 
   await setCfg(original);  // put the original configuration back
   console.log('original configuration restored');

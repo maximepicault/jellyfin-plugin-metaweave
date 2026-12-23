@@ -77,6 +77,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Configuration
         /// </summary>
         public string LocalDataId { get; set; } = string.Empty;
 
+        /// <summary>Every how many days the scheduled task refreshes the metadata of this source's items (AutoRefreshService). 0 = never</summary>
+        public int AutoRefreshDays { get; set; }
+
         /// <summary>
         /// "People" source: supplies PEOPLE (cast) to the plugin's directory, by identifier
         /// (PersonEndpoint). It enriches no media and is never chosen by a file's tag.

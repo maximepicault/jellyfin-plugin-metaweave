@@ -111,7 +111,7 @@ New episodes are analysed by Jellyfin's media segment scan. The provider « Cust
 | Configuration (sources, settings) | `/var/lib/jellyfin/plugins/configurations/Jellyfin.Plugin.CustomMetadata.xml` |
 | Directory, casts, local sources, caches | the plugin's data folder: `plugins/Jellyfin.Plugin.CustomMetadata/` (`people.json`, `episode-cast.json`, `local-sources/`, `intros.json`, `intro-clips/`, `cache/`, `missing-episodes-cache/`) |
 
-Include these files in your backups: local sources and the people directory exist nowhere else.
+Local sources and the people directory exist nowhere else. Configuration → Réglages → « Sauvegarde » puts everything you typed in one file, and restores it. That file contains your API keys: keep it somewhere safe.
 
 ## Episode photo gallery (optional)
 

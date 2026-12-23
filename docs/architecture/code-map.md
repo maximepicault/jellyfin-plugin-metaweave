@@ -36,6 +36,7 @@
 | `PreviewMediaSourceProvider` | `IMediaSourceProvider` | Makes a virtual episode playable through its preview trailer (`PreviewMapper`) |
 | `PersonNetworkSlot00…` (`PersonNetworkUrlProviders.cs`) | `IExternalUrlProvider` | Fixed pool of link slots on Jellyfin's person page, filled at runtime from `PersonNetworkStore` |
 | `MissingEpisodesTask` | `IScheduledTask` | Runs `MissingEpisodeService.AnalyzeAsync`, then `CastApplyService.SyncUntaggedAsync` (cast of the tag-less children of cascading series/seasons) |
+| `AutoRefreshTask` | `IScheduledTask` | Runs `AutoRefreshService.RunAsync` (daily, 6:00; sources with `AutoRefreshDays` > 0) |
 | `ImagePreparationTask` | `IScheduledTask` | Runs `ImagePreparationService.PrepareAsync` (settings `PrepareLibraryImages`, `EnableThemeScript`); see `photo-albums.md` |
 | Controllers in `Api/*Controller.cs` | `ControllerBase` | §6 |
 
@@ -65,6 +66,10 @@
 | `MissingEpisodeService` | library, providers manager, API client, stores, `VideoDownloadService`, `DumpCoverageService` | task, MissingEpisodes/Diagnostic controllers, `CustomEpisodeProvider` (static `TryGetAssignedNumber`) |
 | `ChapterService` (hosted) | `IChapterManager` | fed by `CustomEpisodeProvider` through static `ChapterService.Remember` |
 | `DumpCoverageCache` (hosted), `DumpCoverageService` | library, `DumpStore` | Dump controller, `MissingEpisodeService` (dump seasons) |
+| `BackupService` | people / intro / term image stores, metadata cache, `SourceRefreshService` | Maintenance controller (`maintenance.md`) |
+| `QualityService` | library, Jellyfin's database context (read only) | Maintenance controller |
+| `AutoRefreshService` | `SourceRefreshService` | `AutoRefreshTask` |
+| `NotificationService` (hosted) | `IHttpClientFactory`; listens to static `SourceHealth.Changed` | `MissingEpisodeService`, `VideoDownloadService`, Maintenance controller |
 | `DiagnosticService` | library, `CustomApiClient` | Diagnostic controller |
 | `LibraryIndexService` (hosted) | Jellyfin's database context (read only), library, `IDtoService` | LibraryIndex controller (`theme-index.md`) |
 
@@ -158,6 +163,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `Theme/projection.js` (anonymous GET, ETag, revalidated on every load) | `ThemeController` → `theme/projection.js` embedded in the DLL (`ThemeAssets`) | jellyfin-web's index.html, where `ThemeScriptMiddleware` (an `IStartupFilter` registered by `PluginServiceRegistrator`) inserts the script tag when `EnableThemeScript` is on |
 | `Theme/projection-index.js` (same as `projection.js`) | `ThemeController` → `theme/projection-index.js` | inserted with `projection.js`; the « Index » screens (`theme-index.md`) |
 | `Theme/projection-photos.js` (same) | `ThemeController` → `theme/projection-photos.js` | inserted with `projection.js`; the photo library screens (`photo-albums.md`) |
+| `Backup`, `Backup/Check`, `Backup/Restore`, `Sources/Health`, `Quality`, `Notifications/Test` (administrators) | `MaintenanceController` | `config.html`, `diagnostic.html` (`maintenance.md`) |
 | `Index` (POST, any signed-in user, over what that user sees) | `LibraryIndexController` → `LibraryIndexService` (in-memory snapshot of the library read from Jellyfin's database, read only), `LibraryIndexQuery` | the theme's « Index » screens: a page of ids and their items, counts, filters on offer |
 | `Preview/{itemId}` (any signed-in user, `api_key` in the URL; Range forwarded) | `PreviewController` → `EpisodePreviewService` (first a local episode's own preview, `LocalSourceStore.FindEpisodePreview`, read live; else the season episode list, 30 min cache) | the theme script's hover preview of a real episode: its source's `preview.url`, streamed with the source's headers |
 | `Preview/{itemId}/Clip` (same access; Range) | `PreviewController` → `PreviewClipService` ({DataFolderPath}/episode-previews, built by `ScheduledTasks/PreviewClipsTask` with ffmpeg) | the theme script's hover preview when the source has no preview |

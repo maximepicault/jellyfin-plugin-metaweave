@@ -12,6 +12,9 @@
         #CustomMetadataDiagnosticPage .dg-wrap { container-type: inline-size; max-width: 1340px; }
         /* Tab bar shared by the plugin's pages: keep it identical in config.html, missing.html, people.html and diagnostic.html */
         #CustomMetadataDiagnosticPage .cmn-nav { position: relative; display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
+        /* The one blue of a main action (white text on it: 5:1), and centred labels whatever the button's width */
+        #CustomMetadataDiagnosticPage .button-submit { background: #00779f; color: #fff; }
+        #CustomMetadataDiagnosticPage .emby-button.raised { justify-content: center; text-align: center; }
         #CustomMetadataDiagnosticPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 16px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
         #CustomMetadataDiagnosticPage .cmn-tab:hover { color: #fff; }
         #CustomMetadataDiagnosticPage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
@@ -56,8 +59,9 @@
         #CustomMetadataDiagnosticPage .dg-tile b { font-size: 22px; }
         #CustomMetadataDiagnosticPage .dg-tile span { font-size: 13px; color: var(--dg-muted); }
         #CustomMetadataDiagnosticPage .dg-rows { border: 1px solid var(--dg-border); border-radius: 10px; overflow: hidden; }
-        #CustomMetadataDiagnosticPage .dg-row { display: grid; grid-template-columns: minmax(0, 1.3fr) 80px minmax(0, 1.6fr) auto; gap: 6px 18px; align-items: center; padding: 10px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+        #CustomMetadataDiagnosticPage .dg-row { display: grid; grid-template-columns: minmax(0, 1.3fr) 80px minmax(0, 1.6fr) 130px; gap: 6px 18px; align-items: center; padding: 10px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
         #CustomMetadataDiagnosticPage .dg-row:last-child { border-bottom: 0; }
+        #CustomMetadataDiagnosticPage .dg-row > :last-child { justify-self: end; }
         #CustomMetadataDiagnosticPage .dg-row-head { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dg-muted); }
         #CustomMetadataDiagnosticPage .dg-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
         #CustomMetadataDiagnosticPage .dg-name strong, #CustomMetadataDiagnosticPage .dg-name code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -67,12 +71,17 @@
         #CustomMetadataDiagnosticPage .dg-rowbtn:hover { border-color: #00a4dc; }
         #CustomMetadataDiagnosticPage .dg-empty { padding: 22px 16px; text-align: center; color: var(--dg-muted); line-height: 1.5; }
         #CustomMetadataDiagnosticPage .dg-note { margin: 12px 0 0; font-size: 13px; color: var(--dg-muted); line-height: 1.5; }
+        #CustomMetadataDiagnosticPage .dg-name a { color: inherit; text-decoration: none; }
+        #CustomMetadataDiagnosticPage .dg-name a:hover { text-decoration: underline; }
+        #CustomMetadataDiagnosticPage .dg-gaps { display: flex; flex-wrap: wrap; gap: 6px; }
+        #CustomMetadataDiagnosticPage .dg-gaps span { padding: 2px 10px; border: 1px solid rgba(255, 210, 127, 0.45); border-radius: 99px; font-size: 13px; color: var(--dg-warn); }
+        #CustomMetadataDiagnosticPage .dg-more { margin: 12px 0 0; }
         @container (max-width: 760px) {
             #CustomMetadataDiagnosticPage .dg-step { grid-template-columns: 56px minmax(0, 1fr); }
             #CustomMetadataDiagnosticPage .dg-step-detail, #CustomMetadataDiagnosticPage .dg-step .dg-action { grid-column: 1 / -1; justify-self: start; }
             #CustomMetadataDiagnosticPage .dg-row { grid-template-columns: minmax(0, 1fr) auto; }
             #CustomMetadataDiagnosticPage .dg-row-head { display: none; }
-            #CustomMetadataDiagnosticPage .dg-why { grid-column: 1 / -1; }
+            #CustomMetadataDiagnosticPage .dg-why, #CustomMetadataDiagnosticPage .dg-gaps, #CustomMetadataDiagnosticPage .dg-row > .dg-rowbtn { grid-column: 1 / -1; justify-self: start; }
             #CustomMetadataDiagnosticPage .dg-form .emby-button { flex: 1 1 100%; min-height: 44px; justify-content: center; }
             #CustomMetadataDiagnosticPage .dg-form .selectContainer { flex: 1 1 100%; }
         }
@@ -121,6 +130,17 @@
                     <div class="dg-tiles" id="dgTiles"></div>
                     <div id="dgList"></div>
                     <p class="dg-note">Cette liste ne fait aucun appel aux sources : elle lit les noms, les sources, les réglages des médiathèques et ce que le plugin a déjà enregistré. Pour connaître la réponse d'une source (404, délai dépassé…), lancez le diagnostic de la ligne. Pour un épisode, seul ce diagnostic dit si la source répond : la liste ne peut le savoir que pour les séries et les saisons. Une série qui ne porte aucun tag n'est pas listée : elle ne concerne pas le plugin.</p>
+                </section>
+
+                <section class="dg-panel" aria-labelledby="dgQualityTitle">
+                    <div class="dg-list-head">
+                        <h3 id="dgQualityTitle">Fiches incomplètes</h3>
+                        <span class="dg-when" id="dgQualityWhen"></span>
+                        <button is="emby-button" type="button" class="raised" id="dgQualityScan"><span>Chercher les fiches incomplètes</span></button>
+                    </div>
+                    <p>Les séries, saisons et épisodes de vos sources qui sont dans la médiathèque, mais à qui il manque un titre, un synopsis, une image, une date ou une distribution.</p>
+                    <div class="dg-tiles" id="dgQualityTiles"></div>
+                    <div id="dgQualityList"></div>
                 </section>
             </div>
         </div>
@@ -221,6 +241,63 @@
                 if (action !== 'sources') {
                     try { sessionStorage.setItem('cm-open-source', JSON.stringify({ prefix: button.getAttribute('data-prefix'), test: action === 'test-source' })); } catch (err) { /* the page still opens */ }
                 }
+                location.hash = '#/configurationpage?name=Custom%20Metadata%20Provider';
+            });
+
+            // ---------------- incomplete elements
+            var GAPS = [['title', 'sans titre', 'Titre'], ['overview', 'sans synopsis', 'Synopsis'], ['image', 'sans image', 'Image'], ['date', 'sans date', 'Date'], ['cast', 'sans distribution', 'Distribution']];
+            var QUALITY_PAGE = 50, gap = '', quality = null;
+
+            function renderQuality() {
+                var html = '';
+                if (quality.Checked > quality.Complete) {
+                    var tile = function (key, count, label) { return '<button type="button" class="dg-tile" data-gap="' + key + '" aria-pressed="' + (gap === key ? 'true' : 'false') + '"><b>' + count.toLocaleString('fr-FR') + '</b><span>' + label + '</span></button>'; };
+                    html = tile('', quality.Checked - quality.Complete, 'à compléter');
+                    GAPS.forEach(function (g) { if (quality.Counts[g[0]]) { html += tile(g[0], quality.Counts[g[0]], g[1]); } });
+                }
+                qs('#dgQualityTiles').innerHTML = html;
+                qs('#dgQualityWhen').textContent = plural(quality.Complete, 'fiche complète', 'fiches complètes') + ' sur ' + quality.Checked.toLocaleString('fr-FR') + ' · ' + ago(quality.GeneratedAt);
+                if (!quality.Total) {
+                    qs('#dgQualityList').innerHTML = '<div class="dg-rows"><div class="dg-empty">' + (quality.Checked ? 'Toutes les fiches sont complètes.' : 'Aucun élément de la médiathèque ne porte le tag d\'une de vos sources.') + '</div></div>';
+                    return;
+                }
+                var rows = '<div class="dg-row dg-row-head"><span>Élément</span><span>Type</span><span>Ce qui manque</span><span></span></div>';
+                quality.Entries.forEach(function (e) {
+                    var name = e.SeriesName && e.SeriesName !== e.Name ? e.SeriesName + ' · ' + e.Name : e.Name;
+                    rows += '<div class="dg-row">'
+                        + '<span class="dg-name"><strong><a href="#/details?id=' + escapeHtml(e.ItemId) + '">' + escapeHtml(name) + '</a></strong><code>{' + escapeHtml(e.Tag) + '}</code></span>'
+                        + '<span>' + escapeHtml(e.Kind) + '</span>'
+                        + '<span class="dg-gaps">' + GAPS.filter(function (g) { return e.Gaps.indexOf(g[0]) >= 0; }).map(function (g) { return '<span>' + g[2] + '</span>'; }).join('') + '</span>'
+                        + '<button type="button" class="dg-rowbtn" data-fix="' + escapeHtml(e.Tag) + '" data-local="' + (e.HasLocalSource ? '1' : '') + '">' + (e.HasLocalSource ? 'Compléter' : 'Voir la source') + '</button>'
+                        + '</div>';
+                });
+                var left = quality.Total - quality.Entries.length;
+                qs('#dgQualityList').innerHTML = '<div class="dg-rows">' + rows + '</div>'
+                    + (left > 0 ? '<button type="button" class="dg-rowbtn dg-more" data-more>Afficher ' + Math.min(left, QUALITY_PAGE) + ' de plus (' + left.toLocaleString('fr-FR') + ' restants)</button>' : '');
+            }
+
+            function loadQuality(refresh, more) {
+                qs('#dgQualityScan').disabled = true;
+                if (!quality) { qs('#dgQualityList').innerHTML = '<p class="dg-note">Lecture de la médiathèque…</p>'; }
+                return ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Quality', { gap: gap, start: more ? quality.Entries.length : 0, limit: QUALITY_PAGE, refresh: !!refresh })).then(function (page) {
+                    if (more) { page.Entries = quality.Entries.concat(page.Entries); }
+                    quality = page;
+                    renderQuality();
+                }, function () {
+                    qs('#dgQualityList').innerHTML = '<p class="dg-note">La liste n\'a pas pu être lue. Consultez le journal de Jellyfin.</p>';
+                }).then(function () { qs('#dgQualityScan').disabled = false; });
+            }
+            qs('#dgQualityScan').addEventListener('click', function () { loadQuality(true); });
+            qs('#dgQualityTiles').addEventListener('click', function (e) {
+                var tile = e.target.closest('[data-gap]');
+                if (tile) { gap = tile.getAttribute('data-gap'); loadQuality(false).then(function () { var again = qs('[data-gap="' + gap + '"]'); if (again) { again.focus(); } }); }
+            });
+            qs('#dgQualityList').addEventListener('click', function (e) {
+                if (e.target.closest('[data-more]')) { loadQuality(false, true); return; }
+                var button = e.target.closest('[data-fix]');
+                if (!button) { return; }
+                var tag = button.getAttribute('data-fix'), dash = tag.indexOf('-');
+                try { sessionStorage.setItem('cm-open-source', JSON.stringify({ prefix: tag.slice(0, dash), node: button.getAttribute('data-local') ? tag.slice(dash + 1) : null })); } catch (err) { /* the page still opens */ }
                 location.hash = '#/configurationpage?name=Custom%20Metadata%20Provider';
             });
 

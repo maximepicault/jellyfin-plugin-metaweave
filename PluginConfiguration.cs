@@ -141,6 +141,22 @@ namespace Jellyfin.Plugin.CustomMetadata
         /// </summary>
         public int MaxParallelDownloads { get; set; } = 1;
 
+        // === Notifications (NotificationService) ===
+        /// <summary>"discord", "ntfy", "json", or empty = off</summary>
+        public string NotificationType { get; set; } = string.Empty;
+
+        /// <summary>Discord webhook, ntfy topic, or address that takes the JSON. A secret: never logged</summary>
+        public string NotificationUrl { get; set; } = string.Empty;
+
+        /// <summary>Optional access token, sent as "Authorization: Bearer"</summary>
+        public string NotificationToken { get; set; } = string.Empty;
+
+        public bool NotifyMissing { get; set; } = true;
+
+        public bool NotifyDownloads { get; set; } = true;
+
+        public bool NotifySourceDown { get; set; } = true;
+
         // === Cache ===
         /// <summary>
         /// Cache lifetime in hours (default 24h)

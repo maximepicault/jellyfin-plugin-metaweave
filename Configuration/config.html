@@ -12,7 +12,7 @@
             --cm-surface: rgba(255, 255, 255, 0.04);
             --cm-surface-2: rgba(255, 255, 255, 0.07);
             --cm-border: rgba(255, 255, 255, 0.12);
-            --cm-muted: rgba(255, 255, 255, 0.65);
+            --cm-muted: rgba(255, 255, 255, 0.7);
             --cm-accent: #00a4dc;
             --cm-accent-strong: #00779f;
             --cm-link: #33b6e6;
@@ -106,7 +106,8 @@
         #CustomMetadataConfigPage .cm-toolbar .emby-button { margin: 0 0 0 auto; }
         #CustomMetadataConfigPage .cm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 20px; }
         #CustomMetadataConfigPage .cm-card { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1px solid var(--cm-border); border-radius: 10px; background: var(--cm-surface); }
-        #CustomMetadataConfigPage .cm-group { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; padding: 14px; border: 1px solid var(--cm-border); border-radius: 12px; background: rgba(255, 255, 255, 0.02); }
+        #CustomMetadataConfigPage .cm-group-in { display: flex; flex-direction: column; gap: 14px; }
+        #CustomMetadataConfigPage .cm-group { grid-column: 1 / -1; padding: 14px; border: 1px solid var(--cm-border); border-radius: 12px; background: rgba(255, 255, 255, 0.02); }
         #CustomMetadataConfigPage .cm-group-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 16px; }
         #CustomMetadataConfigPage .cm-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 2px 4px; }
         #CustomMetadataConfigPage .cm-lanes { order: 3; flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px; }
@@ -149,10 +150,6 @@
         #CustomMetadataConfigPage .cm-url { font-family: monospace; font-size: 13px; color: var(--cm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #CustomMetadataConfigPage .cm-tag { flex-shrink: 0; padding: 3px 10px; border-radius: 6px; background: var(--cm-surface-2); border: 1px solid var(--cm-border); font-size: 13px; }
         #CustomMetadataConfigPage .cm-dots { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: rgba(255, 255, 255, 0.82); }
-        #CustomMetadataConfigPage .cm-dots span { display: inline-flex; align-items: center; gap: 6px; }
-        #CustomMetadataConfigPage .cm-dots i { width: 8px; height: 8px; border-radius: 50%; background: #555; }
-        #CustomMetadataConfigPage .cm-dots i.on { background: var(--cm-ok); }
-        #CustomMetadataConfigPage .cm-card.cm-off .cm-dots i.on { background: #6f8f80; }
         #CustomMetadataConfigPage .cm-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding-top: 14px; border-top: 1px solid var(--cm-border); }
         #CustomMetadataConfigPage .cm-card-foot .emby-button { margin: 0; }
         #CustomMetadataConfigPage .cm-inline-switch { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
@@ -161,6 +158,51 @@
         #CustomMetadataConfigPage .cm-add:hover, #CustomMetadataConfigPage .cm-add:focus-visible { border-color: var(--cm-accent); color: #fff; outline: none; }
         #CustomMetadataConfigPage .cm-add strong { font-size: 16px; color: inherit; }
         #CustomMetadataConfigPage .cm-empty { padding: 22px; border: 1px dashed rgba(255, 255, 255, 0.2); border-radius: 10px; line-height: 1.5; color: var(--cm-muted); }
+
+        /* The one blue of a main action (white text on it: 5:1), and centred labels whatever the button's width */
+        #CustomMetadataConfigPage .button-submit { background: var(--cm-accent-strong); color: #fff; }
+        #CustomMetadataConfigPage .emby-button.raised { justify-content: center; text-align: center; }
+        #CustomMetadataConfigPage .cm-row-hint .cm-link, #CustomMetadataConfigPage .cm-hint .cm-link { text-decoration: underline; }
+
+        /* State of a source: what its last real calls said */
+        #CustomMetadataConfigPage .cm-health { display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 1.45; color: rgba(255, 255, 255, 0.82); }
+        #CustomMetadataConfigPage .cm-health::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #777; }
+        #CustomMetadataConfigPage .cm-health[data-health="ok"]::before { background: var(--cm-ok); }
+        #CustomMetadataConfigPage .cm-health[data-health="warn"]::before { background: var(--cm-warn); }
+        #CustomMetadataConfigPage .cm-health[data-health="down"]::before { background: var(--cm-danger); }
+        #CustomMetadataConfigPage .cm-health[data-health="down"] { color: var(--cm-danger); }
+        #CustomMetadataConfigPage .cm-caps { color: var(--cm-muted); font-size: 13px; }
+
+        /* A prefix with a single source: its card first, then its refresh choices (side by side when there is room) */
+        #CustomMetadataConfigPage .cm-solo .cm-group-cards { order: -1; }
+        #CustomMetadataConfigPage .cm-group { container-type: inline-size; }
+        @container (min-width: 900px) {
+            #CustomMetadataConfigPage .cm-solo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+            #CustomMetadataConfigPage .cm-solo .cm-group-cards { grid-template-columns: minmax(0, 1fr); }
+        }
+
+        /* Settings changed and not saved: said where the button is, and kept in sight */
+        #CustomMetadataConfigPage .cm-setbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 0; }
+        #CustomMetadataConfigPage .cm-setbar .emby-button { margin: 0; }
+        #CustomMetadataConfigPage .cm-setbar.cm-dirty { position: sticky; bottom: 8px; z-index: 5; padding: 12px 16px; border: 1px solid var(--cm-warn); border-radius: 10px; background: #2a2418; }
+        #CustomMetadataConfigPage .cm-setbar span[role="status"] { font-size: 14px; color: #f3c88a; }
+
+        /* Notifications and backup */
+        #CustomMetadataConfigPage .cm-notify-fields { display: grid; gap: 14px; padding: 14px 16px; }
+        #CustomMetadataConfigPage .cm-notify-fields .inputContainer { margin: 0; }
+        #CustomMetadataConfigPage .cm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 16px; }
+        #CustomMetadataConfigPage .cm-actions .emby-button { margin: 0; }
+        #CustomMetadataConfigPage .cm-actions label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+        #CustomMetadataConfigPage .cm-say { font-size: 14px; line-height: 1.5; color: var(--cm-muted); }
+        #CustomMetadataConfigPage .cm-say[data-tone="bad"] { color: var(--cm-danger); }
+        #CustomMetadataConfigPage .cm-say[data-tone="ok"] { color: #7fd3a8; }
+        #CustomMetadataConfigPage .cm-say:empty { display: none; }
+        #CustomMetadataConfigPage #btnCancelEdit { color: #fff; }
+        #CustomMetadataConfigPage .cm-row-hint code { overflow-wrap: anywhere; }
+        @media (max-width: 600px) {
+            #CustomMetadataConfigPage .cm-row:has(select) { flex-wrap: wrap; }
+            #CustomMetadataConfigPage .cm-row:has(select) > * { flex: 1 1 100%; width: 100%; max-width: none; }
+        }
 
         /* Warning (legacy configuration) */
         #CustomMetadataConfigPage .cm-callout { display: flex; gap: 12px; padding: 14px 16px; margin-bottom: 20px; border-radius: 8px; background: rgba(240, 160, 64, 0.1); border: 1px solid rgba(240, 160, 64, 0.4); color: #f3c88a; line-height: 1.5; }
@@ -376,7 +418,7 @@
         #CustomMetadataConfigPage .cm-pstrip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
         #CustomMetadataConfigPage .cm-pstrip .cm-photo-img { width: 64px; font-size: 16px; }
         #CustomMetadataConfigPage .cm-cast-row.cm-bcast-row { grid-template-columns: 40px minmax(0, 1fr) auto auto; }
-        #CustomMetadataConfigPage .cm-count { font-style: normal; font-size: 12px; opacity: 0.75; }
+        #CustomMetadataConfigPage .cm-count { font-style: normal; font-size: 12px; opacity: 0.9; }
         @container (min-width: 660px) {
             #CustomMetadataConfigPage .cm-psplit { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
             #CustomMetadataConfigPage .cm-pmain { position: sticky; top: 72px; }
@@ -707,11 +749,39 @@
                             <div class="cm-row cm-row-static"><label class="cm-row-text" for="txtDefaultSourceName"><span class="cm-row-title">Nom de source par défaut</span><span class="cm-row-hint">Utilisé quand l'API ne renvoie pas de titre et que le dossier ne contient que le tag {PRÉFIXE-ID}.</span></label><div class="inputContainer"><input is="emby-input" type="text" id="txtDefaultSourceName" name="txtDefaultSourceName" aria-label="Nom de source par défaut" /></div></div>
                         </div>
                         <div class="cm-rows">
+                            <h3>Notifications</h3>
+                            <div class="cm-row cm-row-static"><label class="cm-row-text" for="selNotificationType"><span class="cm-row-title">Prévenir par</span><span class="cm-row-hint">Un message quand il se passe quelque chose, sans avoir à ouvrir cette page.</span></label><div class="inputContainer"><select is="emby-select" id="selNotificationType" aria-label="Prévenir par"><option value="">Aucun message</option><option value="discord">Discord</option><option value="ntfy">ntfy</option><option value="json">Autre service (JSON)</option></select></div></div>
+                            <div id="notifyFields" hidden>
+                                <div class="cm-notify-fields">
+                                    <div class="inputContainer"><label class="inputLabel" for="txtNotificationUrl">Adresse</label><input is="emby-input" type="url" id="txtNotificationUrl" autocomplete="off" /><div class="cm-hint" id="notifyHint"></div></div>
+                                    <div class="inputContainer" id="notifyTokenBox"><label class="inputLabel" for="txtNotificationToken">Jeton d'accès (facultatif)</label><input is="emby-input" type="password" id="txtNotificationToken" autocomplete="off" /></div>
+                                </div>
+                                <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Nouveaux épisodes manquants</span><span class="cm-row-hint">Après une analyse qui en trouve de nouveaux.</span></span><input type="checkbox" class="cm-switch" id="chkNotifyMissing" /></label>
+                                <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Téléchargements terminés ou en échec</span><span class="cm-row-hint">Un seul message quand la file est vide.</span></span><input type="checkbox" class="cm-switch" id="chkNotifyDownloads" /></label>
+                                <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Source en panne</span><span class="cm-row-hint">Après cinq appels ratés de suite, puis quand elle répond de nouveau.</span></span><input type="checkbox" class="cm-switch" id="chkNotifySourceDown" /></label>
+                                <div class="cm-actions"><button is="emby-button" type="button" class="raised" id="btnNotifyTest"><span>Envoyer un test</span></button><span class="cm-say" id="notifySay" role="status"></span></div>
+                            </div>
+                        </div>
+                        <div class="cm-rows">
                             <h3>Cache</h3>
                             <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Activer le cache</span><span class="cm-row-hint">Évite de surcharger vos API. Recommandé.</span></span><input type="checkbox" class="cm-switch" id="chkEnableCache" /></label>
                             <div class="cm-row cm-row-static"><label class="cm-row-text" for="txtCacheTTL"><span class="cm-row-title">Durée de conservation (heures)</span><span class="cm-row-hint">Durée pendant laquelle les données sont gardées. 24 h est un bon réglage.</span></label><div class="inputContainer"><input is="emby-input" type="number" id="txtCacheTTL" name="txtCacheTTL" min="1" max="720" aria-label="Durée de conservation en heures" /></div></div>
                         </div>
-                        <button is="emby-button" type="submit" class="raised button-submit"><span>Enregistrer les réglages</span></button>
+                        <div class="cm-setbar" id="settingsSaveBar"><button is="emby-button" type="submit" class="raised button-submit"><span>Enregistrer les réglages</span></button><span role="status" id="settingsDirtyText"></span></div>
+                        <div class="cm-rows" style="margin-top: 28px;">
+                            <h3>Sauvegarde</h3>
+                            <div class="cm-row cm-row-static"><span class="cm-row-text"><span class="cm-row-title">Tout ce que vous avez saisi, dans un seul fichier</span><span class="cm-row-hint">Sources et réglages, contenu et images des sources locales, personnes, distributions, règles de genres et tags, intros, épisodes ignorés. Le fichier contient vos <strong>clés API</strong> : gardez-le en lieu sûr.</span></span></div>
+                            <div class="cm-actions">
+                                <button is="emby-button" type="button" class="raised" id="btnBackup"><span>Télécharger une sauvegarde</span></button>
+                                <label><input type="checkbox" class="cm-check" id="chkBackupVideos" /> Avec les vidéos d'aperçu envoyées (plus lourd)</label>
+                            </div>
+                            <div class="cm-actions">
+                                <button is="emby-button" type="button" class="raised" id="btnRestore"><span>Restaurer une sauvegarde…</span></button>
+                                <input type="file" id="fileRestore" accept=".zip,application/zip" hidden aria-label="Fichier de sauvegarde" />
+                                <button type="button" class="cm-linkbtn" id="btnUndoRestore" hidden>Annuler la restauration</button>
+                                <span class="cm-say" id="backupSay" role="status"></span>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Legacy configuration -->
@@ -797,6 +867,16 @@
                             <input is="emby-input" type="text" id="srcPrefix" required pattern="[a-zA-Z0-9\-]+" data-count="1" />
                             <div class="cm-hint">Sans tiret. Il s&#x27;écrit {préfixe-123} dans les noms de vos fichiers et dossiers.</div>
                             <div class="cm-hint cm-warnline" id="prefixWarn" role="alert" hidden></div>
+                        </div>
+                        <div class="selectContainer cm-span" data-types="api dump local">
+                            <label class="selectLabel" for="srcAutoRefresh">Actualisation automatique</label>
+                            <select is="emby-select" id="srcAutoRefresh">
+                                <option value="0">Jamais</option>
+                                <option value="1">Chaque nuit</option>
+                                <option value="7">Chaque semaine</option>
+                                <option value="30">Chaque mois</option>
+                            </select>
+                            <div class="cm-hint">Reprend les métadonnées des éléments déjà dans la médiathèque : titres corrigés, synopsis ajoutés après coup. Une modification faite à la main dans Jellyfin est remplacée, sauf si l'élément est verrouillé. Les images ne changent pas.</div>
                         </div>
                         <div class="selectContainer cm-span" data-types="local">
                             <label class="selectLabel" for="srcTitleCase">Casse des titres</label>
@@ -1760,9 +1840,13 @@
             }
 
             document.querySelector('#CustomMetadataConfigPage').addEventListener('pageshow', function() {
+                loadConfig();
+            });
+
+            function loadConfig() {
                 Dashboard.showLoadingMsg();
                 loadNavStatus();
-                ApiClient.getPluginConfiguration(pluginId).then(function(config) {
+                return ApiClient.getPluginConfiguration(pluginId).then(function(config) {
                     currentConfig = config;
                     
                     
@@ -1785,6 +1869,14 @@
                     document.querySelector('#chkEnableCache').checked = config.EnableCache !== false;
                     document.querySelector('#txtCacheTTL').value = config.CacheTTLHours || 24;
                     document.querySelector('#txtMaxParallelDownloads').value = config.MaxParallelDownloads || 1;
+                    document.querySelector('#selNotificationType').value = config.NotificationType || '';
+                    document.querySelector('#txtNotificationUrl').value = config.NotificationUrl || '';
+                    document.querySelector('#txtNotificationToken').value = config.NotificationToken || '';
+                    document.querySelector('#chkNotifyMissing').checked = config.NotifyMissing !== false;
+                    document.querySelector('#chkNotifyDownloads').checked = config.NotifyDownloads !== false;
+                    document.querySelector('#chkNotifySourceDown').checked = config.NotifySourceDown !== false;
+                    showNotifyFields();
+                    settingsAreSaved();
                     
                     // Show the sources (always on the list: an old editing state no longer makes sense)
                     renderSourcesList(config.Sources || []);
@@ -1796,10 +1888,13 @@
                         var wanted = JSON.parse(sessionStorage.getItem('cm-open-source') || 'null');
                         sessionStorage.removeItem('cm-open-source');
                         if (wanted && wanted.prefix) {
+                            // An element of the library: the local source opens on it, when the prefix has one
+                            pendingNode = wanted.node || null;
                             var found = -1;
                             (config.Sources || []).forEach(function(src, i) {
                                 var same = src.SourceType !== 'People' && String(src.Prefix || '').trim().toLowerCase() === String(wanted.prefix).toLowerCase();
-                                if (same && (found < 0 || (config.Sources[found].SourceType === 'Local' && src.SourceType !== 'Local'))) { found = i; }
+                                var better = found >= 0 && (config.Sources[found].SourceType === 'Local') !== (src.SourceType === 'Local') && (src.SourceType === 'Local') === !!wanted.node;
+                                if (same && (found < 0 || better)) { found = i; }
                             });
                             if (found >= 0) { window.editSource(found, !!wanted.test && config.Sources[found].SourceType !== 'Local'); }
                         }
@@ -1807,9 +1902,9 @@
                     
                     Dashboard.hideLoadingMsg();
                 });
-            });
+            }
 
-            // Sauvegarde
+            // Save the settings
             document.querySelector('#CustomMetadataConfigForm').addEventListener('submit', function(e) {
                 e.preventDefault();
                 Dashboard.showLoadingMsg();
@@ -1830,9 +1925,19 @@
                 currentConfig.CacheTTLHours = parseInt(document.querySelector('#txtCacheTTL').value) || 24;
                 currentConfig.MaxParallelDownloads = Math.min(8, Math.max(1, parseInt(document.querySelector('#txtMaxParallelDownloads').value) || 1));
 
+                currentConfig.NotificationType = document.querySelector('#selNotificationType').value;
+                currentConfig.NotificationUrl = document.querySelector('#txtNotificationUrl').value.trim();
+                currentConfig.NotificationToken = document.querySelector('#txtNotificationToken').value.trim();
+                currentConfig.NotifyMissing = document.querySelector('#chkNotifyMissing').checked;
+                currentConfig.NotifyDownloads = document.querySelector('#chkNotifyDownloads').checked;
+                currentConfig.NotifySourceDown = document.querySelector('#chkNotifySourceDown').checked;
 
                 ApiClient.updatePluginConfiguration(pluginId, currentConfig).then(function() {
+                    settingsAreSaved();
                     Dashboard.processPluginConfigurationUpdateResult();
+                }, function() {
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert('❌ Les réglages n\'ont pas pu être enregistrés.');
                 });
                 
                 return false;
@@ -1904,13 +2009,15 @@
                         ['Saisons', source.SourceEndpoint],
                         ['Séries', source.SeriesEndpoint],
                         ['Épisodes manquants', source.EpisodeListEndpoint]
-                    ].filter(function() { return source.ContentVideo !== false; }).concat(source.ContentAlbums ? [['Albums', source.AlbumEndpoint || '/albums/{id}']] : []).map(function(d) { return '<span><i class="' + (d[1] ? 'on' : '') + '"></i>' + d[0] + '</span>'; }).join('');
+                    ].filter(function() { return source.ContentVideo !== false; }).concat(source.ContentAlbums ? [['Albums', source.AlbumEndpoint || '/albums/{id}']] : []).filter(function(d) { return d[1]; }).map(function(d) { return d[0]; }).join(' · ');
+                    if (!isDump && !isPeople && !isLocal) { dots = '<span class="cm-caps">' + (dots ? 'Fournit : ' + dots : 'Aucun endpoint renseigné') + '</span>'; }
                     html += '<article class="cm-card' + (on ? '' : ' cm-off') + '">'
                         + '<div class="cm-card-head"><div><h3>' + escapeHtml(source.Name || 'Sans nom') + '</h3>'
                         + (isLocal ? '<span class="cm-url">Source locale</span>' : '<span class="cm-url" title="' + escapeHtml(source.BaseUrl || '') + '">' + escapeHtml(source.BaseUrl || 'URL non configurée') + '</span>') + '</div>'
                         + (isLocal ? '<span class="cm-kind">Locale</span>' : (isPeople ? '<span class="cm-kind">Personnes</span>' : (isDump ? '<span class="cm-kind">Dump</span>' : '')))
                         + '<span class="cm-tag">{' + escapeHtml(source.Prefix || '?') + '-…}</span></div>'
-                        + '<div class="cm-dots" title="Points verts : endpoints configurés">' + dots + '</div>'
+                        + (isLocal ? '' : '<div class="cm-health" data-health-for="' + index + '">Pas encore appelée</div>')
+                        + '<div class="cm-dots">' + dots + '</div>'
                         + '<div class="cm-card-foot">'
                         + '<button is="emby-button" type="button" class="raised" onclick="editSource(' + index + ')"><span>Modifier</span></button>'
                         + (isLocal ? '' : '<button type="button" class="cm-linkbtn" onclick="editSource(' + index + ', true)">Tester</button>')
@@ -1923,11 +2030,12 @@
                 groupsHtml.forEach(function(g) {
                     var cards = g.items.map(cardHtml).join('');
                     // One block per prefix: its refresh bar, then the cards of its sources
-                    html += g.head ? '<section class="cm-group">' + g.head + '<div class="cm-group-cards">' + cards + '</div></section>' : cards;
+                    html += g.head ? '<section class="cm-group"><div class="cm-group-in' + (g.items.length === 1 ? ' cm-solo' : '') + '">' + g.head + '<div class="cm-group-cards">' + cards + '</div></div></section>' : cards;
                 });
                 html += '<button type="button" class="cm-add" onclick="openAddSourceModal()"><strong>Ajouter une source</strong><span>Une API, ou une source locale à remplir</span></button>';
                 container.innerHTML = html;
                 loadLocalStats();
+                loadHealth();
                 loadDumpStats();
                 loadLibraryPickers();
                 restoreRefreshSay();
@@ -2021,6 +2129,19 @@
             }
 
             // Edit source
+            // A delay typed in the XML (3 days…) is kept: it gets its own choice
+            function setAutoRefresh(days) {
+                var select = document.querySelector('#srcAutoRefresh');
+                Array.prototype.slice.call(select.querySelectorAll('[data-custom]')).forEach(function(o) { o.remove(); });
+                if (!Array.prototype.some.call(select.options, function(o) { return o.value === String(days); })) {
+                    var option = document.createElement('option');
+                    option.value = String(days); option.textContent = 'Tous les ' + days + ' jours'; option.setAttribute('data-custom', '');
+                    select.appendChild(option);
+                }
+                select.value = String(days);
+            }
+
+            var pendingNode = null;   // id of the element the local editor opens on, once its content is loaded
             window.editSource = function(index, focusTest) {
                 var source = currentConfig.Sources[index];
                 clearInvalid();
@@ -2163,6 +2284,7 @@
                 document.querySelector('#srcLandscapePortraitThumbs').checked = source.LandscapePortraitThumbs === true;
                 document.querySelector('#srcLandscapePosterCrop').checked = source.LandscapePosterCrop === true;
                 document.querySelector('#srcTitleCase').value = source.TitleCase || '';
+                setAutoRefresh(source.AutoRefreshDays || 0);
                 document.querySelector('#srcAutoDownloadVideos').checked = source.AutoDownloadVideos === true;
                 document.querySelector('#srcVideoQuality').value = source.VideoQuality || 'best';
             }
@@ -2767,6 +2889,7 @@
                     LandscapePortraitThumbs: document.querySelector('#srcLandscapePortraitThumbs').checked,
                     LandscapePosterCrop: document.querySelector('#srcLandscapePosterCrop').checked,
                     TitleCase: document.querySelector('#srcTitleCase').value,
+                    AutoRefreshDays: parseInt(document.querySelector('#srcAutoRefresh').value, 10) || 0,
                     AutoDownloadVideos: document.querySelector('#srcAutoDownloadVideos').checked,
                     VideoQuality: document.querySelector('#srcVideoQuality').value || 'best',
                     CustomHeaders: filteredHeaders
@@ -2981,6 +3104,151 @@
             function applyMappingDefaults() {
                 Object.keys(FIELD_DEFAULTS).forEach(function(selector) { qs(selector).value = FIELD_DEFAULTS[selector]; });
             }
+
+            // ---- Settings changed and not saved ----
+            var SETTINGS_PANES = '#paneSettings, #paneLegacy';
+            var settingsSaved = null;
+            function settingsState() {
+                return JSON.stringify(Array.prototype.map.call(document.querySelectorAll('#paneSettings input[id], #paneSettings select[id], #paneLegacy input[id]'), function(field) {
+                    if (field.type === 'file' || field.id === 'chkBackupVideos') { return null; }
+                    return field.type === 'checkbox' ? field.checked : field.value;
+                }));
+            }
+            function settingsDirty() { return settingsSaved !== null && settingsState() !== settingsSaved; }
+            function showSettingsDirty() {
+                var changed = settingsDirty();
+                qs('#settingsSaveBar').classList.toggle('cm-dirty', changed);
+                qs('#settingsDirtyText').textContent = changed ? 'Modifications non enregistrées' : '';
+            }
+            function settingsAreSaved() { settingsSaved = settingsState(); showSettingsDirty(); }
+            ['input', 'change'].forEach(function(name) {
+                qs('#CustomMetadataConfigForm').addEventListener(name, function(e) { if (e.target.closest(SETTINGS_PANES)) { showSettingsDirty(); } });
+            });
+            // A link of the page or of Jellyfin's menu: asks first, then follows it. One listener for the life of the web client,
+            // whatever the number of visits: it only looks at the page now shown.
+            if (window.cmLeaveGuard) { document.removeEventListener('click', window.cmLeaveGuard, true); }
+            window.cmLeaveGuard = function(e) {
+                var page = document.querySelector('#CustomMetadataConfigPage');
+                var link = e.target.closest && e.target.closest('a[href]');
+                if (!link || !page || page.classList.contains('hide') || e.ctrlKey || e.metaKey || e.shiftKey || link.target === '_blank' || !settingsDirty()) { return; }
+                e.preventDefault(); e.stopPropagation();
+                ask('Quitter sans enregistrer ?\nVous avez modifié des réglages qui ne sont pas enregistrés.', { ok: 'Quitter sans enregistrer', cancel: 'Rester ici', danger: true }).then(function(agreed) {
+                    if (!agreed) { showTab('settings'); return; }
+                    settingsSaved = null;
+                    link.click();
+                });
+            };
+            document.addEventListener('click', window.cmLeaveGuard, true);
+            if (window.cmUnloadGuard) { window.removeEventListener('beforeunload', window.cmUnloadGuard); }
+            window.cmUnloadGuard = function(e) {
+                var page = document.querySelector('#CustomMetadataConfigPage');
+                if (page && !page.classList.contains('hide') && settingsDirty()) { e.preventDefault(); }
+            };
+            window.addEventListener('beforeunload', window.cmUnloadGuard);
+
+            // ---- Health of the sources ----
+            function healthAgo(date) {
+                var minutes = Math.round((Date.now() - new Date(date).getTime()) / 60000);
+                if (minutes < 1) { return 'à l\'instant'; }
+                if (minutes < 60) { return 'il y a ' + minutes + ' min'; }
+                if (minutes < 60 * 24) { return 'il y a ' + Math.round(minutes / 60) + ' h'; }
+                return 'le ' + new Date(date).toLocaleDateString('fr-FR');
+            }
+            function loadHealth() {
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Sources/Health')).then(function(list) {
+                    Array.prototype.forEach.call(document.querySelectorAll('#sourcesList [data-health-for]'), function(line) {
+                        var source = ((currentConfig && currentConfig.Sources) || [])[parseInt(line.getAttribute('data-health-for'), 10)] || {};
+                        var h = (list || []).filter(function(e) { return e.Prefix === source.Prefix && e.SourceType === source.SourceType && e.BaseUrl === source.BaseUrl; })[0];
+                        if (!h) { return; }
+                        var ms = h.LastDurationMs >= 1000 ? (h.LastDurationMs / 1000).toFixed(1).replace('.', ',') + ' s' : h.LastDurationMs + ' ms';
+                        var good = h.LastSuccess ? 'dernière réponse ' + healthAgo(h.LastSuccess) : 'n\'a encore jamais répondu';
+                        line.setAttribute('data-health', !h.FailuresInARow ? 'ok' : (h.FailuresInARow < 5 ? 'warn' : 'down'));
+                        line.textContent = !h.FailuresInARow ? 'Répond en ' + ms + ' · ' + good
+                            : (h.FailuresInARow === 1 ? 'Dernier appel en échec' : h.FailuresInARow + ' appels en échec de suite') + ' (' + (h.LastError || 'erreur inconnue') + ') · ' + good;
+                    });
+                }, function() { /* the cards work without it */ });
+            }
+
+            // ---- Notifications ----
+            var NOTIFY_HINTS = {
+                discord: 'Dans Discord : Paramètres du salon → Intégrations → Webhooks → Copier l\'URL. Cette adresse suffit pour écrire dans le salon : ne la partagez pas.',
+                ntfy: 'L\'adresse complète du sujet, par exemple https://ntfy.sh/mon-sujet. Sur le serveur public, toute personne qui connaît le nom du sujet peut lire les messages.',
+                json: 'Reçoit { "title", "message", "text" } en POST : Gotify (/message), Slack, Mattermost, Home Assistant…'
+            };
+            function showNotifyFields() {
+                var type = qs('#selNotificationType').value;
+                qs('#notifyFields').hidden = !type;
+                qs('#notifyTokenBox').hidden = type === 'discord';
+                qs('#notifyHint').textContent = NOTIFY_HINTS[type] || '';
+            }
+            function say(id, text, tone) { var el = qs(id); el.textContent = text; el.setAttribute('data-tone', tone || ''); }
+            qs('#selNotificationType').addEventListener('change', function() { showNotifyFields(); say('#notifySay', ''); });
+            qs('#btnNotifyTest').addEventListener('click', function() {
+                if (!qs('#txtNotificationUrl').value.trim()) { say('#notifySay', 'Indiquez d\'abord l\'adresse.', 'bad'); qs('#txtNotificationUrl').focus(); return; }
+                say('#notifySay', 'Envoi…');
+                ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('CustomMetadata/Notifications/Test'), contentType: 'application/json', dataType: 'json',
+                    data: JSON.stringify({ Type: qs('#selNotificationType').value, Url: qs('#txtNotificationUrl').value.trim(), Token: qs('#txtNotificationToken').value.trim() })
+                }).then(function(r) {
+                    say('#notifySay', r.Error ? 'Message refusé. ' + r.Error : 'Message envoyé : vérifiez qu\'il est arrivé' + (settingsDirty() ? ', puis enregistrez les réglages.' : '.'), r.Error ? 'bad' : 'ok');
+                }, function() { say('#notifySay', 'Le serveur Jellyfin n\'a pas répondu.', 'bad'); });
+            });
+
+            // ---- Backup and restore ----
+            // fetch, not ApiClient.ajax: the answer is a file, and the body of a restore is one too
+            function backupCall(path, options) {
+                options = options || {};
+                options.headers = { Authorization: 'MediaBrowser Token="' + ApiClient.accessToken() + '"' };
+                return fetch(ApiClient.getUrl('CustomMetadata/' + path), options).then(function(response) {
+                    if (response.ok) { return response; }
+                    return response.text().then(function(text) {
+                        var message = text;
+                        try { message = JSON.parse(text); } catch (err) { /* plain text */ }
+                        throw new Error((response.status === 400 || response.status === 409) && typeof message === 'string' ? message : 'Le serveur a répondu HTTP ' + response.status + '.');
+                    });
+                });
+            }
+            var undoRestoreId = null;
+            qs('#btnBackup').addEventListener('click', function() {
+                var button = this;
+                button.disabled = true;
+                say('#backupSay', 'Préparation de la sauvegarde…');
+                backupCall('Backup?videos=' + qs('#chkBackupVideos').checked).then(function(r) { return r.blob(); }).then(function(blob) {
+                    var d = new Date(), two = function(n) { return ('0' + n).slice(-2); };
+                    var link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    link.download = 'custom-metadata-' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + '.zip';
+                    link.click();
+                    setTimeout(function() { URL.revokeObjectURL(link.href); }, 60000);
+                    say('#backupSay', 'Sauvegarde téléchargée (' + (blob.size < 1048576 ? Math.max(1, Math.round(blob.size / 1024)) + ' Ko' : (blob.size / 1048576).toFixed(1).replace('.', ',') + ' Mo') + ').', 'ok');
+                }).catch(function(err) { say('#backupSay', 'La sauvegarde n\'a pas pu être faite. ' + err.message, 'bad'); }).then(function() { button.disabled = false; });
+            });
+            qs('#btnRestore').addEventListener('click', function() { qs('#fileRestore').value = ''; qs('#fileRestore').click(); });
+            qs('#fileRestore').addEventListener('change', function() {
+                var file = this.files[0];
+                if (!file) { return; }
+                say('#backupSay', 'Lecture du fichier…');
+                backupCall('Backup/Check', { method: 'POST', body: file }).then(function(r) { return r.json(); }).then(function(check) {
+                    var b = check.Backup, when = new Date(b.CreatedAt);
+                    say('#backupSay', '');
+                    return ask('Restaurer la sauvegarde du ' + when.toLocaleDateString('fr-FR') + ' à ' + when.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' ?'
+                        + '\nElle contient ' + plural(b.Sources, 'source', 'sources') + (b.LocalSources ? ' (dont ' + plural(b.LocalSources, 'locale', 'locales') + ')' : '') + ', ' + plural(b.People, 'personne', 'personnes') + ', ' + plural(b.Intros, 'intro', 'intros') + ' et ' + plural(b.Pictures, 'image', 'images') + '.'
+                        + '\nElle remplace tout ce qui est saisi dans le plugin aujourd\'hui. L\'état actuel est gardé sur le serveur : vous pourrez annuler.',
+                        { ok: 'Restaurer', danger: true }).then(function(agreed) { return agreed ? restore(check.Id) : null; });
+                }).catch(function(err) { say('#backupSay', err.message, 'bad'); });
+            });
+            function restore(id, undoing) {
+                say('#backupSay', undoing ? 'Retour à l\'état précédent…' : 'Restauration…');
+                return backupCall('Backup/Restore?id=' + encodeURIComponent(id), { method: 'POST' }).then(function(r) { return r.json(); }).then(function(done) {
+                    undoRestoreId = undoing ? null : done.Id;
+                    settingsSaved = null;
+                    return loadConfig().then(function() {
+                        showTab('settings');
+                        qs('#btnUndoRestore').hidden = !undoRestoreId;
+                        say('#backupSay', undoing ? 'L\'état d\'avant la restauration est revenu.' : 'Sauvegarde restaurée. Pour la reporter dans la médiathèque, utilisez « Actualiser les éléments » sur vos sources.', 'ok');
+                    });
+                }).catch(function(err) { say('#backupSay', err.message, 'bad'); });
+            }
+            qs('#btnUndoRestore').addEventListener('click', function() { if (undoRestoreId) { restore(undoRestoreId, true); } });
 
             function showTab(name) {
                 Array.prototype.forEach.call(document.querySelectorAll('#CustomMetadataConfigPage [data-tab]'), function(tab) {
@@ -3263,7 +3531,10 @@
                         var kept = n ? n + (many ? ' anciens fichiers image restent' : ' ancien fichier image reste') + ' dans les dossiers média (poster.jpg, backdrop.jpg…). Jellyfin '
                             + (many ? 'les' : 'le') + ' reprendra au prochain scan : supprimez-' + (many ? 'les' : 'le') + ' ou déplacez-' + (many ? 'les' : 'le')
                             + ' dans le sous-dossier d\'images. Le journal du serveur donne les chemins.' : '';
-                        refreshSay(prefix, 'Terminé : ' + refreshProgress(prefix, st) + '.', !!st.Failed, kept);
+                        refreshSay(prefix, st.SourceDown
+                            ? 'Arrêté : la source ne répond pas (' + refreshProgress(prefix, st) + '). Rien n\'a été effacé : ce que la médiathèque savait déjà est gardé.'
+                            : 'Terminé : ' + refreshProgress(prefix, st) + '.', !!st.Failed, kept);
+                        loadHealth();
                         Array.prototype.forEach.call(document.querySelectorAll('#sourcesList [data-refresh]'), function(b) { b.disabled = false; });
                     }
                 }, function() {
@@ -3916,6 +4187,7 @@
                     content.Albums = content.Albums || [];
                     localContent = content;
                     renderLocalEditor();
+                    openPendingNode();
                 }, function() {
                     qs('#localTree').innerHTML = '<p class="cm-hint">Le contenu n\'a pas pu être chargé. Fermez l\'éditeur et réessayez : rien ne sera enregistré tant qu\'il n\'est pas chargé.</p>';
                 });
@@ -5062,6 +5334,17 @@
                 if (hit && hit.kind === 'episode') { delete localCollapsed[nodeKey('season', hit.parent.Id)]; delete localCollapsed[nodeKey('series', hit.grand.Id)]; }
                 renderLocalTree();
                 renderLocalDetail();
+            }
+
+            // "Modifier dans le plugin" (Jellyfin pages) and "Compléter" (Diagnostic): opens the element, or says it is not there
+            function openPendingNode() {
+                var id = pendingNode;
+                pendingNode = null;
+                if (!id) { return; }
+                var key = ['s:', 'n:', 'e:', 'a:'].map(function(kind) { return kind + id; }).filter(findNode)[0];
+                if (!key) { Dashboard.alert('« ' + id + ' » n\'est pas encore dans cette source locale : ajoutez-le pour compléter ses informations.'); return; }
+                showSection(key.charAt(0) === 'a' ? 'albums' : 'content');
+                selectNode(key);
             }
 
             function focusTitle() {

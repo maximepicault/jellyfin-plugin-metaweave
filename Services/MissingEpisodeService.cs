@@ -50,6 +50,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly CastInheritance _inheritance;
         private readonly LocalSourceStore _localStore;
         private readonly VideoDownloadService _downloads;
+        private readonly NotificationService _notifications;
         private readonly DumpCoverageService _dumpCoverage;
 
         public MissingEpisodeService(
@@ -63,11 +64,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             CastInheritance inheritance,
             LocalSourceStore localStore,
             VideoDownloadService downloads,
+            NotificationService notifications,
             DumpCoverageService dumpCoverage,
             ILogger<MissingEpisodeService> logger)
         {
             _dumpCoverage = dumpCoverage;
             _downloads = downloads;
+            _notifications = notifications;
             _localStore = localStore;
             _inheritance = inheritance;
             _castOverlay = castOverlay;
@@ -210,8 +213,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     totals.Created, totals.Updated, totals.Unchanged, totals.Removed,
                     totals.Failed > 0 ? $", {totals.Failed} FAILED (see the warnings above)" : string.Empty);
 
+                var previous = GetLastReport();
                 _lastReport = report;
                 SaveReport(report);
+                _notifications.MissingEpisodes(previous, report);
                 progress?.Report(100);
                 return report;
             }

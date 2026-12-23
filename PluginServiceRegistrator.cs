@@ -181,6 +181,12 @@ namespace Jellyfin.Plugin.CustomMetadata
             serviceCollection.AddHostedService(sp => sp.GetRequiredService<DumpCoverageCache>());
             serviceCollection.AddSingleton<DumpCoverageService>();
             serviceCollection.AddSingleton<DiagnosticService>();
+            serviceCollection.AddSingleton<QualityService>();
+            serviceCollection.AddSingleton<BackupService>();
+            serviceCollection.AddSingleton<AutoRefreshService>();
+            // Messages to the administrator: also listens to SourceHealth
+            serviceCollection.AddSingleton<NotificationService>();
+            serviceCollection.AddHostedService(sp => sp.GetRequiredService<NotificationService>());
         }
     }
 }
