@@ -480,10 +480,11 @@
         if (!y.Items) { s.root.replaceChildren(nav, h('p', { 'class': 'pj-ix-empty', text: 'Rien de regardé en ' + y.Year + '.' })); return; }
         var what = [y.Episodes ? plural(y.Episodes, 'épisode', 'épisodes') + (y.Series > 1 ? ' de ' + nf(y.Series) + ' séries' : '') : null, y.Movies ? plural(y.Movies, 'film', 'films') : null].filter(Boolean).join(' et ') || plural(y.Items, 'vidéo', 'vidéos');
         var change = y.PreviousTicks ? Math.round(100 * (y.Ticks - y.PreviousTicks) / y.PreviousTicks) : null;
-        var out = [nav, h('header', { 'class': 'pj-dc-yearhead' }, [
+        var wall = wallOf(y, byId);
+        var out = [h('div', { 'class': 'pj-dc-walled' + (wall ? '' : ' pj-dc-nowall') }, [wall, nav, h('header', { 'class': 'pj-dc-yearhead' }, [
             h('h1', null, [h('span', { 'class': 'pj-dc-big', text: hours(y.Ticks) })]),
             h('p', { text: 'C’est ce que vous avez regardé en ' + y.Year + '\u00a0: ' + what + '. ' + habit(y.Hours) }),
-            change !== null && Math.abs(change) < 1000 ? h('p', { 'class': 'pj-dc-dim', text: change === 0 ? 'Autant qu’en ' + (y.Year - 1) + '.' : Math.abs(change) + ' % de ' + (change > 0 ? 'plus' : 'moins') + ' qu’en ' + (y.Year - 1) + ' (' + hours(y.PreviousTicks) + ').' }) : null])];
+            change !== null && Math.abs(change) < 1000 ? h('p', { 'class': 'pj-dc-dim', text: change === 0 ? 'Autant qu’en ' + (y.Year - 1) + '.' : Math.abs(change) + ' % de ' + (change > 0 ? 'plus' : 'moins') + ' qu’en ' + (y.Year - 1) + ' (' + hours(y.PreviousTicks) + ').' }) : null])])];
 
         var best = y.BestDay ? new Date(y.BestDay + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er ') : '';
         out.push(h('dl', { 'class': 'pj-dc-figures' }, [
@@ -494,18 +495,18 @@
             [nf(y.Finished.length), y.Finished.length > 1 ? 'séries terminées' : 'série terminée']
         ].map(function (f) { return h('div', null, [h('dt', { text: f[1] }), h('dd', { text: f[0] })]); })));
 
-        out.push(part('Mois par mois', monthChart(y), 'pj-dc-full'));
+        var line = function (title, list, say, poster, cls) {
+            var cards = list.filter(function (x) { return x && x.Id; }).map(function (x) { return byId.has(bare(x.Id)) ? card(byId.get(bare(x.Id)), say(x)) : goneCard(x, say(x), poster); });
+            if (cards.length) { out.push(row(title, cards)); if (cls) { out[out.length - 1].classList.add(cls); } }
+        };
+        out.push(part('Mois par mois', h('div', null, [monthChart(y, byId), h('p', { 'class': 'pj-dc-dim pj-dc-note', text: 'Chaque barre porte l’image de ce que vous avez le plus regardé ce mois-là.' })]), 'pj-dc-full'));
+        line('Vos séries', y.TopSeries, function (x) { return hours(x.Ticks) + ' · ' + plural(x.Count, 'épisode', 'épisodes'); }, true, 'pj-dc-podium');
+        if (y.Genres.length) { out.push(part('Vos genres', genreWall(y.Genres, a.Genres || [], byId), 'pj-dc-full')); }
         out.push(h('div', { 'class': 'pj-dc-two' }, [
-            y.Genres.length ? part('Vos genres', bars(y.Genres, function (g) { return termHref({ Kind: 'genres', Id: g.Id }); })) : null,
             part('Quand vous regardez', heat(y.Hours)),
             y.Tags.length ? part('Vos sujets', bars(y.Tags.slice(0, 8), function (t) { return termHref({ Kind: 'tags', Name: t.Name }); })) : null,
             y.Studios.length > 1 ? part('Vos studios', bars(y.Studios)) : null]));
-        if (y.People.length) { out.push(part('Les plus présents à l’écran', faces(y.People, a.Persons, null, function (p) { return plural(p.Count, 'vidéo', 'vidéos') + ' · ' + hours(p.Ticks); }), 'pj-dc-full')); }
-        var line = function (title, list, say, poster) {
-            var cards = list.filter(function (x) { return x && x.Id; }).map(function (x) { return byId.has(bare(x.Id)) ? card(byId.get(bare(x.Id)), say(x)) : goneCard(x, say(x), poster); });
-            if (cards.length) { out.push(row(title, cards)); }
-        };
-        line('Vos séries', y.TopSeries, function (x) { return hours(x.Ticks) + ' · ' + plural(x.Count, 'épisode', 'épisodes'); }, true);
+        if (y.People.length) { out.push(part('Les plus présents à l’écran', faces(y.People, a.Persons, null, function (p) { return plural(p.Count, 'vidéo', 'vidéos') + ' · ' + hours(p.Ticks); }), 'pj-dc-full pj-dc-cast')); }
         line('Terminées cette année', y.Finished.slice(0, 12), function (x) { return plural(x.Count, 'épisode', 'épisodes') + ' · ' + hours(x.Ticks); }, true);
         line('Vus et revus', y.Replayed, function (x) { return 'Vu ' + nf(x.Count) + ' fois'; });
         line('Vos repères', [[y.First, 'Le premier de l’année'], [y.Last, 'Le dernier en date'], [y.Longest, 'Le plus long']].map(function (l) { return l[0] && { Id: l[0].Id, Name: l[0].Name, t: l[1] }; }), function (x) { return x.t; });
@@ -526,12 +527,41 @@
                 h('span', { text: v.Name }), h('span', { 'class': 'pj-stats-track' }, h('i', { style: 'width:' + (100 * v.Ticks / max) + '%' })), h('em', { text: hours(v.Ticks) })]);
         }));
     }
-    function monthChart(y) {
+    function monthChart(y, byId) {
         var max = Math.max.apply(null, y.MonthTicks.concat(1)), top = y.MonthTicks.indexOf(max);
         return h('ol', { 'class': 'pj-dc-months' }, y.MonthTicks.map(function (t, i) {
-            var text = MONTHS[i].charAt(0).toUpperCase() + MONTHS[i].slice(1) + ' : ' + (t ? hours(t) + ', ' + plural(y.MonthItems[i], 'vidéo', 'vidéos') : 'rien');
+            var first = (y.MonthTop || [])[i], src = t && first ? poster(byId.get(bare(first.Id)), 400) : null;
+            var text = MONTHS[i].charAt(0).toUpperCase() + MONTHS[i].slice(1) + ' : ' + (t ? hours(t) + ', ' + plural(y.MonthItems[i], 'vidéo', 'vidéos') + (first && first.Name ? ', surtout ' + first.Name : '') : 'rien');
             return h('li', { title: text, 'class': i === top ? 'pj-dc-top' : null }, [
-                h('span', { 'aria-hidden': 'true' }, [h('em', { text: t ? hours(t) : '' }), h('i', { style: 'height:' + (t ? Math.max(1.5, 100 * t / max) : 0) + '%' })]), h('b', { 'aria-hidden': 'true', text: MONTHS[i].slice(0, i >= 5 && i <= 7 ? 4 : 3) }), h('span', { 'class': 'pj-dc-sr', text: text })]);
+                h('span', { 'aria-hidden': 'true' }, [h('em', { text: t ? hours(t) : '' }), h('i', { style: 'height:' + (t ? Math.max(1.5, 100 * t / max) : 0) + '%' }, picture(src))]), h('b', { 'aria-hidden': 'true', text: MONTHS[i].slice(0, i >= 5 && i <= 7 ? 4 : 3) }), h('span', { 'class': 'pj-dc-sr', text: text })]);
+        }));
+    }
+    // --- pictures: what cannot be loaded leaves the plain colour under it
+    function picture(src) {
+        if (!src) { return null; }
+        var img = h('img', { alt: '', loading: 'lazy', decoding: 'async', src: src });
+        img.addEventListener('error', function () { img.remove(); });
+        return img;
+    }
+    function poster(it, width) {
+        var tags = (it && it.ImageTags) || {}, back = (it && it.BackdropImageTags) || [];
+        return tags.Primary ? C.image(it.Id, 'Primary', tags.Primary, width) : back.length ? C.image(it.Id, 'Backdrop', back[0], width) : tags.Thumb ? C.image(it.Id, 'Thumb', tags.Thumb, width) : null;
+    }
+    // the year's posters behind its hours; under six different ones it would only be a repetition
+    function wallOf(y, byId) {
+        var all = (y.Wall || []).map(function (id) { return poster(byId.get(bare(id)), 320); }).filter(Boolean);
+        if (all.length < 6) { return null; }
+        var cells = [];
+        // a second round starts elsewhere, so that a picture is not under itself
+        for (var n = 0; n < 27; n++) { cells.push(h('span', null, picture(all[(n + 4 * Math.floor(n / all.length)) % all.length]))); }
+        return h('div', { 'class': 'pj-dc-wall', 'aria-hidden': 'true' }, h('div', null, cells));
+    }
+    // the more hours, the larger
+    function genreWall(genres, pictures, byId) {
+        return h('div', { 'class': 'pj-dc-tiles pj-dc-genres', 'data-n': genres.length }, genres.map(function (g) {
+            var own = pictures.filter(function (p) { return p.Name === g.Name; })[0];
+            return h('a', { 'class': 'pj-ix-tile', href: termHref({ Kind: 'genres', Id: g.Id }) }, [
+                picture((own && C.tiled(own, 900)) || poster(byId.get(bare(g.From || '')), 600)), h('b', { text: g.Name }), h('small', { text: hours(g.Ticks) + ' · ' + plural(g.Count, 'vidéo', 'vidéos') })]);
         }));
     }
     // weekday × part of the day, in blocks of two hours: 7 × 12 cells can be read, 7 × 24 cannot on a phone

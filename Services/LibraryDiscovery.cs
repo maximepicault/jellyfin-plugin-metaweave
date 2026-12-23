@@ -36,6 +36,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
     {
         public string Name { get; set; }
 
+        /// <summary>A genre of the year: the series or film watched the longest in it, for a picture</summary>
+        public Guid? From { get; set; }
+
         /// <summary>The genre's or the series' item, when it has one</summary>
         public Guid? Id { get; set; }
 
@@ -80,6 +83,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         public int[] MonthItems { get; set; } = new int[12];
 
+        /// <summary>The series or film watched the longest each month, null for an empty month</summary>
+        public DiscoverShare[] MonthTop { get; set; } = new DiscoverShare[12];
+
+        /// <summary>What to show pictures of: the series and films, then episodes when they are few. Only what still exists.</summary>
+        public List<Guid> Wall { get; set; } = new();
+
         /// <summary>Items per weekday (Monday first) and hour of the day: 7 × 24</summary>
         public int[] Hours { get; set; } = new int[7 * 24];
 
@@ -109,6 +118,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
     public sealed class LibraryDiscovery
     {
         public const int MaxRows = 120;
+
+        /// <summary>Pictures behind the year's hours: three rows of nine</summary>
+        private const int WallSize = 27;
 
         // lower case, without accents, one character for one: places in the text stay the same
         private static readonly char[] Folded = Enumerable.Range(0, char.MaxValue + 1).Select(i => Fold((char)i)).ToArray();
@@ -490,7 +502,28 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 .OrderByDescending(v => v.Ticks).ThenByDescending(v => v.Count).ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
                 .Take(limit).ToList();
 
+            // a series, or a video on its own
+            static Guid Work(WatchRecord r) => r.SeriesId ?? r.Id;
+            List<DiscoverShare> Works(IEnumerable<WatchRecord> of) => of.GroupBy(Work)
+                .Select(g => new DiscoverShare { Id = g.Key, Name = g.First().SeriesId.HasValue ? g.First().SeriesName : g.First().Name, Count = g.Count(), Ticks = g.Sum(r => r.Ticks) })
+                .OrderByDescending(w => w.Ticks).ThenByDescending(w => w.Count).ThenBy(w => w.Id).ToList();
+
             result.Genres = Shares(e => e.Genres, 8);
+            foreach (var genre in result.Genres)
+            {
+                genre.From = Works(mine.Select(s => s.Entry).Where(r => r.Genres.Contains(genre.Name, StringComparer.OrdinalIgnoreCase))).Select(w => w.Id).FirstOrDefault(id => _byId.ContainsKey(id.Value));
+            }
+
+            foreach (var month in mine.GroupBy(s => s.At.Month))
+            {
+                result.MonthTop[month.Key - 1] = Works(month.Select(s => s.Entry))[0];
+            }
+
+            result.Wall = Works(mine.Select(s => s.Entry)).Select(w => w.Id.Value).Where(_byId.ContainsKey).Take(WallSize).ToList();
+            // too few series: their episodes complete the wall, one of each series in turn
+            result.Wall.AddRange(mine.Select(s => s.Entry).Where(r => r.SeriesId.HasValue && _byId.TryGetValue(r.Id, out var e) && e.HasThumb)
+                .GroupBy(Work).SelectMany(g => g.OrderByDescending(r => r.Ticks).ThenBy(r => r.Id).Select((r, rank) => (r.Id, rank)))
+                .OrderBy(r => r.rank).Select(r => r.Id).Take(WallSize - result.Wall.Count));
             result.Tags = Shares(e => e.Tags, 12, _entries.SelectMany(e => e.Genres).Concat(mine.SelectMany(s => s.Entry.Genres)).Select(Plain).ToHashSet());
             result.People = Shares(e => e.People, 8);
             result.Studios = Shares(e => e.Studios, 6);

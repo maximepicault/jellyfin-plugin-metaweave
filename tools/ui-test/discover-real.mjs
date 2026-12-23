@@ -37,10 +37,11 @@ try {
 
   // ---- the server
   const thisYear = plays.filter(p => p.at.getUTCFullYear() === year);
-  const y = (await get(`/CustomMetadata/Discover/Year?year=${year}&zone=Europe/Paris`)).Stats;
+  const full = await get(`/CustomMetadata/Discover/Year?year=${year}&zone=Europe/Paris`), y = full.Stats;
   check('year: every video of the year, no other', y.Items === thisYear.length, `${y.Items} / ${thisYear.length}`);
   check('year: time watched', y.Ticks === thisYear.reduce((n, p) => n + (p.it.RunTimeTicks || 0), 0), y.Ticks);
   check('year: months', y.MonthItems.every((n, m) => n === thisYear.filter(p => p.at.getUTCMonth() === m).length), y.MonthItems.join());
+  check('year: a title for each month watched, and the wall', y.MonthTop.every((m, i) => !!m === !!y.MonthItems[i]) && y.Wall.length > 5 && new Set(y.Wall).size === y.Wall.length && y.Wall.every(i => full.Details.some(d => d.Id === i)), y.Wall.length);
   check('year: days', y.ActiveDays === new Set(thisYear.map(p => p.at.toISOString().slice(0, 10))).size, y.ActiveDays);
   // 19:10 UTC is 20:10 or 21:10 in Paris: the hours follow the time zone, summer time included
   const at = h => y.Hours.reduce((n, v, k) => n + (k % 24 === h ? v : 0), 0);
@@ -88,8 +89,8 @@ try {
       check('kept: renamed, it counts once', after.Items === having.Items && after.First.Id.replace(/-/g, '') === two.Id, `${after.Items}, ${after.First.Name}`);
       fs.rmSync(`${dir}/${names[1]}`);
       const left = await scan(async () => !await find(names[1]));
-      let full; for (let i = 0; i < 25; i++) { full = await get(`/CustomMetadata/Discover/Year?year=${year - 1}&zone=UTC`); if (i > 11 && !full.Details.some(d => d.Id.replace(/-/g, '') === two.Id)) { break; } await wait(1000); }
-      after = full.Stats;
+      let seen; for (let i = 0; i < 25; i++) { seen = await get(`/CustomMetadata/Discover/Year?year=${year - 1}&zone=UTC`); if (i > 11 && !seen.Details.some(d => d.Id.replace(/-/g, '') === two.Id)) { break; } await wait(1000); }
+      after = seen.Stats;
       check('kept: deleted, it still counts, with its name', left && after.Items === having.Items && after.Ticks === having.Ticks && !!after.First.Name, after.First.Name);
       deleted = after.First.Name;
     } finally { names.forEach(n => fs.rmSync(`${dir}/${n}`, { force: true })); }
@@ -201,6 +202,10 @@ try {
     check('menu: shown as the current page' + tag, width < 900 ? !await p.locator('.MuiDrawer-paper').filter({ visible: true }).count() : await entry.getAttribute('aria-current') === 'page', width < 900 ? 'drawer closed' : '');
     check('year: the page' + tag, new RegExp('en ' + year).test(await p.locator('.pj-dc-yearhead').textContent()), await p.locator('.pj-dc-yearhead').textContent());
     check('year: twelve months, seven days' + tag, await p.locator('.pj-dc-months li').count() === 12 && await p.locator('.pj-dc-heat tbody tr').count() === 7);
+    const shown = await p.evaluate(() => { const top = s => Math.round(document.querySelector(s).getBoundingClientRect().top); return { wall: document.querySelectorAll('.pj-dc-wall span').length, genres: document.querySelectorAll('.pj-dc-genres a').length, order: top('.pj-dc-yearhead') < top('.pj-dc-figures'), feet: [...new Set([...document.querySelectorAll('.pj-dc-podium .pj-ix-frame')].map(f => Math.round(f.getBoundingClientRect().bottom)))] }; });
+    check('year: posters behind the hours, genres as pictures' + tag, shown.wall === 27 && shown.genres > 2 && shown.order, JSON.stringify(shown));
+    check('year: the series stand on one line' + tag, Math.max(...shown.feet) - Math.min(...shown.feet) <= 1, shown.feet.join());
+    check('year: a month carries the picture of what was watched' + tag, await p.locator('.pj-dc-months img').count() > 0 || !y.MonthTop.some(m => m && full.Details.find(d => d.Id === m.Id)?.ImageTags?.Primary), await p.locator('.pj-dc-months img').count());
     check('year: no sideways scroll' + tag, await sideways(p) <= 0);
     bad = await axe(p, '.pj-dc'); check('year: axe' + tag, !bad.length, bad.join(' | '));
     await shot(p, `year-${width}`);

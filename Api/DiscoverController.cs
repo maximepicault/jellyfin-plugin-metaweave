@@ -81,6 +81,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         {
             public DiscoverYear Stats { get; set; }
 
+            /// <summary>The pictures of the year's genres, as on the « Genres et tags » page</summary>
+            public List<DiscoverTerm> Genres { get; set; }
+
             public IReadOnlyList<BaseItemDto> Details { get; set; }
 
             public Dictionary<string, IndexPerson> Persons { get; set; }
@@ -212,7 +215,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         [HttpGet("Year")]
         public ActionResult<YearAnswer> Year([FromQuery] int year, [FromQuery] string zone = null)
         {
-            if (year < 1970 || year > 9000 || !Open(out var user, out var snapshot, out _, out var discovery))
+            if (year < 1970 || year > 9000 || !Open(out var user, out var snapshot, out var visible, out var discovery))
             {
                 return BadRequest();
             }
@@ -228,10 +231,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 genre.Id = _index.GenreId(genre.Name);
             }
 
-            var shown = stats.TopSeries.Concat(stats.Finished.Take(12)).Concat(stats.Replayed).Concat(new[] { stats.First, stats.Last, stats.Longest }).Select(s => s?.Id);
+            var shown = stats.TopSeries.Concat(stats.Finished.Take(12)).Concat(stats.Replayed).Concat(stats.MonthTop).Concat(new[] { stats.First, stats.Last, stats.Longest }).Select(s => s?.Id)
+                .Concat(stats.Genres.Select(g => g.From)).Concat(stats.Wall.Select(id => (Guid?)id));
             return new YearAnswer
             {
                 Stats = stats,
+                Genres = Pictured(stats.Genres.Select(g => ("genres", g)).ToList(), user, snapshot, visible),
                 Details = _index.Details(user, shown.Where(id => id.HasValue).Select(id => id.Value).Distinct()),
                 Persons = Persons(stats.People)
             };
