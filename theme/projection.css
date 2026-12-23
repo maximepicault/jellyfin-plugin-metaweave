@@ -663,6 +663,7 @@ html.layout-desktop:has(.backgroundContainer.withBackdrop) .itemDetailPage .deta
 /* phones: a chip is a thumb target, at least 32px tall with 8px between chips */
 @media (max-width: 600px), (pointer: coarse) {
   .itemDetailPage .itemTags:not(.hide), .itemDetailPage :is(.genresGroup, .studiosGroup, .directorsGroup, .writersGroup) .content { gap: .5rem; }
+  .itemDetailPage .detailsGroupItem a, .pj-aff-series { min-height: 32px; display: inline-flex !important; align-items: center; }
   .itemDetailPage :is(.itemTags, .genresGroup, .studiosGroup, .directorsGroup, .writersGroup) a { min-height: 32px; display: inline-flex !important; align-items: center; padding: .35em .9em !important; }
 }
 /* every info row (genres, studio, director, writers...) gets the same small label as
@@ -716,7 +717,9 @@ html.layout-desktop:has(.backgroundContainer.withBackdrop) .itemDetailPage .deta
 .listItem-largeImage:hover .listItemImage { opacity: 1; }
 /* missing episodes (no file yet): an empty, dashed frame and a dim title */
 .listItem-largeImage:has(.missingIndicator) .listItemImage {
-  opacity: .35; filter: grayscale(1); outline: 1px dashed var(--pj-line-2); outline-offset: -1px;
+  /* a veil over the picture only (an inset shadow is painted above the background, below the content):
+     with opacity, the length written on the picture became unreadable too */
+  box-shadow: inset 0 0 0 100vmax rgba(var(--pj-veil), .68); filter: grayscale(1); outline: 1px dashed var(--pj-line-2); outline-offset: -1px;
 }
 .listItem-largeImage:has(.missingIndicator) .listItemBodyText:first-child { color: var(--pj-dim); }
 .listItem-largeImage:has(.missingIndicator) .listItemImageButton { display: none !important; }

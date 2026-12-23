@@ -13,8 +13,10 @@ Version history, newest first. It replaces the many fix notes written during dev
 - **Scheduled refresh of a source** (its editor → Général → « Actualisation automatique »: every night, week or month): the metadata of its elements are read again by the new task « Actualiser les sources »; images are left alone.
 - **Notifications** (Discord, ntfy or any address taking JSON): new missing episodes, finished or failed downloads, a source that stops answering. Off until an address is set.
 - **Incomplete elements** (Diagnostic page): series, seasons and episodes without a title, synopsis, picture, date or cast, with a button to complete them.
+- Theme: administrators get a « Modifier dans le plugin » button on the page of an element of one of their sources.
 - Settings: leaving the page with unsaved changes asks first. A source alone on its prefix shows its card and its refresh choices side by side. Main buttons share one blue, readable with white text.
 - Fix: columns of the Diagnostic list were not aligned from one row to the next.
+- Fix: on phones, links of the theme's detail pages were too small to touch, and the length of a missing episode was unreadable.
 - Genre and tag pictures can also be an episode thumbnail: the side panel of the « Images » view has two tabs, « Fonds » and « Épisodes » (the episodes carrying the genre or tag; those of its series when no episode does; the search stays within them).
 - Genres and tags have pictures you can manage: in the new « Images » view of the « Genres et tags » page (a gallery with a side panel), choose the backdrop of any title, upload an image, or go back to the automatic one.
 - Theme: tags are shown as picture tiles like genres in « Tous les filtres », and automatic pictures avoid repeating the same backdrop.

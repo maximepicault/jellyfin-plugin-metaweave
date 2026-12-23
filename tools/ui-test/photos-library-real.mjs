@@ -191,7 +191,7 @@ try {
         await page.setViewportSize({ width: 1440, height: 900 });
 
         check('album: the section names both', (await texts(`${P} .pj-ph-section h2`)).includes('Photos et vidéos'), await texts(`${P} .pj-ph-section h2`));
-        check('album: a video tile shows its length', (await texts(`${P} .pj-ph-video .pj-ph-length`)).join() === '0:03,0:03', await texts(`${P} .pj-ph-video .pj-ph-length`));
+        check('album: a video tile shows its length', (await texts(`${P} .pj-ph-video .pj-ph-length`)).join() === '00:03,00:03', await texts(`${P} .pj-ph-video .pj-ph-length`));
         await page.locator(`${P} .pj-ph-video`, { hasText: 'Le tour du phare' }).click();
         const playable = await page.waitForFunction(() => document.querySelector('.pj-ph-viewer video')?.readyState >= 2, null, { timeout: 15000 }).then(() => true, () => false);
         check('viewer: a video plays in it', playable);

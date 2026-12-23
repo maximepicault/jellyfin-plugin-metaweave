@@ -105,11 +105,57 @@
             // a page already left gets its header when it is shown again (above), not now over the visible one's
             if (!page.classList.contains('hide')) { canvasHeader(page, item); }
             identity(page, item);
+            editLink(page, item);
             if (item.Type === 'Episode') { episodePage(page, item).catch(function (e) { warn('episode page', e); }); }
             if (item.Type === 'Series') { seriesPage(page, item).catch(function (e) { warn('series page', e); }); }
             if (item.Type === 'Season') { seasonPage(page, item).catch(function (e) { warn('season page', e); }); }
             if (item.Type === 'Person') { personPage(page, item).catch(function (e) { warn('person page', e); }); }
         }).catch(function (e) { warn('detail', e); });
+    }
+
+    // --- administrators: from an element to its line in the plugin
+    var editable = null;     // promise of the enabled sources' prefixes ({ prefix: true when a local source has it }), asked once
+    function editablePrefixes() {
+        var c = client();
+        if (!editable) {
+            editable = c.getCurrentUser().then(function (user) {
+                if (!user || !user.Policy || !user.Policy.IsAdministrator) { return {}; }
+                return c.getPluginConfiguration('12345678-1234-1234-1234-123456789abc').then(function (config) {
+                    var all = {};
+                    (config.Sources || []).forEach(function (s) {
+                        if (s.Enabled === false || s.SourceType === 'People' || !s.Prefix) { return; }
+                        var prefix = s.Prefix.trim().toLowerCase();
+                        all[prefix] = all[prefix] || s.SourceType === 'Local';
+                    });
+                    return all;
+                });
+            }).catch(function (e) { editable = null; throw e; });
+        }
+        return editable;
+    }
+    function editLink(page, item) {
+        // the name of the file or folder says more than the stored id, which an episode with a file may not have
+        var own = String(item.Path || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+        var tag = (/\{([\w-]+-[\w-]+)\}/.exec(own) || [])[1];
+        if (!tag) { Object.keys(item.ProviderIds || {}).forEach(function (k) { if (k.toLowerCase() === 'custom') { tag = item.ProviderIds[k]; } }); }
+        var dash = tag ? tag.indexOf('-') : -1;
+        if (dash < 1) { return; }
+        editablePrefixes().then(function (prefixes) {
+            var prefix = tag.slice(0, dash).toLowerCase();
+            var buttons = page.querySelector('.mainDetailButtons');
+            if (!(prefix in prefixes) || !buttons || buttons.querySelector('.' + NS + 'editbtn') || page.getAttribute('data-pj-for') !== item.Id) { return; }
+            var btn = counted(page, el('button', NS + 'editbtn button-flat detailButton emby-button'));
+            btn.type = 'button';
+            btn.title = prefixes[prefix] ? 'Modifier dans le plugin' : 'Ouvrir la source dans le plugin';
+            btn.setAttribute('aria-label', btn.title);
+            btn.appendChild(el('span', 'material-icons detailButton-icon edit_note')).setAttribute('aria-hidden', 'true');
+            btn.addEventListener('click', function () {
+                try { sessionStorage.setItem('cm-open-source', JSON.stringify({ prefix: prefix, node: prefixes[prefix] ? tag.slice(dash + 1) : null })); } catch (e) { /* the page still opens */ }
+                location.hash = '#/configurationpage?name=Custom%20Metadata%20Provider';
+            });
+            var more = buttons.querySelector('.btnMoreCommands');
+            buttons.insertBefore(btn, more);
+        }).catch(function (e) { warn('edit link', e); });
     }
 
     // --- episode page
