@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Relier les anciens « vu »</title>
+</head>
+<body>
+<div id="CustomMetadataWatchLinksPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select">
+    <!-- Styles INSIDE the page: jellyfin-web keeps only this div, a <style> in the <head> would be ignored -->
+    <style>
+        #CustomMetadataWatchLinksPage { --wl-border: rgba(255, 255, 255, 0.14); --wl-surface: rgba(255, 255, 255, 0.04); --wl-muted: rgba(255, 255, 255, 0.7); --wl-link: #33b6e6; }
+        /* Tab bar shared by the plugin's pages: keep it identical in config.html, missing.html, people.html and diagnostic.html */
+        #CustomMetadataWatchLinksPage .cmn-nav { position: relative; display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
+        /* The one blue of a main action (white text on it: 5:1), and centred labels whatever the button's width */
+        #CustomMetadataWatchLinksPage .button-submit { background: #00779f; color: #fff; }
+        #CustomMetadataWatchLinksPage .emby-button.raised { justify-content: center; text-align: center; }
+        #CustomMetadataWatchLinksPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 16px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
+        #CustomMetadataWatchLinksPage .cmn-tab:hover { color: #fff; }
+        #CustomMetadataWatchLinksPage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
+        #CustomMetadataWatchLinksPage .cmn-tab[aria-current="page"] { color: #fff; border-bottom-color: #00a4dc; }
+        #CustomMetadataWatchLinksPage .cmn-count { min-width: 20px; box-sizing: border-box; padding: 2px 7px; border-radius: 10px; background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
+        #CustomMetadataWatchLinksPage .cmn-count:empty { display: none; }
+        #CustomMetadataWatchLinksPage .cmn-count.cmn-alert { background: #c0392b; }
+        #CustomMetadataWatchLinksPage .cmn-count.cmn-warn { background: #a8620f; }
+        #CustomMetadataWatchLinksPage .wl-wrap { container-type: inline-size; max-width: 1500px; }
+        #CustomMetadataWatchLinksPage [data-role="content"] { overflow: visible; }
+        #CustomMetadataWatchLinksPage h2 { margin: 0; }
+        #CustomMetadataWatchLinksPage .wl-hidden { display: none !important; }
+        #CustomMetadataWatchLinksPage .wl-muted { color: var(--wl-muted); font-size: 13px; }
+        #CustomMetadataWatchLinksPage .wl-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; }
+        #CustomMetadataWatchLinksPage .wl-head p { margin: 6px 0 0; max-width: 720px; color: var(--wl-muted); line-height: 1.5; }
+        #CustomMetadataWatchLinksPage .wl-head .selectContainer { margin: 0; flex: 0 1 280px; }
+        #CustomMetadataWatchLinksPage .wl-back { display: inline-block; margin: 0 0 10px; padding: 6px 0; color: var(--wl-link); text-decoration: none; }
+        #CustomMetadataWatchLinksPage .wl-back:hover { text-decoration: underline; }
+        #CustomMetadataWatchLinksPage .wl-bar { height: 6px; margin: 18px 0 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+        #CustomMetadataWatchLinksPage .wl-bar i { display: block; width: 0; height: 100%; background: #00a4dc; transition: width .25s; }
+        #CustomMetadataWatchLinksPage .wl-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 20px; align-items: start; margin: 18px 0 90px; }
+        #CustomMetadataWatchLinksPage .wl-pane { min-width: 0; border: 1px solid var(--wl-border); border-radius: 10px; background: var(--wl-surface); overflow: hidden; }
+        #CustomMetadataWatchLinksPage .wl-pane { scroll-margin-top: 72px; }
+        #CustomMetadataWatchLinksPage .wl-pane > header { padding: 14px 16px; border-bottom: 1px solid var(--wl-border); }
+        #CustomMetadataWatchLinksPage .wl-pane h3 { margin: 0; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+        #CustomMetadataWatchLinksPage .wl-scroll { max-height: max(420px, calc(100vh - 330px)); overflow: auto; }
+        #CustomMetadataWatchLinksPage .wl-group { position: sticky; top: 0; z-index: 1; padding: 8px 16px; background: #242424; color: rgba(255, 255, 255, 0.8); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+        #CustomMetadataWatchLinksPage .wl-old { display: block; width: 100%; min-height: 44px; padding: 11px 16px; border: 0; border-left: 3px solid transparent; border-bottom: 1px solid rgba(255, 255, 255, 0.07); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        #CustomMetadataWatchLinksPage .wl-old:hover { background: rgba(255, 255, 255, 0.08); }
+        #CustomMetadataWatchLinksPage .wl-old[aria-current="true"] { border-left-color: #00a4dc; background: rgba(0, 164, 220, 0.16); }
+        #CustomMetadataWatchLinksPage .wl-old b, #CustomMetadataWatchLinksPage .wl-cand b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+        #CustomMetadataWatchLinksPage .wl-old:focus-visible, #CustomMetadataWatchLinksPage .wl-btn:focus-visible, #CustomMetadataWatchLinksPage .wl-back:focus-visible, #CustomMetadataWatchLinksPage .wl-scroll:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
+        #CustomMetadataWatchLinksPage .wl-btn { min-height: 44px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+        #CustomMetadataWatchLinksPage .wl-btn:hover { background: rgba(255, 255, 255, 0.16); }
+        #CustomMetadataWatchLinksPage .wl-btn:disabled { opacity: .5; cursor: default; }
+        #CustomMetadataWatchLinksPage .wl-main { border-color: #00779f; background: #00779f; }
+        #CustomMetadataWatchLinksPage .wl-main:hover { background: #006a8e; }
+        #CustomMetadataWatchLinksPage .wl-actions { margin-top: 12px; }
+        #CustomMetadataWatchLinksPage .wl-search .inputContainer { margin: 0; }
+        #CustomMetadataWatchLinksPage .wl-cand { display: flex; gap: 14px; align-items: center; padding: 11px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+        #CustomMetadataWatchLinksPage .wl-cand > div { flex: 1; min-width: 0; }
+        #CustomMetadataWatchLinksPage .wl-cand code { color: var(--wl-link); }
+        #CustomMetadataWatchLinksPage .wl-cand img, #CustomMetadataWatchLinksPage .wl-noimg { flex: none; width: 128px; aspect-ratio: 16 / 9; border-radius: 5px; background: rgba(255, 255, 255, 0.08); object-fit: cover; }
+        #CustomMetadataWatchLinksPage .wl-empty { padding: 28px 18px; color: var(--wl-muted); text-align: center; line-height: 1.5; }
+        #CustomMetadataWatchLinksPage .wl-toast { position: fixed; left: 50%; bottom: 24px; z-index: 1000; display: flex; gap: 14px; align-items: center; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 8px 10px 8px 18px; border-radius: 8px; background: #1f5f3f; color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); transform: translateX(-50%); }
+        #CustomMetadataWatchLinksPage .wl-toast.wl-bad { background: #8e2b20; }
+        #CustomMetadataWatchLinksPage .wl-toast button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: #fff; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+        @container (max-width: 760px) {
+            #CustomMetadataWatchLinksPage .wl-two { grid-template-columns: minmax(0, 1fr); }
+            #CustomMetadataWatchLinksPage .wl-scroll { max-height: none; }
+            #CustomMetadataWatchLinksPage .wl-left .wl-scroll { max-height: 250px; }
+            #CustomMetadataWatchLinksPage #wlNew { min-height: 70vh; }
+            #CustomMetadataWatchLinksPage .wl-cand { flex-wrap: wrap; }
+            #CustomMetadataWatchLinksPage .wl-cand img, #CustomMetadataWatchLinksPage .wl-noimg { width: 96px; }
+            #CustomMetadataWatchLinksPage .wl-cand .wl-btn { width: 100%; }
+        }
+    </style>
+    <div data-role="content">
+        <div class="content-primary">
+            <div class="wl-wrap">
+                <nav class="cmn-nav" aria-label="Pages du plugin">
+                    <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Configuration <span class="cmn-count" data-cmn-count="sources"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDownloads">Téléchargements <span class="cmn-count" data-cmn-count="downloads"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes <span class="cmn-count" data-cmn-count="people"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros <span class="cmn-count" data-cmn-count="intros"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic" aria-current="page">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags <span class="cmn-count" data-cmn-count="taxonomy"></span></a>
+                </nav>
+                <a class="wl-back" href="#/configurationpage?name=CustomMetadataDiagnostic">← Diagnostic</a>
+                <div class="wl-head">
+                    <div>
+                        <h2>Relier les anciens « vu »</h2>
+                        <p>Ces vidéos ont été vues sous un autre nom. Dites laquelle c'est aujourd'hui : le « vu » revient avec sa vraie date.</p>
+                    </div>
+                    <div class="selectContainer wl-hidden" id="wlUserBox"><select is="emby-select" id="wlUser" label="Utilisateur"></select></div>
+                </div>
+                <div id="wlProgress" class="wl-hidden">
+                    <div class="wl-bar"><i></i></div>
+                    <div class="wl-muted" id="wlCount" aria-live="polite"></div>
+                </div>
+                <div id="wlState" class="wl-empty" role="status"></div>
+                <div class="wl-two wl-hidden" id="wlTwo">
+                    <section class="wl-pane wl-left" aria-labelledby="wlBefore">
+                        <header><h3 id="wlBefore">Avant</h3></header>
+                        <div class="wl-scroll" id="wlOld"></div>
+                    </section>
+                    <section class="wl-pane" aria-labelledby="wlName">
+                        <header>
+                            <span class="wl-muted" id="wlMeta"></span>
+                            <h3 id="wlName"></h3>
+                            <div class="wl-actions"><button type="button" class="wl-btn" id="wlGone">N'existe plus</button></div>
+                        </header>
+                        <header class="wl-search"><div class="inputContainer"><input is="emby-input" type="search" id="wlSearch" label="Chercher dans toute la médiathèque (titre, série ou ID)" autocomplete="off" /></div></header>
+                        <div class="wl-scroll" id="wlNew" aria-live="polite"></div>
+                    </section>
+                </div>
+                <div id="wlToast" role="status"></div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var page = document.querySelector('#CustomMetadataWatchLinksPage');
+            var qs = function (selector) { return page.querySelector(selector); };
+            var user = null, total = 0, lost = [], current = null, asked = 0, typing = null, busy = false, toastTimer = null;
+
+            // Counters of the shared tab bar (same code in the four pages)
+            function loadNavStatus() {
+                // On a phone the bar scrolls sideways: centre the current tab (again once the counters have their width)
+                var centre = function() {
+                    var current = document.querySelector('#CustomMetadataWatchLinksPage .cmn-tab[aria-current="page"]');
+                    if (current) { current.parentNode.scrollLeft = current.offsetLeft - (current.parentNode.clientWidth - current.offsetWidth) / 2; }
+                };
+                centre();
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Status')).then(function(s) {
+                    var set = function(name, value, tone, title) {
+                        var el = document.querySelector('#CustomMetadataWatchLinksPage [data-cmn-count="' + name + '"]');
+                        if (!el) { return; }
+                        el.textContent = value == null ? '' : String(value);
+                        el.className = 'cmn-count' + (tone ? ' cmn-' + tone : '');
+                        el.title = title || '';
+                    };
+                    var n = function(count, one, many) { return count + ' ' + (count > 1 ? many : one); };
+                    set('sources', s.Sources, '', n(s.Sources, 'source', 'sources'));
+                    set('missing', s.MissingEpisodes, s.MissingEpisodes > 0 ? 'alert' : (s.SourceErrors > 0 ? 'warn' : ''),
+                        s.MissingEpisodes == null ? '' : n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants') + (s.SourceErrors > 0 ? ', ' + n(s.SourceErrors, 'source en erreur', 'sources en erreur') : ''));
+                    set('people', s.People, '', n(s.People, 'personne', 'personnes'));
+                    set('downloads', s.Downloads > 0 ? s.Downloads : (s.DownloadsFailed > 0 ? s.DownloadsFailed : null), s.Downloads > 0 ? '' : 'alert', s.Downloads > 0 ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : (s.DownloadsFailed > 0 ? n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec') : ''));
+                    set('intros', s.Intros || null, '', s.Intros ? n(s.Intros, 'intro', 'intros') : '');
+                    set('diagnostic', s.NotEnriched, s.NotEnriched > 0 ? 'warn' : '', s.NotEnriched == null ? '' : n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
+                    set('taxonomy', s.TaxonomyRules, '', s.TaxonomyRules == null ? '' : n(s.TaxonomyRules, 'règle', 'règles'));
+                    centre();
+                }, function() { /* counters are a comfort: the page works without them */ });
+            }
+
+            function escapeHtml(text) {
+                return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+
+            function show(selector, visible) { qs(selector).classList.toggle('wl-hidden', !visible); }
+
+            function get(path, params) { return ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/WatchLinks' + path, params)); }
+
+            function post(path, item) {
+                return ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('CustomMetadata/WatchLinks/' + path), contentType: 'application/json', data: JSON.stringify(item) });
+            }
+
+            function when(video) {
+                return video.At ? (video.Played ? 'vu le ' : 'commencé le ') + new Date(video.At).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : (video.Played ? 'vu, date inconnue' : 'date inconnue');
+            }
+
+            function toast(text, undo, bad) {
+                clearTimeout(toastTimer);
+                qs('#wlToast').innerHTML = text ? '<div class="wl-toast' + (bad ? ' wl-bad' : '') + '"><span>' + escapeHtml(text) + '</span>' + (undo ? '<button type="button">Annuler</button>' : '') + '</div>' : '';
+                if (undo) { qs('#wlToast button').addEventListener('click', undo); }
+                if (text) { toastTimer = setTimeout(function () { qs('#wlToast').innerHTML = ''; }, undo ? 15000 : 8000); }
+            }
+
+            // the server's own sentence when it sent one
+            function failed(response) {
+                var say = function (text) { toast(text && text.length < 200 && text.charAt(0) !== '<' ? text.replace(/^"|"$/g, '') : 'L\'action a échoué (voir le journal de Jellyfin).', null, true); };
+                if (response && response.text) { response.text().then(say, function () { say(''); }); } else { say(''); }
+            }
+
+            // ---------------- the former names
+            function renderOld() {
+                var groups = [];
+                lost.forEach(function (video) {
+                    var last = groups.filter(function (g) { return g.name === video.Series; })[0];
+                    if (!last) { groups.push(last = { name: video.Series, items: [] }); }
+                    last.items.push(video);
+                });
+                qs('#wlOld').innerHTML = groups.map(function (g) {
+                    return '<div class="wl-group">' + escapeHtml(g.name || 'Série inconnue') + ' (' + g.items.length + ')</div>' + g.items.map(function (v) {
+                        return '<button type="button" class="wl-old" data-id="' + v.Id + '"' + (v === current ? ' aria-current="true"' : '') + '><b>' + escapeHtml(v.Name) + '</b><span class="wl-muted">' + when(v) + '</span></button>';
+                    }).join('');
+                }).join('');
+                lost = groups.reduce(function (all, g) { return all.concat(g.items); }, []);
+                var done = total - lost.length;
+                qs('.wl-bar i').style.width = (total ? 100 * done / total : 0) + '%';
+                qs('#wlCount').textContent = done + ' sur ' + total + (total > 1 ? ' traitées' : ' traitée') + '. Vous pouvez vous arrêter et reprendre plus tard.';
+                var option = qs('#wlUser').selectedOptions[0];
+                if (option) { option.textContent = option.dataset.name + ' (' + lost.length + ' à relier)'; }
+                show('#wlTwo', lost.length > 0);
+                show('#wlState', lost.length === 0);
+                if (!lost.length) { state('<b>C\'est fini.</b><br>Tous les anciens « vu » de cet utilisateur sont traités.'); }
+            }
+
+            function select(video, focus) {
+                current = video || null;
+                renderOld();
+                if (!current) { return; }
+                qs('#wlMeta').textContent = [current.Series, when(current)].filter(Boolean).join(' · ');
+                qs('#wlName').textContent = current.Name;
+                qs('#wlSearch').value = '';
+                var button = qs('.wl-old[aria-current="true"]'), box = qs('#wlOld');
+                var top = button.offsetTop - box.offsetTop;
+                if (top < box.scrollTop + 40 || top + button.offsetHeight > box.scrollTop + box.clientHeight) { box.scrollTop = top - 60; }
+                if (focus) { button.focus({ preventScroll: true }); }
+                loadNew();
+            }
+
+            // on a phone the videos are below the names
+            function toVideos() {
+                var pane = qs('#wlName').closest('section');
+                if (pane.offsetTop > qs('.wl-left').offsetTop) { pane.scrollIntoView({ block: 'start' }); }
+            }
+
+            // ---------------- the videos of today
+            function loadNew() {
+                var mine = ++asked, search = qs('#wlSearch').value.trim();
+                if (!search) { qs('#wlNew').innerHTML = '<div class="wl-empty">Recherche…</div>'; }
+                get('/Candidates', { userId: user, lostId: current.Id, search: search }).then(function (found) {
+                    if (mine !== asked) { return; }
+                    qs('#wlNew').scrollTop = 0;
+                    qs('#wlNew').innerHTML = found.Items.map(function (v) {
+                        var number = v.Number != null ? (v.Season != null ? 'saison ' + v.Season + ', ' : '') + 'épisode ' + v.Number : '';
+                        return '<div class="wl-cand">' + (v.HasImage ? '<img loading="lazy" alt="" src="' + escapeHtml(ApiClient.getImageUrl(v.Id, { type: 'Primary', maxWidth: 256, quality: 85 })) + '">' : '<span class="wl-noimg"></span>')
+                            + '<div><b>' + escapeHtml(v.Name) + '</b><span class="wl-muted">' + [v.Series, number].filter(Boolean).map(escapeHtml).join(' · ') + (v.Tag ? ' <code>{' + escapeHtml(v.Tag) + '}</code>' : '') + '</span></div>'
+                            + '<button type="button" class="wl-btn wl-main" data-to="' + v.Id + '" aria-label="Relier à ' + escapeHtml(v.Name) + '">Relier</button></div>';
+                    }).join('') + (found.More ? '<div class="wl-empty">Il y en a d\'autres : précisez la recherche.</div>' : '')
+                        || '<div class="wl-empty">' + (search ? 'Aucune vidéo pas encore vue ne correspond. Essayez un autre mot.' : 'Aucune série de ce nom avec des vidéos pas encore vues.<br>Cherchez le nom actuel ci-dessus : après le premier « Relier », la bonne série sera proposée toute seule.') + '</div>';
+                }, function () {
+                    if (mine === asked) { qs('#wlNew').innerHTML = '<div class="wl-empty">La liste n\'a pas pu être lue. Rechargez la page.</div>'; }
+                });
+            }
+
+            function decide(path, itemId) {
+                if (busy || !current) { return; }
+                busy = true;
+                var video = current, at = lost.indexOf(video), body = { UserId: user, LostId: video.Id };
+                if (itemId) { body.ItemId = itemId; }
+                post(path, body).then(function () {
+                    lost.splice(at, 1);
+                    select(lost[at] || lost[at - 1], true);
+                    toast(itemId ? '« ' + video.Name + ' » relié' : '« ' + video.Name + ' » retiré de la liste', function () {
+                        toast('');
+                        post('Undo', body).then(function () { lost.splice(at, 0, video); select(video, true); }, failed);
+                    });
+                }, failed).then(function () { busy = false; });
+            }
+
+            // ---------------- users and states
+            function state(html) { qs('#wlState').innerHTML = html; }
+
+            function loadUser() {
+                get('', { userId: user }).then(function (found) {
+                    total = found.Total;
+                    lost = found.Items;
+                    show('#wlProgress', true);
+                    renderOld();
+                    select(lost[0]);
+                }, function () { show('#wlTwo', false); show('#wlState', true); state('La liste n\'a pas pu être lue. Rechargez la page.'); });
+            }
+
+            function load() {
+                get('/Users').then(function (users) {
+                    show('#wlUserBox', users.length > 0);
+                    if (!users.length) {
+                        show('#wlTwo', false); show('#wlProgress', false); show('#wlState', true);
+                        state('Aucun ancien « vu » à relier pour l\'instant.<br>La recherche rend d\'abord ceux que le plugin reconnaît seul, puis liste ici les autres. Elle peut prendre quelques minutes.<br><br><button type="button" class="wl-btn wl-main" id="wlRun">Lancer la recherche</button>');
+                        return;
+                    }
+                    if (!users.some(function (u) { return u.Id === user; })) { user = users[0].Id; }
+                    qs('#wlUser').innerHTML = users.map(function (u) { return '<option value="' + u.Id + '" data-name="' + escapeHtml(u.Name) + '">' + escapeHtml(u.Name) + ' (' + u.Left + ' à relier)</option>'; }).join('');
+                    qs('#wlUser').value = user;
+                    loadUser();
+                }, function () { show('#wlTwo', false); show('#wlState', true); state('La liste n\'a pas pu être lue. Rechargez la page.'); });
+            }
+
+            // the scheduled task « Retrouver les « vu » perdus », followed until it ends
+            function runTask() {
+                var fail = function () { state('La recherche n\'a pas pu être lancée (voir le journal de Jellyfin).'); };
+                state('Recherche en cours…');
+                ApiClient.getScheduledTasks().then(function (tasks) {
+                    var task = tasks.filter(function (t) { return t.Key === 'CustomMetadataWatchRepair'; })[0];
+                    if (!task) { fail(); return; }
+                    var follow = function () {
+                        ApiClient.getScheduledTask(task.Id).then(function (t) {
+                            if (t.State === 'Idle') { load(); return; }
+                            state('Recherche en cours… ' + Math.round(t.CurrentProgressPercentage || 0) + ' %');
+                            setTimeout(follow, 1500);
+                        }, fail);
+                    };
+                    ApiClient.startScheduledTask(task.Id).then(function () { setTimeout(follow, 1000); }, fail);
+                }, fail);
+            }
+
+            page.addEventListener('click', function (event) {
+                var button = event.target.closest('button');
+                if (!button) { return; }
+                if (button.id === 'wlRun') { runTask(); }
+                else if (button.id === 'wlGone') { decide('Dismiss'); }
+                else if (button.dataset.to) { decide('Link', button.dataset.to); }
+                else if (button.dataset.id) { select(lost.filter(function (v) { return v.Id === button.dataset.id; })[0], true); toVideos(); }
+            });
+            qs('#wlSearch').addEventListener('input', function () { clearTimeout(typing); typing = setTimeout(loadNew, 300); });
+            qs('#wlUser').addEventListener('change', function () { user = this.value; toast(''); loadUser(); });
+            page.addEventListener('pageshow', function () { loadNavStatus(); toast(''); load(); });
+            page.addEventListener('pagehide', function () { toast(''); });
+        })();
+    </script>
+</div>
+</body>
+</html>

@@ -59,9 +59,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly IActivityManager _activity;
         private readonly WatchMarksService _marks;
         private readonly WatchTraces _traces;
+        private readonly WatchLinksService _links;
         private readonly ILogger<WatchRepairService> _logger;
 
-        public WatchRepairService(IDbContextFactory<JellyfinDbContext> database, ILibraryManager library, IApplicationPaths paths, IUserManager users, IUserDataManager userData, IActivityManager activity, WatchMarksService marks, WatchTraces traces, ILogger<WatchRepairService> logger)
+        public WatchRepairService(IDbContextFactory<JellyfinDbContext> database, ILibraryManager library, IApplicationPaths paths, IUserManager users, IUserDataManager userData, IActivityManager activity, WatchMarksService marks, WatchTraces traces, WatchLinksService links, ILogger<WatchRepairService> logger)
         {
             _database = database;
             _library = library;
@@ -71,6 +72,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             _activity = activity;
             _marks = marks;
             _traces = traces;
+            _links = links;
             _logger = logger;
         }
 
@@ -124,13 +126,24 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     _logger.LogInformation("🩹 [WATCH REPAIR] Not in the library any more, or several could be it: {Name} ({At:u}, user {User})", trace.Path ?? $"{trace.Series} - {trace.Name}", state.At, user.Id);
                 }
 
+                // the administrator can still say which video each one is
+                var toLink = _links.Keep(
+                    user.Id,
+                    gone.Select(l => (l.Id, l.State, Trace: traced[l.Id].OrderBy(t => t.Name == null).First())).Select(l => new LostVideo
+                    {
+                        Ids = { l.Id },
+                        Series = l.Trace.Series ?? TagParser.Strip(Path.GetFileName(Path.GetDirectoryName(l.Trace.Path) ?? string.Empty)).Trim(),
+                        Name = l.Trace.Name ?? Path.GetFileNameWithoutExtension(l.Trace.Path),
+                        State = l.State
+                    }),
+                    known.Concat(held.Select(l => l.Id)).ToHashSet());
                 _logger.LogInformation("🩹 [WATCH REPAIR] ✅ User {User}: {Given} given back; left: {Held} held by another video, {Gone} known but not found, {Unknown} without a trace", user.Id, given, held.Count, gone.Count, unknown);
                 if (given > 0 || left.Count > 0)
                 {
                     // the administrator reads the result in Jellyfin's activity list
                     await _activity.CreateAsync(new ActivityLog($"« Vu » retrouvés pour {user.Username} : {given}", "CustomMetadataWatchRepair", user.Id)
                     {
-                        ShortOverview = left.Count > 0 ? $"{left.Count} ancien(s) « vu » non rattaché(s) : {held.Count} déjà porté(s) par une autre vidéo, {gone.Count} de vidéos connues mais introuvables, {unknown} sans trace de leur ancien nom." : null
+                        ShortOverview = left.Count > 0 ? $"{left.Count} ancien(s) « vu » non rattaché(s) : {held.Count} déjà porté(s) par une autre vidéo, {gone.Count} de vidéos connues mais introuvables, {unknown} sans trace de leur ancien nom." + (toLink > 0 ? $" {toLink} à relier à la main depuis la page Diagnostic du plugin." : string.Empty) : null
                     });
                 }
             }

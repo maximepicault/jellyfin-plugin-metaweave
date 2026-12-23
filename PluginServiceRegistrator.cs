@@ -54,6 +54,7 @@ namespace Jellyfin.Plugin.CustomMetadata
             serviceCollection.AddSingleton<WatchMarksService>();
             serviceCollection.AddHostedService(sp => sp.GetRequiredService<WatchMarksService>());
             serviceCollection.AddSingleton<WatchTraces>();
+            serviceCollection.AddSingleton<WatchLinksService>();
             serviceCollection.AddSingleton<WatchRepairService>();
             serviceCollection.AddScoped<MediaBrowser.Controller.Events.IEventConsumer<Jellyfin.Data.Events.Users.UserDeletedEventArgs>, WatchHistoryUserDeleted>();
 

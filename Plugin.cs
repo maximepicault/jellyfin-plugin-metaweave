@@ -82,6 +82,13 @@ namespace Jellyfin.Plugin.CustomMetadata
                     Name = "CustomMetadataDownloads",
                     DisplayName = "Téléchargements",
                     EmbeddedResourcePath = GetType().Namespace + ".Configuration.downloads.html"
+                },
+                new PluginPageInfo
+                {
+                    // "Relier les anciens « vu »" screen: opened from the Diagnostic page only, no tab of its own.
+                    Name = "CustomMetadataWatchLinks",
+                    DisplayName = "Relier les anciens « vu »",
+                    EmbeddedResourcePath = GetType().Namespace + ".Configuration.watch-links.html"
                 }
             };
         }

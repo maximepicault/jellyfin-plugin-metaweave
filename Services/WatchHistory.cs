@@ -212,12 +212,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
     {
         private readonly WatchHistoryService _history;
         private readonly WatchMarksService _marks;
+        private readonly WatchLinksService _links;
         private readonly ILogger<WatchHistoryUserDeleted> _logger;
 
-        public WatchHistoryUserDeleted(WatchHistoryService history, WatchMarksService marks, ILogger<WatchHistoryUserDeleted> logger)
+        public WatchHistoryUserDeleted(WatchHistoryService history, WatchMarksService marks, WatchLinksService links, ILogger<WatchHistoryUserDeleted> logger)
         {
             _history = history;
             _marks = marks;
+            _links = links;
             _logger = logger;
         }
 
@@ -227,6 +229,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             {
                 _history.Forget(eventArgs.Argument.Id);
                 _marks.Forget(eventArgs.Argument.Id);
+                _links.Forget(eventArgs.Argument.Id);
             }
             catch (Exception ex)
             {

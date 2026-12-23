@@ -74,6 +74,7 @@
 | `WatchHistoryService` | `LibraryIndexService` | `WatchHistoryTask`, `DiscoverController`, `WatchHistoryUserDeleted` |
 | `WatchRepairService` | the database (read), `IUserDataManager`, `WatchMarksService`, `WatchTraces`, Jellyfin's log | `WatchRepairTask` |
 | `WatchTraces` | Jellyfin's backups, database copies and activity list, Playback Reporting, `watch-history` (all read only) | `WatchRepairService` |
+| `WatchLinksService` | `IUserDataManager`, `watch-links/` | `WatchRepairService`, `WatchLinksController`, `WatchHistoryUserDeleted` |
 | `WatchMarksService` (also a hosted service) | the database (read), `IUserDataManager` | library and user data events, `WatchHistoryTask`, `WatchHistoryUserDeleted` |
 | `NotificationService` (hosted) | `IHttpClientFactory`; listens to static `SourceHealth.Changed` | `MissingEpisodeService`, `VideoDownloadService`, Maintenance controller |
 | `DiagnosticService` | library, `CustomApiClient` | Diagnostic controller |
@@ -154,6 +155,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `diagnostic.json` | `DiagnosticService` |
 | `watch-history/{userId}/{year}.json` | `WatchHistoryService` (what each user watched, for the year in review) |
 | `watch-marks/{userId}.json` | `WatchMarksService` (each user's watched states under the files' tags) |
+| `watch-links/{userId}.json` | `WatchLinksService` (former videos to be linked by hand, and the choices made) |
 | memory only: dump catalogues, download history, refresh status, CORS choice, image origins | `DumpStore`, `VideoDownloadService`, `SourceRefreshService`, `SourceHeaders.OriginMemory`, `CustomImageProvider.ImageSourcePrefixes` |
 | plugin XML config (`Jellyfin.Plugin.CustomMetadata.xml`) | `PluginConfiguration` via `XmlSerializer`: no `Dictionary`, element names = C# names (D002) |
 
@@ -174,6 +176,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `Theme/projection-discover.js` (same) | `ThemeController` → `theme/projection-discover.js` | home, search, similar items, year (`theme-discover.md`) |
 | `Discover/Search`, `Terms`, `Time`, `Similar`, `Year` (GET, any signed-in user, own data only) | `DiscoverController` → `LibraryDiscovery`, `WatchHistoryService` (`Year`) | `theme/projection-discover.js` |
 | `Backup`, `Backup/Check`, `Backup/Restore`, `Sources/Health`, `Quality`, `Notifications/Test` (administrators) | `MaintenanceController` | `config.html`, `diagnostic.html` (`maintenance.md`) |
+| `WatchLinks`, `WatchLinks/Users`, `/Candidates`, `/Link`, `/Dismiss`, `/Undo` (administrators) | `WatchLinksController` | `watch-links.html`, `diagnostic.html` (count) |
 | `Index` (POST, any signed-in user, over what that user sees) | `LibraryIndexController` → `LibraryIndexService` (in-memory snapshot of the library read from Jellyfin's database, read only), `LibraryIndexQuery` | the theme's « Index » screens: a page of ids and their items, counts, filters on offer |
 | `Preview/{itemId}` (any signed-in user, `api_key` in the URL; Range forwarded) | `PreviewController` → `EpisodePreviewService` (first a local episode's own preview, `LocalSourceStore.FindEpisodePreview`, read live; else the season episode list, 30 min cache) | the theme script's hover preview of a real episode: its source's `preview.url`, streamed with the source's headers |
 | `Preview/{itemId}/Clip` (same access; Range) | `PreviewController` → `PreviewClipService` ({DataFolderPath}/episode-previews, built by `ScheduledTasks/PreviewClipsTask` with ffmpeg) | the theme script's hover preview when the source has no preview |
@@ -198,6 +201,7 @@ Plugin config itself goes through Jellyfin's own `Plugins/{id}/Configuration` (`
 | `CustomMetadataPeople` (menu) | `people.html` | directory, photo cropper (`openCropper`), networks tab, distribution tab |
 | `CustomMetadataIntros` | `intros.html` | tabs Intros / Séries, detail rows, add panel (`openAdd`), series picker (`openPicker`), episode player (`createPlayer`), `intro.md` |
 | `CustomMetadataDiagnostic` | `diagnostic.html` | six-step replay, library check |
+| `CustomMetadataWatchLinks` | `watch-links.html` | former « vu » linked by hand; opened from the Diagnostic page, no tab of its own |
 | `CustomMetadataTaxonomy` | `taxonomy.html` | rules table, impact, apply |
 | `CustomMetadataDownloads` | `downloads.html` | download queue |
 

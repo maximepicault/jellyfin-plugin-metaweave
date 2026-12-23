@@ -142,6 +142,14 @@
                     <div class="dg-tiles" id="dgQualityTiles"></div>
                     <div id="dgQualityList"></div>
                 </section>
+
+                <section class="dg-panel" aria-labelledby="dgLinksTitle">
+                    <div class="dg-list-head">
+                        <h3 id="dgLinksTitle">Anciens « vu » à relier</h3>
+                        <a is="emby-linkbutton" class="raised emby-button" id="dgLinksOpen" href="#/configurationpage?name=CustomMetadataWatchLinks"><span>Ouvrir</span></a>
+                    </div>
+                    <p id="dgLinksText">Des vidéos vues puis renommées, que le plugin n'a pas pu reconnaître seul : dites lesquelles c'est, et leur « vu » revient avec sa date.</p>
+                </section>
             </div>
         </div>
     </div>
@@ -365,6 +373,10 @@
 
             page.addEventListener('pageshow', function () {
                 loadNavStatus();
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/WatchLinks/Users')).then(function (users) {
+                    var left = users.reduce(function (n, u) { return n + u.Left; }, 0);
+                    qs('#dgLinksTitle').textContent = 'Anciens « vu » à relier' + (left ? ' (' + left + ')' : '');
+                }, function () { /* the button is enough */ });
                 filter = '';
                 // 204 (never checked) comes back as an empty answer
                 ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('CustomMetadata/Diagnostic') }).then(function (response) {
