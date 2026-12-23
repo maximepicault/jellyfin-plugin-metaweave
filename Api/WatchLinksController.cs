@@ -58,7 +58,6 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         [HttpPost("Link")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public ActionResult Link([FromBody] WatchLinkRequest request) => Answer(_links.Link(request.UserId, request.LostId, request.ItemId));
 
         [HttpPost("Dismiss")]
@@ -74,7 +73,6 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         private ActionResult Answer(LinkResult result) => result switch
         {
             LinkResult.Done => NoContent(),
-            LinkResult.AlreadyWatched => Conflict("Cette vidéo a déjà été vue ou commencée par cet utilisateur."),
             _ => NotFound("Cette vidéo n'est plus dans la liste. Rechargez la page.")
         };
     }

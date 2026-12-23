@@ -56,6 +56,7 @@
         #CustomMetadataWatchLinksPage .wl-cand > div { flex: 1; min-width: 0; }
         #CustomMetadataWatchLinksPage .wl-cand code { color: var(--wl-link); }
         #CustomMetadataWatchLinksPage .wl-cand img, #CustomMetadataWatchLinksPage .wl-noimg { flex: none; width: 128px; aspect-ratio: 16 / 9; border-radius: 5px; background: rgba(255, 255, 255, 0.08); object-fit: cover; }
+        #CustomMetadataWatchLinksPage .wl-seen { display: inline-block; margin: 4px 0 0 8px; padding: 1px 9px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 99px; font-size: 12px; }
         #CustomMetadataWatchLinksPage .wl-empty { padding: 28px 18px; color: var(--wl-muted); text-align: center; line-height: 1.5; }
         #CustomMetadataWatchLinksPage .wl-toast { position: fixed; left: 50%; bottom: 24px; z-index: 1000; display: flex; gap: 14px; align-items: center; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 8px 10px 8px 18px; border-radius: 8px; background: #1f5f3f; color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); transform: translateX(-50%); }
         #CustomMetadataWatchLinksPage .wl-toast.wl-bad { background: #8e2b20; }
@@ -86,7 +87,7 @@
                 <div class="wl-head">
                     <div>
                         <h2>Relier les anciens « vu »</h2>
-                        <p>Ces vidéos ont été vues sous un autre nom. Dites laquelle c'est aujourd'hui : le « vu » revient avec sa vraie date.</p>
+                        <p>Ces vidéos ont été vues sous un autre nom. Dites laquelle c'est aujourd'hui : le « vu » revient avec sa vraie date. Plusieurs anciens noms peuvent aller au même épisode.</p>
                     </div>
                     <div class="selectContainer wl-hidden" id="wlUserBox"><select is="emby-select" id="wlUser" label="Utilisateur"></select></div>
                 </div>
@@ -118,7 +119,7 @@
         (function () {
             var page = document.querySelector('#CustomMetadataWatchLinksPage');
             var qs = function (selector) { return page.querySelector(selector); };
-            var user = null, total = 0, lost = [], current = null, asked = 0, typing = null, busy = false, toastTimer = null;
+            var user = null, total = 0, lost = [], current = null, asked = 0, typing = null, latest = null, busy = false, toastTimer = null;
 
             // Counters of the shared tab bar (same code in the four pages)
             function loadNavStatus() {
@@ -229,13 +230,16 @@
                 get('/Candidates', { userId: user, lostId: current.Id, search: search }).then(function (found) {
                     if (mine !== asked) { return; }
                     qs('#wlNew').scrollTop = 0;
+                    // a video renamed several times: the one just chosen is often the next one too
+                    var again = found.Items.filter(function (v) { return v.Id === latest; });
+                    found.Items = again.concat(found.Items.filter(function (v) { return v.Id !== latest; }));
                     qs('#wlNew').innerHTML = found.Items.map(function (v) {
                         var number = v.Number != null ? (v.Season != null ? 'saison ' + v.Season + ', ' : '') + 'épisode ' + v.Number : '';
                         return '<div class="wl-cand">' + (v.HasImage ? '<img loading="lazy" alt="" src="' + escapeHtml(ApiClient.getImageUrl(v.Id, { type: 'Primary', maxWidth: 256, quality: 85 })) + '">' : '<span class="wl-noimg"></span>')
-                            + '<div><b>' + escapeHtml(v.Name) + '</b><span class="wl-muted">' + [v.Series, number].filter(Boolean).map(escapeHtml).join(' · ') + (v.Tag ? ' <code>{' + escapeHtml(v.Tag) + '}</code>' : '') + '</span></div>'
+                            + '<div><b>' + escapeHtml(v.Name) + '</b><span class="wl-muted">' + [v.Series, number].filter(Boolean).map(escapeHtml).join(' · ') + (v.Tag ? ' <code>{' + escapeHtml(v.Tag) + '}</code>' : '') + '</span>' + (v.Seen ? '<span class="wl-seen">' + (v.Id === latest ? 'Vient d\'être relié' : 'Déjà vu') + '</span>' : '') + '</div>'
                             + '<button type="button" class="wl-btn wl-main" data-to="' + v.Id + '" aria-label="Relier à ' + escapeHtml(v.Name) + '">Relier</button></div>';
                     }).join('') + (found.More ? '<div class="wl-empty">Il y en a d\'autres : précisez la recherche.</div>' : '')
-                        || '<div class="wl-empty">' + (search ? 'Aucune vidéo pas encore vue ne correspond. Essayez un autre mot.' : 'Aucune série de ce nom avec des vidéos pas encore vues.<br>Cherchez le nom actuel ci-dessus : après le premier « Relier », la bonne série sera proposée toute seule.') + '</div>';
+                        || '<div class="wl-empty">' + (search ? 'Aucune vidéo ne correspond. Essayez un autre mot.' : 'Aucune série de ce nom aujourd\'hui.<br>Cherchez le nom actuel ci-dessus : après le premier « Relier », la bonne série sera proposée toute seule.') + '</div>';
                 }, function () {
                     if (mine === asked) { qs('#wlNew').innerHTML = '<div class="wl-empty">La liste n\'a pas pu être lue. Rechargez la page.</div>'; }
                 });
@@ -247,10 +251,12 @@
                 var video = current, at = lost.indexOf(video), body = { UserId: user, LostId: video.Id };
                 if (itemId) { body.ItemId = itemId; }
                 post(path, body).then(function () {
+                    if (itemId) { latest = itemId; }
                     lost.splice(at, 1);
                     select(lost[at] || lost[at - 1], true);
                     toast(itemId ? '« ' + video.Name + ' » relié' : '« ' + video.Name + ' » retiré de la liste', function () {
                         toast('');
+                        latest = null;
                         post('Undo', body).then(function () { lost.splice(at, 0, video); select(video, true); }, failed);
                     });
                 }, failed).then(function () { busy = false; });
@@ -311,7 +317,7 @@
                 else if (button.dataset.id) { select(lost.filter(function (v) { return v.Id === button.dataset.id; })[0], true); toVideos(); }
             });
             qs('#wlSearch').addEventListener('input', function () { clearTimeout(typing); typing = setTimeout(loadNew, 300); });
-            qs('#wlUser').addEventListener('change', function () { user = this.value; toast(''); loadUser(); });
+            qs('#wlUser').addEventListener('change', function () { user = this.value; latest = null; toast(''); loadUser(); });
             page.addEventListener('pageshow', function () { loadNavStatus(); toast(''); load(); });
             page.addEventListener('pagehide', function () { toast(''); });
         })();

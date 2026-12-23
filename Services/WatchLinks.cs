@@ -37,26 +37,29 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>The video the administrator recognised it in</summary>
         public Guid? Item { get; set; }
 
+        /// <summary>What the user had on that video before any link: what an undo goes back to</summary>
+        public WatchState Before { get; set; }
+
         [JsonIgnore]
         public bool Decided => Gone || Item.HasValue;
     }
 
-    /// <summary>A video of today that may be the lost one</summary>
-    public sealed record LinkCandidate(Guid Id, string Name, string Series, int? Season, int? Number, string Tag, bool HasImage);
+    /// <summary>A video of today that may be the lost one. <paramref name="Seen"/>: the user has something on it already.</summary>
+    public sealed record LinkCandidate(Guid Id, string Name, string Series, int? Season, int? Number, string Tag, bool HasImage, bool Seen);
 
     public sealed record LinkUser(Guid Id, string Name, int Left, int Total);
 
     public enum LinkResult
     {
         Done,
-        NotFound,
-        AlreadyWatched
+        NotFound
     }
 
     /// <summary>
     /// The watched states <see cref="WatchRepairService"/> knows a name for but could not give back: the administrator says which
     /// video each one is (page <c>watch-links.html</c>). Stored in <c>watch-links/{user}.json</c>. Writes states through
-    /// <see cref="IUserDataManager"/> only (D005), and never over what a user already has. Log tag <c>🔗 [WATCH LINKS]</c>.
+    /// <see cref="IUserDataManager"/> only (D005). A video renamed several times has several former names: their states add up on it,
+    /// and to what the user already has; nothing is taken away. Log tag <c>🔗 [WATCH LINKS]</c>.
     /// </summary>
     public sealed class WatchLinksService
     {
@@ -153,8 +156,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         }
 
         /// <summary>
-        /// The videos the user has nothing on: with <paramref name="search"/>, those with all its words in their title, series or
-        /// tag; without, those of the same series, by its name or by what was linked before. Null when the lost video is unknown.
+        /// With <paramref name="search"/>, the videos with all its words in their title, series or tag; without, those of the same
+        /// series, by its name or by what was linked before. Those the user has nothing on come first. Null when the lost video is
+        /// unknown.
         /// </summary>
         public (List<LinkCandidate> Items, bool More)? Candidates(Guid userId, Guid lostId, string search)
         {
@@ -180,13 +184,28 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 all = all.OfType<Episode>().Where(e => linked.Contains(e.SeriesId) || (title.Length > 0 && WatchRepairService.TitleOf(e.SeriesName) == title));
             }
 
-            var free = all.OrderBy(i => (i as Episode)?.SeriesName, StringComparer.CurrentCultureIgnoreCase).ThenBy(i => i.ParentIndexNumber).ThenBy(i => i.IndexNumber).ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Where(i => IsFree(_userData.GetUserData(user, i))).Take(MostCandidates + 1)
-                .Select(i => new LinkCandidate(i.Id, TagParser.Strip(i.Name ?? string.Empty).Trim(), (i as Episode)?.SeriesName, i.ParentIndexNumber, i.IndexNumber, TagParser.Extract(TagParser.GetOwnName(i.Path)), i.HasImage(ImageType.Primary))).ToList();
-            return (free.Take(MostCandidates).ToList(), free.Count > MostCandidates);
+            var found = all.Select(i => (Item: i, Episode: i as Episode, Seen: !StateOf(_userData.GetUserData(user, i)).IsEmpty))
+                .OrderBy(i => i.Seen).ThenBy(i => i.Episode?.SeriesName, StringComparer.CurrentCultureIgnoreCase).ThenBy(i => i.Item.ParentIndexNumber).ThenBy(i => i.Item.IndexNumber).ThenBy(i => i.Item.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Take(MostCandidates + 1)
+                .Select(i => new LinkCandidate(i.Item.Id, TagParser.Strip(i.Item.Name ?? string.Empty).Trim(), i.Episode?.SeriesName, i.Item.ParentIndexNumber, i.Item.IndexNumber, TagParser.Extract(TagParser.GetOwnName(i.Item.Path)), i.Item.HasImage(ImageType.Primary), i.Seen)).ToList();
+            return (found.Take(MostCandidates).ToList(), found.Count > MostCandidates);
         }
 
-        private static bool IsFree(UserItemData data) => data != null && !data.Played && data.PlaybackPositionTicks == 0 && !data.IsFavorite;
+        private static WatchState StateOf(UserItemData data) => data == null ? new WatchState() : new WatchState
+        {
+            Played = data.Played,
+            PlayCount = data.PlayCount,
+            At = data.LastPlayedDate,
+            Position = data.PlaybackPositionTicks,
+            Favorite = data.IsFavorite
+        };
+
+        /// <summary>What a video has once the states of all its former names joined what it had. Pure.</summary>
+        public static WatchState Sum(WatchState before, IEnumerable<WatchState> states)
+        {
+            var all = states.Append(before).Where(s => s is { IsEmpty: false }).OrderBy(s => s.At).ToList();
+            return all.Count == 0 ? before ?? new WatchState() : all.Aggregate(WatchMarks.Combine);
+        }
 
         /// <summary>Lower case, without accents: "Été" is found by "ete". Pure.</summary>
         private static string Fold(string text)
@@ -207,15 +226,20 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 }
 
                 var data = _userData.GetUserData(user, item);
-                if (!IsFree(data))
+                if (data == null)
                 {
-                    return LinkResult.AlreadyWatched;
+                    return LinkResult.NotFound;
                 }
 
+                // still what the earlier links made of it: one more joins them; else the user did something since, which counts
+                var now = StateOf(data);
+                var others = videos.Where(v => v.Item == itemId).ToList();
+                var first = others.FirstOrDefault();
+                lost.Before = first != null && WatchMarks.Same(now, Sum(first.Before, others.Select(v => v.State))) ? first.Before ?? new WatchState() : now;
                 // the choice first: a state given without it could not be undone
                 lost.Item = itemId;
                 Save(userId, videos);
-                Write(user, item, data, lost.State);
+                Write(user, item, data, Sum(now, new[] { lost.State }));
                 _logger.LogInformation("🔗 [WATCH LINKS] « {Series} - {Name} » is {Path}: state of {At:u} given back to user {User}", lost.Series, lost.Name, item.Path, lost.State.At, userId);
                 return LinkResult.Done;
             }
@@ -249,13 +273,18 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 }
 
                 var user = _users.GetUserById(userId);
-                if (lost.Item is { } id && user != null && _library.GetItemById(id) is { } item && _userData.GetUserData(user, item) is { } data
-                    && data.Played == lost.State.Played && data.LastPlayedDate == lost.State.At && data.PlaybackPositionTicks == lost.State.Position && data.IsFavorite == lost.State.Favorite)
+                if (lost.Item is { } id && user != null && _library.GetItemById(id) is { } item && _userData.GetUserData(user, item) is { } data)
                 {
-                    Write(user, item, data, new WatchState());
-                    _logger.LogInformation("🔗 [WATCH LINKS] {Path}: state taken back from user {User}", item.Path, userId);
+                    var before = lost.Before ?? new WatchState();
+                    var others = videos.Where(v => v != lost && v.Item == id && WatchMarks.Same(v.Before ?? new WatchState(), before)).Select(v => v.State).ToList();
+                    if (WatchMarks.Same(StateOf(data), Sum(before, others.Append(lost.State))))
+                    {
+                        Write(user, item, data, Sum(before, others));
+                        _logger.LogInformation("🔗 [WATCH LINKS] {Path}: state taken back from user {User}", item.Path, userId);
+                    }
                 }
 
+                lost.Before = null;
                 lost.Item = null;
                 lost.Gone = false;
                 Save(userId, videos);

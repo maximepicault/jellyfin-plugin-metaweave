@@ -83,7 +83,7 @@ try {
   const alps = await named('Traversée');
   check('linked: watched, with its real date', alps.UserData.Played && /^2026-02-1/.test(alps.UserData.LastPlayedDate), alps.UserData.LastPlayedDate);
   await $('.wl-cand').first().waitFor();
-  check('then the same series is proposed, without the one linked', await $('.wl-cand').count() === 3, `${await $('.wl-cand').count()} / ${await $('#wlName').textContent()}`);
+  check('then the same series is proposed, the one just linked first', await $('.wl-cand').count() === 4 && /Traversée[^]*Vient d'être relié/.test(await $('.wl-cand').first().textContent()), `${await $('.wl-cand').count()} / ${await $('#wlName').textContent()}`);
   check('the count follows', /^1 sur 5 traitées/.test(await $('#wlCount').textContent()), await $('#wlCount').textContent());
   check('… next to the user too, and the tag is written once', /\(4 à relier\)/.test(await $('#wlUser option:checked').textContent()) && !(await $('.wl-cand b').first().textContent()).includes('{'));
   await page.screenshot({ path: `${OUT}/relier-1440.png` });
@@ -97,15 +97,27 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   const axe = (await new AxeBuilder({ page }).include('#CustomMetadataWatchLinksPage').exclude('.button-submit').withTags(['wcag2a', 'wcag2aa']).analyze()).violations;
   check('accessible (axe)', axe.length === 0, axe.map(v => `${v.id}: ${v.nodes[0].target}`).join(' | '));
-  await $('.wl-toast button').click(); await until(async () => !(await named('Traversée')).UserData.Played, 10);
+  // the same episode had another name before: both go to it
+  await $('.wl-old').filter({ hasText: 'rando' }).click(); await $('.wl-cand').filter({ hasText: 'Traversée' }).locator('.wl-main').click(); await $('.wl-toast').filter({ hasText: 'rando' }).waitFor(); await wait(400);
+  const dates = Object.fromEntries(five.Items.map(i => [/VID/.test(i.Name) ? 'one' : i.Name.includes('rando') ? 'two' : i.Name, i.At])), latest = [dates.one, dates.two].sort()[1], at = async n => (await named(n)).UserData.LastPlayedDate;
+  check('two former names for one episode: the latest date', Date.parse(await at('Traversée')) === Date.parse(latest) && (await list()).Items.length === 3, `${dates.one} + ${dates.two} → ${await at('Traversée')}`);
+  await $('.wl-toast button').click(); await until(async () => (await list()).Items.length === 4, 10); await wait(300);
+  const kept = await named('Traversée');
+  check('the second one undone: the first one stays', kept.UserData.Played && Date.parse(kept.UserData.LastPlayedDate) === Date.parse(dates.one), kept.UserData.LastPlayedDate);
+  await call(admin, 'POST', '/CustomMetadata/WatchLinks/Undo', { UserId: U, LostId: five.Items.find(i => /VID/.test(i.Name)).Id }); await until(async () => !(await named('Traversée')).UserData.Played, 10);
   const undone = (await named('Traversée')).UserData;
   check('undone: not watched any more, and back in the list', !undone.Played && !undone.LastPlayedDate && (await list()).Items.length === 5);
+  await page.reload(); await $('#wlUser').waitFor(); await pick();
   await $('.wl-old').filter({ hasText: 'effacée' }).click(); await $('#wlGone').click(); await $('.wl-toast').filter({ hasText: 'retiré' }).waitFor();
   const four = await list();
   check('no longer there: out of the list', four.Items.length === 4 && four.Total === 5);
   await api(T, 'POST', `/UserPlayedItems/${(await named('Bivouac')).Id}?userId=${U}`);
   const id = n => four.Items.find(i => i.Name.includes(n)).Id, link = (lost, item) => call(admin, 'POST', '/CustomMetadata/WatchLinks/Link', { UserId: U, LostId: lost, ItemId: item });
-  check('a video watched since is refused', (await link(id('rando'), (await named('Bivouac')).Id)).status === 409);
+  const own = (await named('Bivouac')).UserData, twice = await link(id('rando'), (await named('Bivouac')).Id), both = (await named('Bivouac')).UserData;
+  check('on a video watched since: its later date stays', twice.status === 204 && both.Played && both.LastPlayedDate === own.LastPlayedDate, both.LastPlayedDate);
+  await call(admin, 'POST', '/CustomMetadata/WatchLinks/Undo', { UserId: U, LostId: id('rando') });
+  const mine = (await named('Bivouac')).UserData;
+  check('… and what the user had is still there once undone', mine.Played && mine.LastPlayedDate === own.LastPlayedDate && mine.PlayCount === own.PlayCount);
   check('a series is refused', (await link(id('rando'), (await named('Bivouac')).SeriesId)).status === 404);
   check('done', (await link(id('rando'), (await named('Le col')).Id)).status === 204);
   check('… only once', (await link(id('rando'), (await named('Préparer')).Id)).status === 404);
