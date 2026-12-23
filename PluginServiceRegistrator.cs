@@ -48,6 +48,10 @@ namespace Jellyfin.Plugin.CustomMetadata
             serviceCollection.AddSingleton<LibraryIndexService>();
             serviceCollection.AddHostedService(sp => sp.GetRequiredService<LibraryIndexService>());
 
+            // « Mon année »: what each user watched, kept year by year (WatchHistoryTask, DiscoverController)
+            serviceCollection.AddSingleton<WatchHistoryService>();
+            serviceCollection.AddScoped<MediaBrowser.Controller.Events.IEventConsumer<Jellyfin.Data.Events.Users.UserDeletedEventArgs>, WatchHistoryUserDeleted>();
+
             // Episode photo gallery: numbered folders and local "Photo" images, thumbnails, signed links for the image search
             serviceCollection.AddSingleton<EpisodeAlbumPhotos>();
             serviceCollection.AddSingleton<EpisodeAlbumSync>();

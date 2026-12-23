@@ -29,12 +29,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         private readonly LibraryIndexService _index;
         private readonly IUserManager _users;
         private readonly TermImageStore _termImages;
+        private readonly WatchHistoryService _history;
 
-        public DiscoverController(LibraryIndexService index, IUserManager users, TermImageStore termImages)
+        public DiscoverController(LibraryIndexService index, IUserManager users, TermImageStore termImages, WatchHistoryService history)
         {
             _index = index;
             _users = users;
             _termImages = termImages;
+            _history = history;
         }
 
         public class DiscoverTerm : DiscoverShare
@@ -210,7 +212,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         [HttpGet("Year")]
         public ActionResult<YearAnswer> Year([FromQuery] int year, [FromQuery] string zone = null)
         {
-            if (year < 1970 || year > 9000 || !Open(out var user, out _, out _, out var discovery))
+            if (year < 1970 || year > 9000 || !Open(out var user, out var snapshot, out _, out var discovery))
             {
                 return BadRequest();
             }
@@ -220,13 +222,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 local = TimeZoneInfo.Utc;
             }
 
-            var stats = discovery.Year(year, local, _index.Plays(user.Id));
+            var stats = discovery.Year(year, local, _history.Update(user.Id, snapshot));
             foreach (var genre in stats.Genres)
             {
                 genre.Id = _index.GenreId(genre.Name);
             }
 
-            var shown = stats.TopSeries.Concat(stats.Finished.Take(12)).Concat(stats.Replayed).Select(s => s.Id).Concat(new[] { stats.First, stats.Last, stats.Longest });
+            var shown = stats.TopSeries.Concat(stats.Finished.Take(12)).Concat(stats.Replayed).Concat(new[] { stats.First, stats.Last, stats.Longest }).Select(s => s?.Id);
             return new YearAnswer
             {
                 Stats = stats,

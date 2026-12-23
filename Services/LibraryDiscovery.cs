@@ -95,11 +95,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         public List<DiscoverShare> Replayed { get; set; }
 
-        public Guid? First { get; set; }
+        public DiscoverShare First { get; set; }
 
-        public Guid? Last { get; set; }
+        public DiscoverShare Last { get; set; }
 
-        public Guid? Longest { get; set; }
+        public DiscoverShare Longest { get; set; }
     }
 
     /// <summary>
@@ -182,7 +182,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         public static string[] Words(string query) => Plain(query).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().Take(8).ToArray();
 
-        private static bool IsPlayable(IndexEntry e) => e.Type is "Episode" or "Movie" or "Video";
+        internal static bool IsPlayable(IndexEntry e) => e.Type is "Episode" or "Movie" or "Video";
 
         // ---------- search ----------
 
@@ -431,20 +431,18 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         // ---------- the year ----------
 
         /// <summary>
-        /// What was watched in a year. Jellyfin keeps one date per item, the last one: something watched again later counts
-        /// in the later year, once, whatever its number of plays.
+        /// What was watched in a year, from the copies <see cref="WatchHistoryService"/> keeps. A video counts once in a year,
+        /// whatever its number of plays. What still exists but may not be seen any more is left out; what is gone stays.
         /// </summary>
-        public DiscoverYear Year(int year, TimeZoneInfo zone, IReadOnlyDictionary<Guid, PlayedItem> plays)
+        public DiscoverYear Year(int year, TimeZoneInfo zone, IReadOnlyDictionary<int, WatchYear> kept)
         {
-            var seen = new List<(IndexEntry Entry, PlayedItem Play, DateTime At, long Ticks)>();
-            foreach (var e in _entries.Where(IsPlayable))
-            {
-                if (plays.TryGetValue(e.Id, out var play) && play.LastPlayedUtc.HasValue)
-                {
-                    var at = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(play.LastPlayedUtc.Value, DateTimeKind.Utc), zone);
-                    seen.Add((e, play, at, play.Played ? e.Ticks : Math.Min(play.PositionTicks, e.Ticks > 0 ? e.Ticks : long.MaxValue)));
-                }
-            }
+            var visible = _entries.Select(e => e.Id).ToHashSet();
+            bool Shown(Guid? id) => id.HasValue && (visible.Contains(id.Value) || !_byId.TryGetValue(id.Value, out var entry) || entry.IsVirtual);
+
+            // the copies are cut at the server's midnight, the answer at the browser's: an item may be twice in a year around it
+            var seen = kept.Values.SelectMany(y => y.Items).Where(r => Shown(r.Id) && (r.SeriesId == null || Shown(r.SeriesId)))
+                .Select(r => (Entry: r, At: TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(r.At, DateTimeKind.Utc), zone), r.Ticks))
+                .GroupBy(s => (s.Entry.Id, s.At.Year)).Select(g => g.MaxBy(s => s.At)).ToList();
 
             var result = new DiscoverYear
             {
@@ -483,14 +481,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 result.BestDayItems = best.Count();
             }
 
-            // an episode without genres or tags counts under its series'
-            List<DiscoverShare> Shares(Func<IndexEntry, string[]> read, int limit, HashSet<string> without = null) => mine
-                .SelectMany(s =>
-                {
-                    var own = read(s.Entry);
-                    var values = own.Length == 0 && s.Entry.SeriesId.HasValue && _byId.TryGetValue(s.Entry.SeriesId.Value, out var series) ? read(series) : own;
-                    return values.Select(v => (Name: v, s.Ticks));
-                })
+            List<DiscoverShare> Shares(Func<WatchRecord, string[]> read, int limit, HashSet<string> without = null) => mine
+                .SelectMany(s => read(s.Entry).Select(v => (Name: v, s.Ticks)))
                 .Where(v => without == null || !without.Contains(Plain(v.Name)))
                 .GroupBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(g => new DiscoverShare { Name = g.Key, Count = g.Count(), Ticks = g.Sum(v => v.Ticks) })
@@ -498,23 +490,18 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 .Take(limit).ToList();
 
             result.Genres = Shares(e => e.Genres, 8);
-            result.Tags = Shares(e => e.Tags, 12, _entries.SelectMany(e => e.Genres).Select(Plain).ToHashSet());
+            result.Tags = Shares(e => e.Tags, 12, _entries.SelectMany(e => e.Genres).Concat(mine.SelectMany(s => s.Entry.Genres)).Select(Plain).ToHashSet());
             result.People = Shares(e => e.People, 8);
             result.Studios = Shares(e => e.Studios, 6);
             result.TopSeries = mine.Where(s => s.Entry.SeriesId.HasValue).GroupBy(s => s.Entry.SeriesId.Value)
                 .Select(g => new DiscoverShare { Id = g.Key, Name = g.First().Entry.SeriesName, Count = g.Count(), Ticks = g.Sum(s => s.Ticks) })
                 .OrderByDescending(s => s.Ticks).ThenByDescending(s => s.Count).Take(6).ToList();
-            result.Replayed = mine.Where(s => s.Play.PlayCount > 1).OrderByDescending(s => s.Play.PlayCount).ThenByDescending(s => s.At).Take(4)
-                .Select(s => new DiscoverShare { Id = s.Entry.Id, Name = s.Entry.Name, Count = s.Play.PlayCount, Ticks = s.Entry.Ticks }).ToList();
-            result.First = mine.Count > 0 ? mine[0].Entry.Id : null;
-            result.Last = mine.Count > 1 ? mine[^1].Entry.Id : null;
-            result.Longest = mine.Where(s => s.Play.Played).OrderByDescending(s => s.Entry.Ticks).Select(s => (Guid?)s.Entry.Id).FirstOrDefault();
-
-            var last = seen.Where(s => s.Entry.SeriesId.HasValue).GroupBy(s => s.Entry.SeriesId.Value).ToDictionary(g => g.Key, g => g.Max(s => s.At));
-            result.Finished = _entries.Where(e => e.Type == "Episode" && e.SeriesId.HasValue).GroupBy(e => e.SeriesId.Value)
-                .Where(g => g.Count() > 1 && last.TryGetValue(g.Key, out var at) && at.Year == year && g.All(e => plays.TryGetValue(e.Id, out var p) && p.Played))
-                .Select(g => new DiscoverShare { Id = g.Key, Name = g.First().SeriesName, Count = g.Count(), Ticks = g.Sum(e => e.Ticks) })
-                .OrderByDescending(s => s.Ticks).ToList();
+            DiscoverShare Share(WatchRecord r) => r == null ? null : new DiscoverShare { Id = r.Id, Name = r.Name, Count = r.PlayCount, Ticks = r.Length };
+            result.Replayed = mine.Where(s => s.Entry.PlayCount > 1).OrderByDescending(s => s.Entry.PlayCount).ThenByDescending(s => s.At).Take(4).Select(s => Share(s.Entry)).ToList();
+            result.First = Share(mine.Select(s => s.Entry).FirstOrDefault());
+            result.Last = mine.Count > 1 ? Share(mine[^1].Entry) : null;
+            result.Longest = Share(mine.Select(s => s.Entry).Where(r => r.Played).OrderByDescending(r => r.Length).FirstOrDefault());
+            result.Finished = kept.TryGetValue(year, out var own) ? own.Finished.Where(f => Shown(f.Id)).ToList() : new List<DiscoverShare>();
             return result;
         }
     }

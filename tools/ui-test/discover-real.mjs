@@ -50,6 +50,51 @@ try {
   check('year: only one\'s own, whatever is asked', other.Items !== y.Items || other.BestDay !== y.BestDay, `${other.Items} for the administrator`);
   check('nobody signed in: refused', (await api(null, 'GET', '/CustomMetadata/Discover/Year?year=2026')).status === 401);
 
+  // --- the years are kept: what Jellyfin forgets afterwards changes the current year only
+  const stats = async n => (await get(`/CustomMetadata/Discover/Year?year=${n}&zone=UTC`)).Stats;
+  const mark = (id, on, at) => api(T, on ? 'POST' : 'DELETE', `/UserPlayedItems/${id}?userId=${U}${at ? '&datePlayed=' + at.toISOString() : ''}`);
+  const lastYear = await stats(year - 1), again = plays.find(p => p.at.getUTCFullYear() === year - 1);
+  await mark(again.it.Id, true, new Date(Date.UTC(year, 0, 1, 10)));
+  const [then, now] = [await stats(year - 1), await stats(year)];
+  check('kept: seen again this year, last year does not move', then.Items === lastYear.Items && then.Ticks === lastYear.Ticks && now.Items === y.Items + 1, `${lastYear.Items} then ${then.Items}, ${now.Items} this year`);
+  check('kept: compared with the kept year', now.PreviousTicks === lastYear.Ticks, now.PreviousTicks);
+  await mark(again.it.Id, false);
+  check('kept: marked unwatched, gone from this year only', (await stats(year)).Items === y.Items && (await stats(year - 1)).Items === lastYear.Items);
+  await mark(again.it.Id, true, again.at);
+  const tasks = (await api(admin, 'GET', '/ScheduledTasks')).body, copy = tasks.find(t => t.Key === 'CustomMetadataWatchHistory');
+  await api(admin, 'POST', `/ScheduledTasks/Running/${copy.Id}`);
+  let ran; for (let i = 0; i < 30 && !ran; i++) { await wait(500); const t = (await api(admin, 'GET', `/ScheduledTasks/${copy.Id}`)).body; ran = t.State === 'Idle' && t.LastExecutionResult?.Status; }
+  check('kept: the scheduled task', ran === 'Completed', ran);
+  let deleted;
+  if (process.env.CM_UI_WORK) {
+    // a video of its own, renamed then deleted
+    const src = all[0].Path.replace(/^\/media/, process.env.CM_UI_WORK + '/media'), dir = src.slice(0, src.lastIndexOf('/')), ext = src.slice(src.lastIndexOf('.'));
+    const names = ['Test bilan S01E901' + ext, 'Test bilan bis S01E902' + ext];
+    const scan = async done => { await api(admin, 'POST', '/Library/Refresh'); for (let i = 0; i < 90; i++) { await wait(1000); const r = await done(); if (r) { return r; } } return null; };
+    // the library's snapshot is served up to some seconds after a change
+    const until = async ok => { let a = await stats(year - 1); for (let i = 0; i < 25 && !ok(a); i++) { await wait(1000); a = await stats(year - 1); } return a; };
+    const find = async name => (await get(`/Items?userId=${U}&Recursive=true&IncludeItemTypes=Episode&Fields=Path&ParentId=${all[0].SeriesId}&Limit=400`)).Items.find(i => i.Path?.endsWith('/' + name));
+    try {
+      fs.copyFileSync(src, `${dir}/${names[0]}`);
+      const one = await scan(() => find(names[0]));
+      check('kept: the video to delete is in the library', !!one);
+      await mark(one.Id, true, new Date(Date.UTC(year - 1, 0, 1, 8)));
+      const having = await until(a => a.Items > lastYear.Items);
+      check('kept: it counts last year', having.Items === lastYear.Items + 1 && having.First.Id.replace(/-/g, '') === one.Id, having.Items);
+      fs.renameSync(`${dir}/${names[0]}`, `${dir}/${names[1]}`);
+      const two = await scan(async () => !await find(names[0]) && await find(names[1]));
+      if (!(await get(`/Items/${two.Id}?userId=${U}`)).UserData.Played) { await mark(two.Id, true, new Date(Date.UTC(year - 1, 0, 1, 8))); }
+      let after = await until(a => a.First.Id.replace(/-/g, '') === two.Id);
+      check('kept: renamed, it counts once', after.Items === having.Items && after.First.Id.replace(/-/g, '') === two.Id, `${after.Items}, ${after.First.Name}`);
+      fs.rmSync(`${dir}/${names[1]}`);
+      const left = await scan(async () => !await find(names[1]));
+      let full; for (let i = 0; i < 25; i++) { full = await get(`/CustomMetadata/Discover/Year?year=${year - 1}&zone=UTC`); if (i > 11 && !full.Details.some(d => d.Id.replace(/-/g, '') === two.Id)) { break; } await wait(1000); }
+      after = full.Stats;
+      check('kept: deleted, it still counts, with its name', left && after.Items === having.Items && after.Ticks === having.Ticks && !!after.First.Name, after.First.Name);
+      deleted = after.First.Name;
+    } finally { names.forEach(n => fs.rmSync(`${dir}/${n}`, { force: true })); }
+  } else { console.log('SKIP kept: renamed and deleted videos (set CM_UI_WORK)'); }
+
   const time = await get('/CustomMetadata/Discover/Time?minutes=1&limit=100');
   const longest = Math.max(...time.Rows.map(r => r.LeftTicks));
   check('time: only what fits', time.Rows.length > 0 && longest <= 6e8, longest / 1e7 + ' s');
@@ -163,6 +208,12 @@ try {
       await p.locator('.pj-dc-years a').first().click(); await wait(1200);
       check('menu: current on another year too', await p.locator('.pj-dc-menu').getAttribute('aria-current') === 'page');
       check('year: the year before', (await p.locator('.pj-dc-years b').textContent()) === String(year - 1));
+      if (deleted) {
+        const gone = p.locator('.pj-dc-gone').first();
+        check('kept: a deleted video keeps its name, without a link', (await gone.textContent()).includes(deleted) && /Supprimé de la médiathèque/.test(await gone.textContent()) && !await gone.locator('a').count());
+        bad = await axe(p, '.pj-dc'); check('year before: axe', !bad.length, bad.join(' | '));
+        await gone.scrollIntoViewIfNeeded(); await shot(p, 'year-gone', false);
+      }
       await go(p, '#/home', '.pj-dc-home .pj-dc-hero'); check('home again after the year', await p.locator('.pj-dc-year').count() === 0);
       await go(p, '#/home?tab=1', '#favoritesTab'); check('menu: not current on the favourites', await p.locator('.pj-dc-menu').getAttribute('aria-current') === null); check('favourites stay jellyfin-web\'s', !await p.locator('.pj-dc:visible').count());
       // last: a demo video ends by itself after two seconds and goes back
@@ -195,7 +246,10 @@ try {
   check('no script error', !errors.length, [...new Set(errors)].join(' | '));
 } catch (e) { failed++; console.log('FAIL stopped:', e.stack.split('\n').slice(0, 4).join(' ')); } finally {
   if (browser) { await browser.close(); }
+  const years = process.env.CM_UI_WORK && `${process.env.CM_UI_WORK}/config/plugins/Jellyfin.Plugin.CustomMetadata/watch-history/${made.Id.replace(/-/g, '')}`;
+  const had = years && fs.existsSync(years);
   await api(admin, 'DELETE', `/Users/${made.Id}`);
+  if (years) { await wait(1000); check('kept: a deleted account takes its years with it', had && !fs.existsSync(years), `there before: ${had}`); }
 }
 console.log(failed ? `\n${failed} FAIL, ${passed} PASS` : `\nALL PASS (${passed})`);
 process.exit(failed ? 1 : 0);

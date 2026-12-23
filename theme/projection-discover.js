@@ -501,16 +501,22 @@
             y.Tags.length ? part('Vos sujets', bars(y.Tags.slice(0, 8), function (t) { return termHref({ Kind: 'tags', Name: t.Name }); })) : null,
             y.Studios.length > 1 ? part('Vos studios', bars(y.Studios)) : null]));
         if (y.People.length) { out.push(part('Les plus présents à l’écran', faces(y.People, a.Persons, null, function (p) { return plural(p.Count, 'vidéo', 'vidéos') + ' · ' + hours(p.Ticks); }), 'pj-dc-full')); }
-        var line = function (title, list, say) {
-            var cards = list.filter(function (x) { return x.Id && byId.has(bare(x.Id)); }).map(function (x) { return card(byId.get(bare(x.Id)), say(x)); });
+        var line = function (title, list, say, poster) {
+            var cards = list.filter(function (x) { return x && x.Id; }).map(function (x) { return byId.has(bare(x.Id)) ? card(byId.get(bare(x.Id)), say(x)) : goneCard(x, say(x), poster); });
             if (cards.length) { out.push(row(title, cards)); }
         };
-        line('Vos séries', y.TopSeries, function (x) { return hours(x.Ticks) + ' · ' + plural(x.Count, 'épisode', 'épisodes'); });
-        line('Terminées cette année', y.Finished, function (x) { return plural(x.Count, 'épisode', 'épisodes') + ' · ' + hours(x.Ticks); });
+        line('Vos séries', y.TopSeries, function (x) { return hours(x.Ticks) + ' · ' + plural(x.Count, 'épisode', 'épisodes'); }, true);
+        line('Terminées cette année', y.Finished.slice(0, 12), function (x) { return plural(x.Count, 'épisode', 'épisodes') + ' · ' + hours(x.Ticks); }, true);
         line('Vus et revus', y.Replayed, function (x) { return 'Vu ' + nf(x.Count) + ' fois'; });
-        line('Vos repères', [{ Id: y.First, t: 'Le premier de l’année' }, { Id: y.Last, t: 'Le dernier en date' }, { Id: y.Longest, t: 'Le plus long' }], function (x) { return x.t; });
-        out.push(h('p', { 'class': 'pj-dc-dim pj-dc-foot', text: 'Jellyfin ne garde que la date de la dernière lecture : une vidéo revue compte une seule fois, dans l’année où vous l’avez vue en dernier. Ce que vous marquez « vu » à la main compte aussi. Cette page ne montre votre historique qu’à vous.' }));
+        line('Vos repères', [[y.First, 'Le premier de l’année'], [y.Last, 'Le dernier en date'], [y.Longest, 'Le plus long']].map(function (l) { return l[0] && { Id: l[0].Id, Name: l[0].Name, t: l[1] }; }), function (x) { return x.t; });
+        out.push(h('p', { 'class': 'pj-dc-dim pj-dc-foot', text: 'Chaque année est enregistrée sur le serveur : revoir ou supprimer une vidéo plus tard ne change pas les années passées. Une vidéo vue plusieurs fois dans l’année compte une seule fois. Ce que vous marquez « vu » à la main compte aussi. Cette page ne montre votre historique qu’à vous.' }));
         s.root.replaceChildren.apply(s.root, out);
+    }
+    // deleted since: its name is all that is left
+    function goneCard(x, why, poster) {
+        return h('article', { 'class': 'pj-ix-item pj-dc-gone ' + (poster ? 'pj-dc-poster' : 'pj-dc-wide') }, [
+            h('div', { 'class': 'pj-ix-frame' }, h('span', { 'class': 'pj-ix-noimg', 'aria-hidden': 'true', text: x.Name })),
+            h('div', { 'class': 'pj-ix-name', text: x.Name }), h('div', { 'class': 'pj-ix-sub', text: 'Supprimé de la médiathèque' }), h('div', { 'class': 'pj-dc-why' }, why)]);
     }
     function part(title, content, cls) { return h('section', { 'class': 'pj-dc-part ' + (cls || '') }, [h('h2', { text: title }), content]); }
     function bars(values, href) {

@@ -13,7 +13,7 @@
 | `Providers/` | Everything Jellyfin discovers by reflection: metadata/image providers, external id, ignore rule, media source provider, person link providers |
 | `Api/` | REST controllers (`CustomMetadata/...`), plus the HTTP layer: `CustomApiClient`, `ResilientHttp`, `SourceHeaders` |
 | `Services/` | Stores (JSON files), background services, pure helpers (parsers, mappers, converters) |
-| `ScheduledTasks/` | `MissingEpisodesTask` (daily, key `CustomMetadataMissingEpisodes`), `PreviewClipsTask` (episode preview clips), `ImagePreparationTask` (photo libraries' pictures in advance, key `CustomMetadataPrepareImages`) |
+| `ScheduledTasks/` | `MissingEpisodesTask` (daily, key `CustomMetadataMissingEpisodes`), `PreviewClipsTask` (episode preview clips), `ImagePreparationTask` (photo libraries' pictures in advance, key `CustomMetadataPrepareImages`), `WatchHistoryTask` (years in review, every 3 h, key `CustomMetadataWatchHistory`) |
 | `tools/ui-test/` | Test bench (Docker Jellyfin 12.4 on 8097, mock API `server.py`, demo data `data.py`/`gen.py`, CDP/Playwright scripts) |
 | `deploy/` | Server-side updater (systemd timer) and its sandbox test |
 | `web/gallery.js` | Episode photo gallery script, embedded in the DLL, added to jellyfin-web’s page by `ThemeScriptMiddleware` when `EnableEpisodePhotos` is on |
@@ -37,6 +37,7 @@
 | `PersonNetworkSlot00…` (`PersonNetworkUrlProviders.cs`) | `IExternalUrlProvider` | Fixed pool of link slots on Jellyfin's person page, filled at runtime from `PersonNetworkStore` |
 | `MissingEpisodesTask` | `IScheduledTask` | Runs `MissingEpisodeService.AnalyzeAsync`, then `CastApplyService.SyncUntaggedAsync` (cast of the tag-less children of cascading series/seasons) |
 | `AutoRefreshTask` | `IScheduledTask` | Runs `AutoRefreshService.RunAsync` (daily, 6:00; sources with `AutoRefreshDays` > 0) |
+| `WatchHistoryTask` | `IScheduledTask` | Runs `WatchHistoryService.UpdateAll` (every 3 h) |
 | `ImagePreparationTask` | `IScheduledTask` | Runs `ImagePreparationService.PrepareAsync` (settings `PrepareLibraryImages`, `EnableThemeScript`); see `photo-albums.md` |
 | Controllers in `Api/*Controller.cs` | `ControllerBase` | §6 |
 
@@ -69,6 +70,7 @@
 | `BackupService` | people / intro / term image stores, metadata cache, `SourceRefreshService` | Maintenance controller (`maintenance.md`) |
 | `QualityService` | library, Jellyfin's database context (read only) | Maintenance controller |
 | `AutoRefreshService` | `SourceRefreshService` | `AutoRefreshTask` |
+| `WatchHistoryService` | `LibraryIndexService` | `WatchHistoryTask`, `DiscoverController`, `WatchHistoryUserDeleted` |
 | `NotificationService` (hosted) | `IHttpClientFactory`; listens to static `SourceHealth.Changed` | `MissingEpisodeService`, `VideoDownloadService`, Maintenance controller |
 | `DiagnosticService` | library, `CustomApiClient` | Diagnostic controller |
 | `LibraryIndexService` (hosted) | Jellyfin's database context (read only), library, `IDtoService` | LibraryIndex controller (`theme-index.md`), Discover controller (`theme-discover.md`) |
@@ -146,6 +148,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `cuts.json`, `cut-queue.json`; beside a cut video `*.intro-original` (and `*.intro-cut` while writing) | `CutStore`, `CutService` |
 | `taxonomy.json`, `taxonomy-seen.json` | `TaxonomyStore` |
 | `diagnostic.json` | `DiagnosticService` |
+| `watch-history/{userId}/{year}.json` | `WatchHistoryService` (what each user watched, for the year in review) |
 | memory only: dump catalogues, download history, refresh status, CORS choice, image origins | `DumpStore`, `VideoDownloadService`, `SourceRefreshService`, `SourceHeaders.OriginMemory`, `CustomImageProvider.ImageSourcePrefixes` |
 | plugin XML config (`Jellyfin.Plugin.CustomMetadata.xml`) | `PluginConfiguration` via `XmlSerializer`: no `Dictionary`, element names = C# names (D002) |
 
@@ -164,7 +167,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `Theme/projection-index.js` (same as `projection.js`) | `ThemeController` → `theme/projection-index.js` | inserted with `projection.js`; the « Index » screens (`theme-index.md`) |
 | `Theme/projection-photos.js` (same) | `ThemeController` → `theme/projection-photos.js` | inserted with `projection.js`; the photo library screens (`photo-albums.md`) |
 | `Theme/projection-discover.js` (same) | `ThemeController` → `theme/projection-discover.js` | home, search, similar items, year (`theme-discover.md`) |
-| `Discover/Search`, `Terms`, `Time`, `Similar`, `Year` (GET, any signed-in user, own data only) | `DiscoverController` → `LibraryDiscovery` | `theme/projection-discover.js` |
+| `Discover/Search`, `Terms`, `Time`, `Similar`, `Year` (GET, any signed-in user, own data only) | `DiscoverController` → `LibraryDiscovery`, `WatchHistoryService` (`Year`) | `theme/projection-discover.js` |
 | `Backup`, `Backup/Check`, `Backup/Restore`, `Sources/Health`, `Quality`, `Notifications/Test` (administrators) | `MaintenanceController` | `config.html`, `diagnostic.html` (`maintenance.md`) |
 | `Index` (POST, any signed-in user, over what that user sees) | `LibraryIndexController` → `LibraryIndexService` (in-memory snapshot of the library read from Jellyfin's database, read only), `LibraryIndexQuery` | the theme's « Index » screens: a page of ids and their items, counts, filters on offer |
 | `Preview/{itemId}` (any signed-in user, `api_key` in the URL; Range forwarded) | `PreviewController` → `EpisodePreviewService` (first a local episode's own preview, `LocalSourceStore.FindEpisodePreview`, read live; else the season episode list, 30 min cache) | the theme script's hover preview of a real episode: its source's `preview.url`, streamed with the source's headers |
