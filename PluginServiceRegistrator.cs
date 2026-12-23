@@ -53,6 +53,7 @@ namespace Jellyfin.Plugin.CustomMetadata
             // Watched states kept under the files' tags, put back after a rename
             serviceCollection.AddSingleton<WatchMarksService>();
             serviceCollection.AddHostedService(sp => sp.GetRequiredService<WatchMarksService>());
+            serviceCollection.AddSingleton<WatchRepairService>();
             serviceCollection.AddScoped<MediaBrowser.Controller.Events.IEventConsumer<Jellyfin.Data.Events.Users.UserDeletedEventArgs>, WatchHistoryUserDeleted>();
 
             // Episode photo gallery: numbered folders and local "Photo" images, thumbnails, signed links for the image search

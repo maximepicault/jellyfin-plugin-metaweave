@@ -25,5 +25,13 @@ REST: `Api/MaintenanceController` (administrators only). Pages: `config.html` (R
 - A user's change is noted from `UserDataSaved` (written 3 s later). A pass over the library (1 min after the start, 20 s after the last item added or removed and never during a scan, and in `WatchHistoryTask`) copies the states and, for each mark whose item is gone, gives it to an item with the same tags: the one whose path is the closest, one mark per item. A mark without a taker stays: the video may come back.
 - « Non vu » is respected: only a user's own click empties a mark, an emptied one takes nothing back, and when a path used before returns, the state Jellyfin digs up for it is removed if it is older than that click. **A full pass never empties a mark**: a state missing in Jellyfin may just be the one it lost.
 - Writes through `IUserDataManager.SaveUserData` (reason `Import`), never in the database (D005). Part of the backup; a deleted account takes its file with it.
-- States lost before the plugin had a mark are not recovered.
+- States lost before the plugin had a mark: see the repair below.
 - Test: `tools/ui-test/watch-marks.mjs`. Pitfall for tests: Jellyfin reuses the internal number of a deleted user, and its cache then shows the new account the deleted one's states until a restart.
+
+**States lost earlier (`WatchRepairService`, task « Retrouver les « vu » perdus », key `CustomMetadataWatchRepair`, no trigger: started by hand; log `🩹 [WATCH REPAIR]`).**
+- Jellyfin keeps the states of a removed item under a placeholder item, by data key: the item's own id, and series id + season + episode number. The task compares these keys with those the items have now, and gives a state back when a single item can own it.
+- Season folder or file renamed: the key is the same again once the item has its numbers. Series folder renamed: without a TMDB/TVDB/IMDb id, the series id is a hash of its path. Its former id is read in Jellyfin's log (« Removing item, Type: "Series" … », matched by tag) or computed from likely former names (`FormerNames`: without the tag, by the title, with the year): the hash is there or it is not.
+- Left alone: an item its user already touched or marked unwatched, a key two items share, and a season 1 key when another season has an episode of that number (Jellyfin writes season 1 when it does not know). The latest « non vu » wins over older states.
+- Not found: a former series name that is neither in the log nor guessable, a series filed under another provider's id then, and what Jellyfin has already purged (its task `CleanupUserDataTask`, states set aside for 90 days, has no trigger by default).
+- The result is one line per user in the dashboard's activity (administrators see the name and the count, not the titles).
+- Test: `tools/ui-test/watch-repair.mjs`.
