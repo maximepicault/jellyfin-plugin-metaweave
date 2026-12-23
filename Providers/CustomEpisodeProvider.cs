@@ -7,7 +7,9 @@ using System.Threading.Tasks;
 using Jellyfin.Plugin.CustomMetadata.Api;
 using Jellyfin.Plugin.CustomMetadata.Configuration;
 using Jellyfin.Plugin.CustomMetadata.Services;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Providers;
@@ -32,6 +34,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
         private readonly CastInheritance _inheritance;
         private readonly DumpStore _dump;
         private readonly EpisodePositionService _positions;
+        private readonly ILibraryManager _library;
 
         public CustomEpisodeProvider(
             IHttpClientFactory httpClientFactory,
@@ -42,8 +45,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
             PeopleStore people,
             CastInheritance inheritance,
             DumpStore dump,
-            EpisodePositionService positions)
+            EpisodePositionService positions,
+            ILibraryManager library)
         {
+            _library = library;
             _positions = positions;
             _dump = dump;
             _inheritance = inheritance;
@@ -230,7 +235,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                 // replaces them with null: episodes without a number, and virtual episodes deleted by
                 // SeriesMetadataService.RemoveObsoleteEpisodes.
                 episode.IndexNumber = info.IndexNumber;
-                episode.ParentIndexNumber = info.ParentIndexNumber;
+                // No season number in the file name: the season's own, or "Next up" mixes the seasons (SeasonNumbers)
+                episode.ParentIndexNumber = info.ParentIndexNumber ?? SeasonNumbers.ForFile(_library, info.Path);
                 episode.IndexNumberEnd = info.IndexNumberEnd;
 
                 // Episode number from the API. Never for a virtual episode (no file): its number is chosen by

@@ -146,6 +146,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
                 await CleanupLegacyRemoteTrailersOnceAsync(cancellationToken);
 
+                // Before the numbers of the virtual episodes are chosen: they are compared with those of the real ones
+                await SeasonNumbers.FillAsync(_libraryManager, _logger, cancellationToken);
+
                 // 3rd lookup method: all our virtual episodes of the library, by season
                 var virtualBySeason = _libraryManager.GetItemList(new InternalItemsQuery
                 {
