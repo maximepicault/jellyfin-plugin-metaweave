@@ -1,4 +1,5 @@
 # Index
+D054 | active | « Mon année » is displayed as a wall of posters (variant A « Mur d'affiches »): the page's pictures come from what was watched (amends the display part of D052) | dépend de D053 ; motivée par P074 ; motivée par P075
 D053 | active | The years in review are kept on the server: per user and year, the watched items themselves, not the computed figures; the current year follows Jellyfin, a past year only grows (amends D052's known limit) | dépend de D052 ; dépend de D005 ; dépend de D051
 D052 | active | Projection theme: home « À l'affiche » with « how long do you have » buttons, search on one page by type with the reason of each match, « Dans le même esprit » row saying what is shared, year in review as a macro view with statistics | dépend de D019 ; dépend de D025 ; motivée par P070 ; motivée par P071 ; motivée par P072 ; motivée par P073
 D051 | active | A backup is one zip of the typed data plus the configuration; caches and data describing only this server are left out; a restore replaces the whole set after saving the current state | —
@@ -55,23 +56,35 @@ D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, Exc
 
 # Détail
 
+## D054 — « Mon année » as a wall of posters
+- Date : 2026-12-23 (committed in 6a4d558)
+- Contexte : the maintainer found the page sad, almost only text in orange, black and white, although the colours themselves suit them.
+- Décision : variant A « Mur d'affiches », chosen by the maintainer on the mockup `theme/previews/annee-poc.html` (untracked): a wall of posters behind the hours, month bars carrying the poster of the most watched title, genres as picture tiles, larger first series and faces. The hours heat map, subjects and studios stay as they were (the assistant's recommendation).
+- Alternatives écartées : B « Mosaïque », bento blocks (P074), and C « En scènes », one full-width image per highlight (P075) → reason not stated by the maintainer.
+- Conséquences : amends the display part of D052; the macro view with statistics stays. The theme colours are kept.
+- Liens : dépend de D053 ; motivée par P074 ; motivée par P075
+- Code : theme/projection-discover.js (`wallOf`, `monthChart`, `genreWall`), theme/projection.css (section 21), Services/LibraryDiscovery.cs (`Wall`, `MonthTop`, `From`), Api/DiscoverController.cs; docs/architecture/theme-discover.md (« Pictures »)
+- À réévaluer si : not stated.
+- Fiabilité : [vérifié: reported by the main agent, 12.4 bench] `discover-real` 118/118 at 1440, 1920 and 390, captures reviewed with simulated pictures. Not verified: the maintainer's real library.
+
 ## D053 — The years in review are kept on the server, as watched items
 - Date : 2026-12-23 (committed in 650ed09)
 - Contexte : the maintainer asked whether the recap was stored, then: « oui stock le que je puisse le voir et plus tard le comprarer à d'autre année ». Jellyfin keeps one play date per item, the last one, and forgets deleted items, so past years shrank.
 - Décision : (form chosen by the assistant) keep, per user and year, the watched items themselves in `watch-history/{userId}/{year}.json`, never the computed figures, so new figures and comparisons also work on old years. Copied every 3 h by a scheduled task and each time a year is opened. The current year follows Jellyfin (marked unwatched, a video goes away); a past year only grows. A deleted video keeps its name; a renamed file is recognised by its play date, or its name and number.
 - Alternatives écartées : freezing the computed figures on 31 December (first idea told to the maintainer) → could not be compared on new criteria, and depended on the task running at the right time.
 - Conséquences : a new figure is computed from the kept items; one needing a field `WatchRecord` does not hold will be missing for videos already deleted. The years are in the backup and a restore never removes a year absent from it (exception to D051), but a year the backup holds replaces the server's file (previous state in the safety copy). An account's years are deleted with it. Limits: what was lost before the first copy stays lost, as is a video watched again or deleted before the next copy around New Year; several viewings in one year count once.
+- Correction 2026-12-23 (committed in 29936a0, deployed in ee7b566) : the maintainer reported about 10 h missing compared with the previous deployment. Jellyfin lists a series spread over several folders once; the year checked that an episode's series was visible, so the episodes of the other folders were left out of the figures (the kept copies were complete). Pitfall: never filter an episode on its series being listed. Test: `tools/ui-test/year-split-series.mjs`. [supposé] that this explains all the missing hours: the maintainer has not confirmed they are back.
 - Liens : dépend de D052 ; dépend de D005 (Jellyfin's data is only read) ; dépend de D051
 - Code : Services/WatchHistory.cs, ScheduledTasks/WatchHistoryTask.cs, Services/LibraryDiscovery.cs (`Year`), Api/DiscoverController.cs, Services/BackupService.cs, theme/projection-discover.js (`goneCard`); docs/architecture/theme-discover.md
 - À réévaluer si : not stated.
-- Fiabilité : [vérifié: read in the code] storage, merge rules, 3 h interval, backup and restore behaviour, deletion with the account. [vérifié: tests reported by the main agent, 12.4 bench] `discover-real` 108/108 (seen again, marked unwatched, renamed, deleted video, deleted account), `maintenance-real` 46/46, build 0 warnings. Not verified: a real change of year, the real server, a restore with years in it.
+- Fiabilité : [vérifié: read in the code] storage, merge rules, 3 h interval, backup and restore behaviour, deletion with the account. [vérifié: tests reported by the main agent, 12.4 bench] `discover-real` 108/108 (seen again, marked unwatched, renamed, deleted video, deleted account), `maintenance-real` 46/46, build 0 warnings. [vérifié: reported, 12.4 bench] a restore with years in it: the years in the backup are put back, the others kept. Not verified: a real change of year, the real server.
 
 ## D052 — Home, search, similar items and year in review of the Projection theme
 - Date : 2026-12-23 (committed in 6ed5a7d)
 - Contexte : visual variants left to choose after the 2026-12-23 audit; the maintainer chose on the mockup `theme/previews/accueil-recherche-poc.html` (untracked).
 - Décision : home = variant A « À l'affiche » (what one was watching, full width, then rows) plus variant C's « how long do you have » buttons above the rows. Search = variant A, one page, results by type, each with the reason it matched. « Dans le même esprit » = variant A, a row that says what is shared; it replaces jellyfin-web's own similar list. Year in review = variant A, macro view of the year with statistics.
 - Alternatives écartées : year B « Mois par mois » (the assistant's recommendation) → looks like a list with not much behind it, the maintainer finds the macro view with statistics much better (P073); home B « Le programme » (P070), search B « palette » Ctrl+K (P071), similar B « three beside the synopsis » (P072) → reason not stated by the maintainer.
-- Conséquences : known limit, Jellyfin keeps only the last play date per item, so a rewatched video counts once, in its latest year. Amended by D053 (2026-12-23): the years are now kept on the server, so a past year no longer shrinks.
+- Conséquences : known limit, Jellyfin keeps only the last play date per item, so a rewatched video counts once, in its latest year. Amended by D053 (2026-12-23): the years are now kept on the server, so a past year no longer shrinks. Its display is amended by D054 (2026-12-23, wall of posters).
 - Amendement 2026-12-23 (maintainer) : the year is reached from « Mon année » in jellyfin-web's menu (app bar and drawer), not from a band at the foot of the home, which the maintainer had trouble finding. Not chosen: a link beside the « how long do you have » buttons (the assistant's recommendation), a band under « À suivre »; for the maintainer it is a menu entry of its own.
 - Liens : dépend de D019 ; dépend de D025 ; motivée par P070 ; motivée par P071 ; motivée par P072 ; motivée par P073
 - Code : theme/projection-discover.js, theme/projection.css (section 21), Api/DiscoverController.cs, Services/LibraryDiscovery.cs; docs/architecture/theme-discover.md

@@ -72,3 +72,5 @@ P070 — 2026-12-23 — Projection home variant B « Le programme »: not chosen
 P071 — 2026-12-23 — Search variant B, a « palette » opened with Ctrl+K: not chosen, reason not stated by the maintainer; drawback given by the assistant: less pleasant to browse, needs a keyboard. See D052.
 P072 — 2026-12-23 — « Dans le même esprit » variant B, three items beside the synopsis: not chosen, the maintainer chose A, a row, reason not stated. See D052.
 P073 — 2026-12-23 — Year in review variant B « Mois par mois » (the assistant's recommendation): rejected by the maintainer, it looks like a list with not much behind it; the macro view of the year with statistics is much better. See D052.
+P074 — 2026-12-23 — « Mon année » variant B « Mosaïque », bento blocks: not chosen, the maintainer chose A « Mur d'affiches », reason not stated. See D054.
+P075 — 2026-12-23 — « Mon année » variant C « En scènes », one full-width image per highlight: not chosen, the maintainer chose A « Mur d'affiches », reason not stated. See D054.
