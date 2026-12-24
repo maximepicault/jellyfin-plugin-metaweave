@@ -67,7 +67,10 @@ async function apiPart() {
   for (const s of series) { await post(`/Items/${s.Id}/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ImageRefreshMode=None&ReplaceAllMetadata=true`); }
   for (let last = -1, now = await failures(); now === atFirst || now !== last; now = await failures()) { last = now; await wait(3000); }
   const after = await described();
-  check('refresh with a source that is down: nothing is lost', after === known, after === known ? '' : after.split('\n').filter(l => !known.includes(l)).slice(0, 4).join(' // '));
+  // field by field: Jellyfin may ADD something meanwhile (a season without a date gets the one of its first episode), never take away
+  const now = new Map(after.split('\n').map(l => [l.slice(0, 32), l.split('|')]));
+  const lost = known.split('\n').filter(l => l.split('|').some((v, k) => v && (now.get(l.slice(0, 32)) || [])[k] !== v));
+  check('refresh with a source that is down: nothing is lost', known.length > 0 && !lost.length, lost.slice(0, 4).map(l => `${l} → ${(now.get(l.slice(0, 32)) || []).join('|')}`).join(' // '));
   check('health: failures in a row are counted', down && down.FailuresInARow >= 5 && down.ReportedDown && !down.LastSuccess, JSON.stringify(down));
   const alert = await until(() => received.find(m => m.body.includes('Panne')), 5000);
   check('notification: a source that went down is reported once', alert && received.filter(m => m.body.includes('Panne')).length === 1, alert && JSON.parse(alert.body).title);
