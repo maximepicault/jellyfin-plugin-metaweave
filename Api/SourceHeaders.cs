@@ -172,7 +172,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             if (!string.IsNullOrWhiteSpace(apiKey))
             {
                 headers.Add("X-API-Key", apiKey);
-                logger.Log(detailLevel, "{Tag} ✅ Added X-API-Key: {ApiKey}...", tag, apiKey.Substring(0, Math.Min(10, apiKey.Length)));
+                logger.Log(detailLevel, "{Tag} ✅ Added X-API-Key ({Length} characters, not shown)", tag, apiKey.Length);
             }
 
             if (source?.CustomHeaders == null || source.CustomHeaders.Count == 0)
@@ -215,7 +215,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                     // fr;q="0.9" (quotes) - the header was then silently dropped
                     if (headers.TryAddWithoutValidation(header.Key, header.Value))
                     {
-                        logger.Log(detailLevel, "{Tag} ✅ Added custom header: '{Key}' = '{Value}'", tag, header.Key, Mask(header.Key, header.Value));
+                        logger.Log(detailLevel, "{Tag} ✅ Added custom header: '{Key}' = {Value}", tag, header.Key,
+                            IsPublicHeader(header.Key) ? $"'{header.Value}'" : $"({header.Value.Length} characters, not shown)");
                     }
                     else
                     {

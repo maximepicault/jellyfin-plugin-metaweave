@@ -8,7 +8,7 @@
 // Usage: node robustness-real.mjs <base_url> [work_dir]
 //   work_dir: the bench's folder (CM_UI_WORK of ui-test.sh, default ~/.cache/cm-ui-test): its config/ and media/ are used
 // Environment: CM_API_HOST (this machine seen from the container), CM_OTHER_HOST (another address of this machine),
-//   CM_ONLY (names of the steps to run, e.g. redirects: the inner loop; everything without it)
+//   CM_ONLY (names of the steps to run, e.g. redirects,log: the inner loop; everything without it)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -217,6 +217,16 @@ async function redirects() {
   check('redirects: when it refuses, the error names it and says what to do', refused.Success === false && (refused.Error || '').includes(OTHER) && /URL de base/.test(refused.Error), refused.Error);
 }
 
+const logFolder = path.join(WORK, 'config/log'), logSize = f => fs.statSync(path.join(logFolder, f)).size;
+const logBefore = new Map(fs.readdirSync(logFolder).filter(f => /^log_/.test(f)).map(f => [f, logSize(f)]));
+async function log() {
+  await wait(1500);
+  const lines = fs.readdirSync(logFolder).filter(f => /^log_/.test(f)).flatMap(f => fs.readFileSync(path.join(logFolder, f)).subarray(logBefore.get(f) || 0).toString('utf8').split('\n'));
+  const told = lines.filter(l => /SECRET/.test(l));
+  check('log: neither the key nor a private header is written in it', told.length === 0, `${told.length} line(s), ${(told[0] || '').slice(40, 170)}`);
+  check('log: it still says they were sent', lines.some(l => /X-API-Key/.test(l)) && lines.some(l => /X-Private/.test(l)));
+}
+
 async function sourceTest() {
   const test = async (source, type = 'video') => send('POST', '/CustomMetadata/TestSource', { Source: { ...stub, ...source }, ItemType: type, Id: '12' });
   const relative = await test({});
@@ -331,6 +341,9 @@ try {
     try { await step(); } catch (error) { check(step.name + ': ran to its end', false, error.stack.split('\n').slice(0, 2).join(' ')); }
   }
   await downloadsEnd(downloads);
+  for (const step of [log].filter(wanted)) {
+    try { await step(); } catch (error) { check(step.name + ': ran to its end', false, error.stack.split('\n').slice(0, 2).join(' ')); }
+  }
   if (wanted(clips)) { await clips(); }
 } finally {
   for (const j of await jobs()) { if (['queued', 'downloading', 'converting'].includes(j.Status)) { await send('POST', '/CustomMetadata/Downloads/Cancel', { Key: j.Key }); } }

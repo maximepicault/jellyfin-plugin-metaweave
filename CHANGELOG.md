@@ -34,6 +34,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 - **Fix: a damaged `people.json` emptied the casts at the next save.** The page now says the file cannot be read and what to do, and nothing is saved over it.
 - **Fix: a restored backup lost the people of albums and photos.** The plugin kept the former ones in memory and wrote them back at the next change. A damaged `album-cast.json` is no longer written over either: the People page says what to do.
 - **Fix: a redirect could take the API key to another site.** When a source's address redirects to another host, that host gets neither the key nor the private headers; if it refuses the call, the error says which address to put in the source.
+- **Fix: the server's log showed the beginning of API keys and private headers.** Only their length is written now.
 - Fix: testing a source answered « HTTP 500 » for an address without `http://`, an image address without a host, or an unusual character set. The first is explained, the other two work: an image address such as `/images/a.jpg` is completed with the base address everywhere.
 - Fix: a source saved with a `/` at the end of its address was shown as « Pas encore appelée », and an address with parameters both in the base and in the endpoint got two `?`.
 - **Fix: refreshing while a source was down erased synopses and genres.** The plugin now gives back what the library already holds, also for Jellyfin's own « Remplacer toutes les métadonnées ». « Actualiser les éléments » stops after five unanswered calls and says so.
