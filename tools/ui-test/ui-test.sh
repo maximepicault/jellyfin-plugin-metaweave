@@ -7,6 +7,9 @@
 #                           (the inner loop for an HTML/C# change; the container and its library must already exist)
 #   ./ui-test.sh --stop     stops the container and the fake API
 #
+# CM_UI_LANG and CM_UI_TZ (a second bench): the machine's language and time zone, e.g. fr_FR.UTF-8 and Europe/Paris. The dates of
+# an API are only really tested there: in UTC, a wrong reading gives the right answer.
+#
 # Test Jellyfin: http://localhost:8097 (admin / admin). The container on port 8096 belongs to ANOTHER project: do not touch it.
 # Work data OUTSIDE the repository (the .csproj would compile the *.cs of a copy placed inside it):
 #   ${CM_UI_WORK:-~/.cache/cm-ui-test}/{build,config,cache,media,img,shots}
@@ -105,7 +108,10 @@ if ! docker inspect "$NAME" >/dev/null 2>&1; then
 </PluginConfiguration>
 EOF
   log "Creating container $NAME ($IMAGE) sur :$PORT"
-  docker run -d --name "$NAME" --user "$(id -u):$(id -g)" -p "$PORT:8096" \
+  EXTRA=()
+  if [ -n "${CM_UI_LANG:-}" ]; then EXTRA+=(-e "LANG=$CM_UI_LANG" -e "LC_ALL=$CM_UI_LANG" -e "LANGUAGE=${CM_UI_LANG%%.*}"); fi
+  if [ -n "${CM_UI_TZ:-}" ]; then EXTRA+=(-e "TZ=$CM_UI_TZ" -v /usr/share/zoneinfo:/usr/share/zoneinfo:ro); fi   # the image has no time zones
+  docker run -d "${EXTRA[@]}" --name "$NAME" --user "$(id -u):$(id -g)" -p "$PORT:8096" \
     -v "$WORK/config:/config" -v "$WORK/cache:/cache" -v "$WORK/media:/media" "$IMAGE" >/dev/null
 else
   log "Restarting $NAME with the new DLL"

@@ -26,6 +26,7 @@ Goal: map what changed to the cheapest checks that really exercise it, run them,
 | Preview video of local episodes | `local-preview-video-real.mjs` (needs ffmpeg) |
 | Intro detection, segments, page and file cut | `intro-cut-real.py <url> <host_media_dir>`, `intro-real.py <url> <host_media_dir>`, `intro-ui-real.mjs <url> <out_dir> <host_media_dir>` (both need ffmpeg) |
 | People directory / cast | `config-people-real.mjs`, `config-people-episodes-real.mjs` |
+| Failures around the plugin (source or dump down, silent video host, disk not mounted, damaged file), dates and numbers, headers sent to other hosts | `robustness-real.mjs <url> [work_dir]` (about 75 s), best on a second bench in Paris time (`CM_UI_TZ`, see its header) |
 | Dump sources | `dump-real.mjs` |
 | Chapters | `chapters-real.mjs` |
 | Genres and tags rules | `taxonomy-real.mjs` |
