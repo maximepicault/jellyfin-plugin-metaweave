@@ -34,6 +34,12 @@ namespace Jellyfin.Plugin.CustomMetadata
                 sp.GetRequiredService<LocalSourceStore>(),
                 () => sp.GetRequiredService<IServerApplicationHost>().GetLocalApiUrl("127.0.0.1")));
 
+            // Calls that carry a source's API key: a redirect must not take it to another host
+            serviceCollection.AddTransient<SourceRedirectHandler>();
+            serviceCollection.AddHttpClient(SourceRedirectHandler.ClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false })
+                .AddHttpMessageHandler<SourceRedirectHandler>();
+
             // Preview videos: redirects are followed by the controller, which chooses the headers of each host
             serviceCollection.AddHttpClient(PreviewController.NoRedirectClient).ConfigurePrimaryHttpMessageHandler(
                 () => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false, AutomaticDecompression = System.Net.DecompressionMethods.All });

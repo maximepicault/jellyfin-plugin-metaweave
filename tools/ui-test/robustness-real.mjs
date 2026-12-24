@@ -7,7 +7,8 @@
 //
 // Usage: node robustness-real.mjs <base_url> [work_dir]
 //   work_dir: the bench's folder (CM_UI_WORK of ui-test.sh, default ~/.cache/cm-ui-test): its config/ and media/ are used
-// Environment: CM_API_HOST (this machine seen from the container), CM_OTHER_HOST (another address of this machine)
+// Environment: CM_API_HOST (this machine seen from the container), CM_OTHER_HOST (another address of this machine),
+//   CM_ONLY (names of the steps to run, e.g. redirects: the inner loop; everything without it)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -61,6 +62,11 @@ const api = await listen((q, r) => {
   if (p.startsWith('/dump')) { dumpCalls++; dumpUp ? json(r, [{ id: 1, title: 'Une entrée du dump' }]) : json(r, {}, 503); return; }
   if (p.startsWith('/query')) { seen.push({ url: q.url }); json(r, { title: 'Requête' }); return; }
   if (p.startsWith('/charset/')) { json(r, { title: 'Été' }, 200, 'application/json; charset=utf8'); return; }
+  if (p.startsWith('/moved/')) { r.writeHead(302, { Location: `${OTHER}/answer/moved` }); r.end(); return; }
+  if (p.startsWith('/refused/')) { r.writeHead(301, { Location: `${OTHER}/answer/refused` }); r.end(); return; }
+  if (p.startsWith('/slash/')) { r.writeHead(308, { Location: '/final/' + id }); r.end(); return; }
+  if (p.startsWith('/loop/')) { r.writeHead(302, { Location: q.url }); r.end(); return; }
+  if (p.startsWith('/final/')) { seen.push({ url: q.url, own: true, secrets: secrets(q) }); json(r, { title: 'Arrivé' }); return; }
   if (p.startsWith('/list/')) { json(r, { items: lists[id] || [] }); return; }
   if (down) { json(r, {}, down); return; }
   json(r, { title: 'Titre ' + id, overview: 'Résumé ' + id, date: dates[id] || '2024-04-03', note: ratings[id] ?? 7.5, poster: `${API}/pics/poster.jpg`, thumb: withThumb ? '/pics/thumb.jpg?v=2' : null });
@@ -69,6 +75,7 @@ const other = await listen((q, r) => {
   const p = q.url.split('?')[0];
   playedOut[p] = (playedOut[p] || 0) + 1;
   if (p.startsWith('/preview/')) { seen.push({ url: q.url, own: false, secrets: secrets(q) }); r.writeHead(200, { 'Content-Type': 'video/mp4' }); r.end('fake video'); return; }
+  if (p.startsWith('/answer/')) { seen.push({ url: q.url, own: false, secrets: secrets(q) }); json(r, { title: 'Ailleurs' }, p.endsWith('refused') ? 401 : 200); return; }
   if (p === '/v/stalled.mp4') { r.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': '50000000' }); r.write(Buffer.concat([Buffer.from('000000186674797069736f6d', 'hex'), Buffer.alloc(200000)])); return; }   // then nothing more
   if (p === '/v/mute.mp4' || p === '/v/segment.ts') { return; }                                                       // never answers
   if (p === '/v/stream.m3u8') { r.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' }); r.end(`#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\n${OTHER}/v/segment.ts\n#EXT-X-ENDLIST\n`); return; }
@@ -195,6 +202,21 @@ async function previewHeaders() {
   check('previews: a host that does not answer gives a 404', c.status === 404, 'HTTP ' + c.status);
 }
 
+/** The metadata calls carry the key: a redirect must not take it away, and the server's log must not tell it */
+async function redirects() {
+  const test = async endpoint => (await send('POST', '/CustomMetadata/TestSource', { Source: { ...stub, VideoEndpoint: endpoint }, ItemType: 'video', Id: '12' })).body;
+  const at = url => seen.filter(s => s.url === url).pop();
+  const same = await test('/slash/{id}');
+  check('redirects: followed on the source\'s own host, with the key and the private headers', same.Success === true && at('/final/12')?.secrets === 'SECRET-KEY SECRET-HEADER', `${same.Error || 'answered'}, sent: ${at('/final/12')?.secrets}`);
+  const loop = await test('/loop/{id}');
+  check('redirects: a loop ends with an error', loop.Success === false && /HTTP 302/.test(loop.Error || ''), loop.Error);
+  if (!OTHER_HOST) { console.log('SKIP redirects to another host: this machine has a single address, set CM_OTHER_HOST'); return; }
+  const moved = await test('/moved/{id}');
+  check('redirects: another host answers, without the key nor the private headers', moved.Success === true && at('/answer/moved')?.secrets === '', `${moved.Error || 'answered'}, sent: ${at('/answer/moved')?.secrets || 'nothing'}`);
+  const refused = await test('/refused/{id}');
+  check('redirects: when it refuses, the error names it and says what to do', refused.Success === false && (refused.Error || '').includes(OTHER) && /URL de base/.test(refused.Error), refused.Error);
+}
+
 async function sourceTest() {
   const test = async (source, type = 'video') => send('POST', '/CustomMetadata/TestSource', { Source: { ...stub, ...source }, ItemType: type, Id: '12' });
   const relative = await test({});
@@ -301,15 +323,15 @@ for (const [i, url] of [`${OTHER}/preview/direct`, `${API}/preview/own`, `http:/
   lists[tagOf(seasons.find(s => s.Id === episodes[i].SeasonId))].find(x => x.id === tagOf(episodes[i])).preview = url;
 }
 
-const from = Date.now();
+const from = Date.now(), wanted = step => !process.env.CM_ONLY || process.env.CM_ONLY.split(',').includes(step.name);
 try {
   await save(withStub());
-  const downloads = await downloadsStart();   // these need about a minute: everything else goes on meanwhile
-  for (const step of [previewHeaders, sourceTest, datesAndRatings, images, dump, health, people]) {
+  const downloads = wanted(downloadsStart) ? await downloadsStart() : 0;   // these need about a minute: everything else goes on meanwhile
+  for (const step of [previewHeaders, redirects, sourceTest, datesAndRatings, images, dump, health, people].filter(wanted)) {
     try { await step(); } catch (error) { check(step.name + ': ran to its end', false, error.stack.split('\n').slice(0, 2).join(' ')); }
   }
   await downloadsEnd(downloads);
-  await clips();
+  if (wanted(clips)) { await clips(); }
 } finally {
   for (const j of await jobs()) { if (['queued', 'downloading', 'converting'].includes(j.Status)) { await send('POST', '/CustomMetadata/Downloads/Cancel', { Key: j.Key }); } }
   await send('POST', '/CustomMetadata/Downloads/Clear');

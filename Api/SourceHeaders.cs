@@ -88,7 +88,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             "User-Agent", "Accept", "Accept-Language", "Accept-Encoding", "Origin", "Referer", "Cache-Control", "Pragma", "DNT", "Priority", "Upgrade-Insecure-Requests"
         };
 
-        private static bool IsPublicHeader(string name)
+        public static bool IsPublicHeader(string name)
             => PublicHeaders.Contains(name.Trim()) || name.Trim().StartsWith("Sec-", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
@@ -96,9 +96,24 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         /// when the source is called over https
         /// </summary>
         public static bool IsOwnAddress(SourceConfiguration source, string url)
-            => Uri.TryCreate(source?.BaseUrl?.Trim(), UriKind.Absolute, out var own) && Uri.TryCreate(url, UriKind.Absolute, out var target)
-                && own.Host.Length > 0 && string.Equals(own.Host, target.Host, StringComparison.OrdinalIgnoreCase)
+            => Uri.TryCreate(source?.BaseUrl?.Trim(), UriKind.Absolute, out var own) && Uri.TryCreate(url, UriKind.Absolute, out var target) && IsSameOwner(own, target);
+
+        public static bool IsSameOwner(Uri own, Uri target)
+            => own.Host.Length > 0 && string.Equals(own.Host, target.Host, StringComparison.OrdinalIgnoreCase)
                 && (own.Scheme != Uri.UriSchemeHttps || target.Scheme == Uri.UriSchemeHttps);
+
+        /// <summary>
+        /// A refusal by another host than the one asked, after a redirect (SourceRedirectHandler): that host did not get the key.
+        /// Null when that is not what happened.
+        /// </summary>
+        public static string RedirectHint(HttpClient client, string url, HttpResponseMessage response)
+        {
+            var end = response.RequestMessage?.RequestUri;
+            return (int)response.StatusCode is 401 or 403 && end != null && Uri.TryCreate(url, UriKind.Absolute, out var asked) && !IsSameOwner(asked, end)
+                && client.DefaultRequestHeaders.NonValidated.Any(h => !IsPublicHeader(h.Key))
+                ? $"l'adresse redirige vers {end.GetLeftPart(UriPartial.Authority)}, qui ne reçoit ni la clé API ni les en-têtes privés. Si cet hôte est bien le vôtre, mettez-le dans l'URL de base"
+                : null;
+        }
 
         /// <summary>
         /// Headers for an address found in the source's answer. Its own host gets everything; another one (a video host, a CDN)

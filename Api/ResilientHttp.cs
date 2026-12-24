@@ -200,7 +200,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                         break;
                     }
 
-                    result.Error = $"HTTP {(int)response.StatusCode} {response.ReasonPhrase}";
+                    result.Error = $"HTTP {(int)response.StatusCode} {response.ReasonPhrase}" + (SourceHeaders.RedirectHint(client, url, response) is string hint ? " : " + hint : string.Empty);
                     result.ErrorBody = await ReadErrorBodyAsync(response, attemptCts.Token).ConfigureAwait(false);
                     retryable = IsRetryable(response.StatusCode);
                     retryAfter = GetRetryAfter(response);

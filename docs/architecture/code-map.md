@@ -11,7 +11,7 @@
 | `Plugin.cs`, `PluginServiceRegistrator.cs`, `PluginConfiguration.cs` | Entry point (pages list), DI registrations, global config (+ legacy single-source fields, `FieldMapping`) |
 | `Configuration/` | `SourceConfiguration.cs` (one source: endpoints, mappings, options, `DumpSettings`, person mappings) and the 7 embedded pages `*.html` (csproj: `EmbeddedResource Include="Configuration\*.html"`) |
 | `Providers/` | Everything Jellyfin discovers by reflection: metadata/image providers, external id, ignore rule, media source provider, person link providers |
-| `Api/` | REST controllers (`CustomMetadata/...`), plus the HTTP layer: `CustomApiClient`, `ResilientHttp`, `SourceHeaders` |
+| `Api/` | REST controllers (`CustomMetadata/...`), plus the HTTP layer: `CustomApiClient`, `ResilientHttp`, `SourceHeaders`, `SourceRedirectHandler` (redirects of the calls carrying the key) |
 | `Services/` | Stores (JSON files), background services, pure helpers (parsers, mappers, converters) |
 | `ScheduledTasks/` | `MissingEpisodesTask` (daily, key `CustomMetadataMissingEpisodes`), `PreviewClipsTask` (episode preview clips), `ImagePreparationTask` (photo libraries' pictures in advance, key `CustomMetadataPrepareImages`), `WatchHistoryTask` (years in review, every 3 h, key `CustomMetadataWatchHistory`) |
 | `tools/ui-test/` | Test bench (Docker Jellyfin 12.4 on 8097, mock API `server.py`, demo data `data.py`/`gen.py`, CDP/Playwright scripts) |

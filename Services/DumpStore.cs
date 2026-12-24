@@ -315,7 +315,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             _logger.LogInformation("{Tag} Downloading the dump of '{Source}' from {Url}", Tag, source.Name, url);
 
-            var client = _httpClientFactory.CreateClient();
+            var client = _httpClientFactory.CreateClient(SourceRedirectHandler.ClientName);
             SourceHeaders.Apply(client, source, !string.IsNullOrEmpty(source.ApiKey) ? source.ApiKey : Plugin.Instance?.Configuration.ApiKey ?? string.Empty,
                 _logger, LogLevel.Debug, Tag);
             var paginated = !string.IsNullOrWhiteSpace(settings.PageParameter);

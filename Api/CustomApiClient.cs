@@ -338,7 +338,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 _logger.LogDebug("📂 [TYPE] Processing as {Label}", label);
                 _logger.LogInformation("🗺️ [MAPPING] Using source's {MappingName}", mappingName);
                 
-                var client = _httpClientFactory.CreateClient();
+                var client = _httpClientFactory.CreateClient(SourceRedirectHandler.ClientName);
                 // A dump entry is read from the catalogue kept in memory: no request, nothing to send, so no headers and no "GET"
                 if (!source.IsDump)
                 {
@@ -514,7 +514,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 _logger.LogInformation("🖼️ [IMAGE FETCH]   {MappingName}.ImagesArray: '{ImagesArray}'", mappingName, mapping.ImagesArray ?? "(null)");
 
                 // Call the metadata endpoint (which also contains the images)
-                var client = _httpClientFactory.CreateClient();
+                var client = _httpClientFactory.CreateClient(SourceRedirectHandler.ClientName);
                 if (!source.IsDump)
                 {
                     AddHeadersToClient(client, source);
@@ -575,7 +575,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             }
 
             var url = ResilientHttp.BuildUrl(source.BaseUrl, ResolveEndpoint("album", source).Endpoint, itemId);
-            var client = _httpClientFactory.CreateClient();
+            var client = _httpClientFactory.CreateClient(SourceRedirectHandler.ClientName);
             AddHeadersToClient(client, source);
             var fetch = await _http.GetStringAsync(client, url, source, "📸 [ALBUM FETCH]", cancellationToken);
             if (!fetch.IsSuccess)
@@ -613,7 +613,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             var paginated = !string.IsNullOrWhiteSpace(mapping.PageParameter);
             var maxPages = paginated ? Math.Max(1, mapping.MaxPages) : 1;
 
-            var client = _httpClientFactory.CreateClient();
+            var client = _httpClientFactory.CreateClient(SourceRedirectHandler.ClientName);
             AddHeadersToClient(client, source);
 
             var all = new List<EpisodeListItem>();
@@ -705,7 +705,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             }
 
             var url = ResilientHttp.BuildUrl(source.BaseUrl, source.PersonEndpoint, externalId);
-            var client = _httpClientFactory.CreateClient();
+            var client = _httpClientFactory.CreateClient(SourceRedirectHandler.ClientName);
             AddHeadersToClient(client, source);
             _logger.LogInformation("👥 [PEOPLE] GET {Url} (source '{SourceName}')", url, source.Name);
             var fetch = await _http.GetStringAsync(client, url, source, "👥 [PEOPLE]", cancellationToken);
@@ -966,7 +966,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
             _logger.LogInformation("🧪 [SOURCE TEST] GET {Url} (source '{SourceName}', type {ItemType})", url, source.Name, itemType);
 
-            var client = _httpClientFactory.CreateClient();
+            var client = _httpClientFactory.CreateClient(SourceRedirectHandler.ClientName);
             AddHeadersToClient(client, source);
             var fetch = await _http.GetStringAsync(client, url, source, "🧪 [SOURCE TEST]", cancellationToken);
 
