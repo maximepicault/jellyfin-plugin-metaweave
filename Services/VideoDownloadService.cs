@@ -40,7 +40,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly ILogger _logger;
         private bool _scanNeeded;
         private readonly Channel<DownloadJob> _queue = Channel.CreateUnbounded<DownloadJob>();
-        private readonly ConcurrentDictionary<string, byte> _pending = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+        // the job queued or running for each key (a cancelled one still waiting for its turn in the queue is no longer here)
+        private readonly ConcurrentDictionary<string, DownloadJob> _pending = new ConcurrentDictionary<string, DownloadJob>(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, DateTime> _failed = new ConcurrentDictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
         private readonly NotificationService _notifications;
@@ -179,6 +180,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 job.Error = "Annulé avant le début.";
                 job.FinishedAt = DateTime.UtcNow;
                 _failed[key] = DateTime.UtcNow;
+                Release(job);   // it can be asked for again at once, without waiting for the queue to reach this one
                 return true;
             }
 
@@ -258,7 +260,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 return false;
             }
 
-            if (!_pending.TryAdd(job.Key, 0))
+            if (!_pending.TryAdd(job.Key, job))
             {
                 return false;
             }
@@ -326,13 +328,20 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
         }
 
+        /// <summary>Frees the key, only if it is still this job's</summary>
+        private void Release(DownloadJob job) => _pending.TryRemove(new KeyValuePair<string, DownloadJob>(job.Key, job));
+
+        /// <summary>How long a server may send nothing before the download is given up: the source's timeout, 20 seconds at least</summary>
+        private static TimeSpan SilenceOf(DownloadJob job) => TimeSpan.FromSeconds(Math.Max(20, job.Source?.TimeoutSeconds ?? 30));
+
+        private static string SilenceError(TimeSpan silence) => $"Le serveur n'envoie plus rien depuis {silence.TotalSeconds:0} s : téléchargement abandonné.";
+
         /// <summary>One download from start to end, with its state. Never leaves a job in "downloading".</summary>
         private async Task RunJobAsync(DownloadJob job, CancellationToken stoppingToken)
         {
             if (job.Status == StatusCancelled)
             {
-                _pending.TryRemove(job.Key, out _);
-                return;
+                return;   // already released (Cancel), and the same episode may have been queued again since
             }
 
             job.StartedAt = DateTime.UtcNow;
@@ -372,7 +381,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             {
                 job.Cts = null;
                 job.FinishedAt = DateTime.UtcNow;
-                _pending.TryRemove(job.Key, out _);
+                Release(job);
                 TrimFinished();
                 if (job.Status == StatusDone || job.Status == StatusFailed)
                 {
@@ -456,8 +465,37 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
         }
 
+        /// <summary>FetchAsync, given up when the server stays silent: nothing else would ever free the slot</summary>
         private async Task<bool> DownloadAsync(DownloadJob job, CancellationToken cancellationToken)
         {
+            var silence = SilenceOf(job);
+            using var watch = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            try
+            {
+                return await FetchAsync(job, watch, silence, cancellationToken);
+            }
+            catch (OperationCanceledException) when (watch.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException(SilenceError(silence));
+            }
+        }
+
+        /// <param name="watch">Armed with <paramref name="silence"/> before each wait for the server, disarmed after it (writing to a slow disk is not silence)</param>
+        private async Task<bool> FetchAsync(DownloadJob job, CancellationTokenSource watch, TimeSpan silence, CancellationToken cancellationToken)
+        {
+            async Task<T> Heard<T>(Task<T> answer)
+            {
+                var result = await answer;
+                watch.CancelAfter(Timeout.InfiniteTimeSpan);
+                return result;
+            }
+
+            CancellationToken Listen()
+            {
+                watch.CancelAfter(silence);
+                return watch.Token;
+            }
+
             // "E02 Title {prefix-id}": the number first, like the other files of the season, so the folder sorts in episode order
             var number = job.IndexNumber is int index && index > 0 ? $"E{index:D2} " : string.Empty;
             var baseName = number + SafeFileName(job.Title, job.Key) + " {" + job.Key + "}";
@@ -472,7 +510,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             client.Timeout = Timeout.InfiniteTimeSpan;
 
             // 1. Detect the format from the response headers and the first bytes
-            using var response = await client.GetAsync(job.Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var response = await Heard(client.GetAsync(job.Url, HttpCompletionOption.ResponseHeadersRead, Listen()));
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("⬇️ [DOWNLOAD] ⚠️ '{Title}': HTTP {Status} {Reason}", job.Title, (int)response.StatusCode, response.ReasonPhrase);
@@ -486,7 +524,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             var read = 0;
             while (read < head.Length)
             {
-                var n = await body.ReadAsync(head.AsMemory(read, head.Length - read), cancellationToken);
+                var n = await Heard(body.ReadAsync(head.AsMemory(read, head.Length - read), Listen()).AsTask());
                 if (n == 0)
                 {
                     break;
@@ -510,7 +548,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             {
                 if (kind == VideoKind.Hls)
                 {
-                    var variant = await PickVariantAsync(job, head, read, body, cancellationToken);
+                    var variant = await Heard(PickVariantAsync(job, head, read, body, Listen()));
                     if (variant != null)
                     {
                         job.Variant = variant;
@@ -520,7 +558,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 var target = Path.Combine(job.Folder, baseName + ".mp4");
                 job.Status = StatusConverting;
                 job.PartPath = target + ".part";
-                return await RemuxAsync(job, client, target, cancellationToken);
+                return await RemuxAsync(job, client, target, silence * 3, cancellationToken);
             }
 
             // 2. Direct file: streamed as it is
@@ -544,7 +582,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     job.BytesDone = read;
                     var buffer = new byte[1 << 16];
                     int got;
-                    while ((got = await body.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken)) > 0)
+                    while ((got = await Heard(body.ReadAsync(buffer.AsMemory(0, buffer.Length), Listen()).AsTask())) > 0)
                     {
                         await file.WriteAsync(buffer.AsMemory(0, got), cancellationToken);
                         job.BytesDone += got;
@@ -657,7 +695,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         }
 
         /// <summary>HLS/DASH → MP4 through ffmpeg. Stream copy first; if the codecs do not fit MP4, a re-encode.</summary>
-        private async Task<bool> RemuxAsync(DownloadJob job, HttpClient headersSource, string target, CancellationToken cancellationToken)
+        /// <param name="silence">Given up when the file has not changed for that long: ffmpeg itself would wait for a dead server for hours</param>
+        private async Task<bool> RemuxAsync(DownloadJob job, HttpClient headersSource, string target, TimeSpan silence, CancellationToken cancellationToken)
         {
             var ffmpeg = _mediaEncoder.EncoderPath;
             if (string.IsNullOrWhiteSpace(ffmpeg) || !File.Exists(ffmpeg))
@@ -707,7 +746,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 string error;
                 try
                 {
-                    (code, error) = await RunAsync(ffmpeg, args, cancellationToken);
+                    (code, error) = await RunAsync(ffmpeg, args, part, silence, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -725,6 +764,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 }
 
                 TryDelete(part);
+                if (code == -1 && error == "silence")
+                {
+                    throw new TimeoutException(SilenceError(silence));   // no second attempt: it would wait as long for nothing
+                }
+
                 _logger.LogWarning("⬇️ [DOWNLOAD] ⚠️ '{Title}': ffmpeg {Mode} failed (exit {Code}): {Error}", job.Title, attempt, code, Truncate(error, 500));
                 job.Error = "ffmpeg a échoué : " + (code == -1 && error == "timeout" ? "délai dépassé (6 h)." : Truncate(string.Join(" ", (error ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(2)), 300));
             }
@@ -732,7 +776,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return false;
         }
 
-        private static async Task<(int Code, string Error)> RunAsync(string exe, List<string> args, CancellationToken cancellationToken)
+        /// <summary>Runs ffmpeg. Code -1: stopped by us, after FfmpegTimeout ("timeout") or because its output no longer moves ("silence")</summary>
+        private static async Task<(int Code, string Error)> RunAsync(string exe, List<string> args, string output, TimeSpan silence, CancellationToken cancellationToken)
         {
             var info = new ProcessStartInfo(exe)
             {
@@ -755,9 +800,28 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             using var timeout = new CancellationTokenSource(FfmpegTimeout);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+            (long, DateTime) State() { var file = new FileInfo(output); return file.Exists ? (file.Length, file.LastWriteTimeUtc) : default; }
+            var last = State();
+            var moved = Stopwatch.StartNew();
             try
             {
-                await process.WaitForExitAsync(linked.Token);
+                var exit = process.WaitForExitAsync(linked.Token);
+                while (await Task.WhenAny(exit, Task.Delay(TimeSpan.FromSeconds(2), linked.Token)) != exit)
+                {
+                    linked.Token.ThrowIfCancellationRequested();
+                    if (State() is var now && now != last)
+                    {
+                        last = now;
+                        moved.Restart();
+                    }
+                    else if (moved.Elapsed > silence)
+                    {
+                        try { process.Kill(true); } catch (InvalidOperationException) { }
+                        return (-1, "silence");
+                    }
+                }
+
+                await exit;
             }
             catch (OperationCanceledException)
             {
