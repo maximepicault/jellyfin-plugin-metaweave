@@ -112,7 +112,7 @@ try {
   // ---- 5. setup guide: everything is in place in the test container, so it stays out of the way
   await open('Custom%20Metadata%20Provider', C);
   await page.waitForSelector(`${C} #sourcesList .cm-card`, { state: 'visible' });
-  await page.waitForFunction(sel => document.querySelector(sel).textContent !== '', `${C} [data-cmn-count="sources"]`);
+  await page.waitForFunction(sel => document.querySelector(sel).textContent !== '', `${C} [data-cmn-count="missing"]`);
   await page.waitForTimeout(800);
   check('setup guide: hidden once every step is done', !(await page.isVisible(`${C} #setupGuide`)));
 } catch (e) {

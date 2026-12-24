@@ -15,7 +15,7 @@
         /* The one blue of a main action (white text on it: 5:1), and centred labels whatever the button's width */
         #CustomMetadataTaxonomyPage .button-submit { background: #00779f; color: #fff; }
         #CustomMetadataTaxonomyPage .emby-button.raised { justify-content: center; text-align: center; }
-        #CustomMetadataTaxonomyPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 16px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
+        #CustomMetadataTaxonomyPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 13px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
         #CustomMetadataTaxonomyPage .cmn-tab:hover { color: #fff; }
         #CustomMetadataTaxonomyPage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
         #CustomMetadataTaxonomyPage .cmn-tab[aria-current="page"] { color: #fff; border-bottom-color: #00a4dc; }
@@ -64,6 +64,7 @@
         #CustomMetadataTaxonomyPage .tx-row-head { min-height: 36px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--tx-muted); }
         #CustomMetadataTaxonomyPage .tx-row[data-state="ignore"] .tx-name strong { text-decoration: line-through; color: var(--tx-muted); }
         #CustomMetadataTaxonomyPage .tx-check { width: 20px; height: 20px; margin: 0; cursor: pointer; }
+        #CustomMetadataTaxonomyPage input[type="checkbox"] { color-scheme: dark; accent-color: #00779f; }
         #CustomMetadataTaxonomyPage .tx-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
         #CustomMetadataTaxonomyPage .tx-name strong { overflow-wrap: anywhere; }
         #CustomMetadataTaxonomyPage .tx-badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: rgba(255, 255, 255, 0.12); vertical-align: middle; }
@@ -85,7 +86,11 @@
         #CustomMetadataTaxonomyPage .tx-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 16px; padding: 12px 16px; border: 1px solid rgba(36, 115, 74, 0.7); border-radius: 8px; background: rgba(36, 115, 74, 0.25); font-size: 14px; line-height: 1.5; }
         #CustomMetadataTaxonomyPage .tx-notice[hidden], #CustomMetadataTaxonomyPage .tx-merge[hidden] { display: none; }
         #CustomMetadataTaxonomyPage .tx-notice span { flex: 1 1 320px; }
-        #CustomMetadataTaxonomyPage .tx-dock { position: sticky; bottom: 0; z-index: 5; margin: 20px -16px 0; border-top: 1px solid var(--tx-border); background: #181818; }
+        #CustomMetadataTaxonomyPage .tx-dock { position: sticky; bottom: 0; z-index: 5; margin: 20px -0.93em 0; background: #181818; }
+        #CustomMetadataTaxonomyPage .tx-dock > * { border-top: 1px solid var(--tx-border); }
+        #CustomMetadataTaxonomyPage .tx-dock[data-idle="true"] .tx-savebar { display: none; }
+        #CustomMetadataTaxonomyPage .tx-dirty[data-dirty="saved"] { color: #7fd3a8; font-weight: 600; }
+        #CustomMetadataTaxonomyPage .tx-dirty[data-dirty="saved"] ~ .tx-actions { visibility: hidden; }
         #CustomMetadataTaxonomyPage .tx-savebar { padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
         #CustomMetadataTaxonomyPage .tx-savebar .emby-button { margin: 0; }
         #CustomMetadataTaxonomyPage .tx-dirty { flex: 1 1 auto; font-size: 14px; color: var(--tx-muted); }
@@ -159,13 +164,14 @@
         <div class="content-primary">
             <div class="tx-wrap" data-view="rules">
                 <nav class="cmn-nav" aria-label="Pages du plugin">
-                    <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Configuration <span class="cmn-count" data-cmn-count="sources"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTodo">À faire <span class="cmn-count" data-cmn-count="todo"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Sources et réglages</a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDownloads">Téléchargements <span class="cmn-count" data-cmn-count="downloads"></span></a>
-                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes <span class="cmn-count" data-cmn-count="people"></span></a>
-                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros <span class="cmn-count" data-cmn-count="intros"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes</a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros</a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
-                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy" aria-current="page">Genres et tags <span class="cmn-count" data-cmn-count="taxonomy"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy" aria-current="page">Genres et tags</a>
                 </nav>
                 <h2>Genres et tags</h2>
                 <div class="tx-views" role="group" aria-label="Vue">
@@ -323,7 +329,8 @@
             }
 
 
-            // Counters of the shared tab bar (same code in the four pages)
+            // Counters of the shared tab bar (same code in the pages). A figure is shown only when it asks for something:
+            // red = to be dealt with, orange = worth a look, grey = work in progress. Totals stay in their own page.
             function loadNavStatus() {
                 // On a phone the bar scrolls sideways: centre the current tab (again once the counters have their width)
                 var centre = function() {
@@ -335,19 +342,15 @@
                     var set = function(name, value, tone, title) {
                         var el = document.querySelector('#CustomMetadataTaxonomyPage [data-cmn-count="' + name + '"]');
                         if (!el) { return; }
-                        el.textContent = value == null ? '' : String(value);
+                        el.textContent = value ? String(value) : '';
                         el.className = 'cmn-count' + (tone ? ' cmn-' + tone : '');
-                        el.title = title || '';
+                        el.title = value ? title : '';
                     };
                     var n = function(count, one, many) { return count + ' ' + (count > 1 ? many : one); };
-                    set('sources', s.Sources, '', n(s.Sources, 'source', 'sources'));
-                    set('missing', s.MissingEpisodes, s.MissingEpisodes > 0 ? 'alert' : (s.SourceErrors > 0 ? 'warn' : ''),
-                        s.MissingEpisodes == null ? '' : n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants') + (s.SourceErrors > 0 ? ', ' + n(s.SourceErrors, 'source en erreur', 'sources en erreur') : ''));
-                    set('people', s.People, '', n(s.People, 'personne', 'personnes'));
-                    set('downloads', s.Downloads > 0 ? s.Downloads : (s.DownloadsFailed > 0 ? s.DownloadsFailed : null), s.Downloads > 0 ? '' : 'alert', s.Downloads > 0 ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : (s.DownloadsFailed > 0 ? n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec') : ''));
-                    set('intros', s.Intros || null, '', s.Intros ? n(s.Intros, 'intro', 'intros') : '');
-                    set('diagnostic', s.NotEnriched, s.NotEnriched > 0 ? 'warn' : '', s.NotEnriched == null ? '' : n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
-                    set('taxonomy', s.TaxonomyRules, '', s.TaxonomyRules == null ? '' : n(s.TaxonomyRules, 'règle', 'règles'));
+                    set('todo', s.Todo, s.TodoAlert ? 'alert' : 'warn', n(s.Todo, 'chose à faire', 'choses à faire'));
+                    set('missing', s.MissingEpisodes, 'alert', n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants'));
+                    set('downloads', s.Downloads || s.DownloadsFailed, s.Downloads ? '' : 'alert', s.Downloads ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec'));
+                    set('diagnostic', s.NotEnriched, 'warn', n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
                     centre();
                 }, function() { /* counters are a comfort: the page works without them */ });
             }
@@ -377,14 +380,18 @@
             }
             function stateOf(t) { return t.Ignored ? 'ignore' : (t.ReplaceWith !== null && t.ReplaceWith !== undefined ? 'replace' : 'keep'); }
 
-            function markDirty() {
+            var saidTimer = null;
+            // said: the rules have just been saved, the bar says so for a moment and goes away
+            function markDirty(said) {
                 dirty = JSON.stringify(rulesOf()) !== snapshot;
+                clearTimeout(saidTimer);
+                said = said === true && !dirty;
+                if (said) { saidTimer = setTimeout(markDirty, 4000); }
                 var el = qs('#txDirty');
                 var changed = terms.filter(isChanged);
-                el.textContent = !dirty ? 'Aucune modification' : (changed.length ? plural(changed.length, 'modification non enregistrée', 'modifications non enregistrées') : 'Modifications non enregistrées');
-                el.setAttribute('data-dirty', dirty ? 'true' : 'false');
-                // in the images view the save bar only shows for rules left unsaved
-                qs('.tx-dock').setAttribute('data-idle', dirty ? 'false' : 'true');
+                el.textContent = said ? 'Enregistré' : !dirty ? 'Aucune modification' : (changed.length ? plural(changed.length, 'modification non enregistrée', 'modifications non enregistrées') : 'Modifications non enregistrées');
+                el.setAttribute('data-dirty', said ? 'saved' : dirty ? 'true' : 'false');
+                qs('.tx-dock').setAttribute('data-idle', dirty || said ? 'false' : 'true');
                 // The other list may hold the changes: a dot on its pill says so
                 ['genre', 'tag'].forEach(function (k) {
                     qs('[data-kind-dot="' + k + '"]').hidden = !dirty || !changed.some(function (t) { return t.Kind === k; });
@@ -713,7 +720,7 @@
                     markSaved();
                     selected = {};
                     snapshot = JSON.stringify(rulesOf());
-                    markDirty();
+                    markDirty(true);
                     render();
                     loadNavStatus();
                     return ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Taxonomy/Impact'));

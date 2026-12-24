@@ -179,7 +179,7 @@ try {
 
   await page.click(`${T} #txSave`);
   await page.waitForSelector(`${T} #txNotice:not([hidden])`, { timeout: 15000 }).catch(async () => { console.log('NO NOTICE; dirty text =', await text(page, `${T} #txDirty`)); throw new Error('the notice did not show after saving'); });
-  check('screen: after saving, the notice says how many items still hold the old terms', /élément/.test(await text(page, `${T} #txNoticeText`)) && (await text(page, `${T} #txDirty`)) === 'Aucune modification', await text(page, `${T} #txNoticeText`));
+  check('screen: after saving, the notice says how many items still hold the old terms', /élément/.test(await text(page, `${T} #txNoticeText`)) && (await text(page, `${T} #txDirty`)) .startsWith('Enregistré'), await text(page, `${T} #txNoticeText`));
   const stored = (await api('GET', '/CustomMetadata/Taxonomy')).json;
   check('screen: the rules are stored (spelling, rename, merge, ignored tag, created term)', !!term(stored, 'genre', 'Voyage') && pick(term(stored, 'genre', 'Voyage'), 'ReplaceWith') === 'Voyages' && pick(term(stored, 'genre', 'Aventure'), 'ReplaceWith') === 'Exploration' && pick(term(stored, 'tag', 'Perso'), 'Ignored') === true);
   check('screen: after saving, a renamed term folds into the row of the term it joins', !(await page.$(row('aventure'))) && (await page.$eval(row('exploration'), e => e.textContent)).includes('Fusionné ici') && !!(await page.$(`${row('exploration')} [data-unfold]`)));
@@ -202,7 +202,6 @@ try {
   eps = await episodes();
   const a2 = eps.find(e => e.Id === itemA.Id), b2 = eps.find(e => e.Id === itemB.Id);
   check('apply from the screen: variants unified, renamed, merged, ignored tag removed', JSON.stringify([...(a2?.Genres || [])].sort()) === JSON.stringify(['Docu', 'Voyages']) && JSON.stringify([...(b2?.Genres || [])].sort()) === JSON.stringify(['Docu', 'Exploration']) && !(b2?.Tags || []).includes('Perso'), JSON.stringify([a2?.Genres, b2?.Genres, b2?.Tags]));
-  check('tab bar: the Genres et tags tab counts the rules that ignore or rename', Number(await text(page, `${T} [data-cmn-count="taxonomy"]`)) >= 4, await text(page, `${T} [data-cmn-count="taxonomy"]`));
   // A rename lands on the term that already exists, and a genre can be opened (its click finds the episodes)
   await api('PUT', '/CustomMetadata/Taxonomy', { Rules: [] });
   await setTerms(itemA.Id, ['Zorro'], []);

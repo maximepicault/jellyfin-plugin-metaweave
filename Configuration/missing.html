@@ -52,7 +52,7 @@
         /* The one blue of a main action (white text on it: 5:1), and centred labels whatever the button's width */
         #CustomMetadataMissingPage .button-submit { background: #00779f; color: #fff; }
         #CustomMetadataMissingPage .emby-button.raised { justify-content: center; text-align: center; }
-        #CustomMetadataMissingPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 16px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
+        #CustomMetadataMissingPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 13px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
         #CustomMetadataMissingPage .cmn-tab:hover { color: #fff; }
         #CustomMetadataMissingPage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
         #CustomMetadataMissingPage .cmn-tab[aria-current="page"] { color: #fff; border-bottom-color: #00a4dc; }
@@ -504,6 +504,7 @@
         #CustomMetadataMissingPage .dc-filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; margin: 6px 0 10px; }
         #CustomMetadataMissingPage .dc-filters .selectContainer { margin: 0; min-width: 150px; }
         #CustomMetadataMissingPage .dc-filters .dc-order { height: 44px; min-width: 44px; padding: 0 12px; border: 1px solid var(--me-border); border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 18px; cursor: pointer; }
+        #CustomMetadataMissingPage .dc-filters .dc-more { display: none; }
         #CustomMetadataMissingPage .dc-filters .dc-order:hover { border-color: var(--me-accent); }
         #CustomMetadataMissingPage .dc-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
         #CustomMetadataMissingPage .dc-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 6px 0 12px; border: 1px solid rgba(0, 164, 220, 0.6); border-radius: 16px; background: rgba(0, 164, 220, 0.14); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
@@ -526,19 +527,24 @@
             #CustomMetadataMissingPage #dcSummary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             #CustomMetadataMissingPage .dc-bar-actions { margin-left: 0; width: 100%; }
             #CustomMetadataMissingPage .dc-filters .selectContainer, #CustomMetadataMissingPage .dc-filters .me-search { flex: 1 1 100%; }
+            /* the search stays, the eight other choices wait behind one button; those in use are the chips below */
+            #CustomMetadataMissingPage .dc-filters .dc-more { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border: 1px solid var(--me-border); border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+            #CustomMetadataMissingPage .dc-filters .dc-more:focus-visible { outline: 2px solid var(--me-accent); outline-offset: 2px; }
+            #CustomMetadataMissingPage .dc-filters:not(.dc-open) > :not(.me-search):not(.dc-more) { display: none !important; }
         }
     </style>
     <div data-role="content">
         <div class="content-primary">
 
             <nav class="cmn-nav" aria-label="Pages du plugin">
-                <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Configuration <span class="cmn-count" data-cmn-count="sources"></span></a>
+                <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTodo">À faire <span class="cmn-count" data-cmn-count="todo"></span></a>
+                <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Sources et réglages</a>
                 <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes" aria-current="page">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
                 <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDownloads">Téléchargements <span class="cmn-count" data-cmn-count="downloads"></span></a>
-                <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes <span class="cmn-count" data-cmn-count="people"></span></a>
-                <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros <span class="cmn-count" data-cmn-count="intros"></span></a>
+                <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes</a>
+                <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros</a>
                 <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
-                <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags <span class="cmn-count" data-cmn-count="taxonomy"></span></a>
+                <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags</a>
             </nav>
             <div class="me-viewtoggle dc-modes me-hidden" id="modeSwitch" role="group" aria-label="Ce que l'écran analyse">
                 <button type="button" data-mode="series" aria-pressed="true">Séries</button>
@@ -617,6 +623,7 @@
                 <div id="dcSeriesHead"></div>
                 <div class="dc-filters" id="dcFilters">
                     <div class="inputContainer me-search"><input is="emby-input" type="search" id="dcQ" label="Rechercher" /></div>
+                    <button type="button" class="dc-more" id="dcMore" aria-expanded="false" aria-controls="dcFilters">Filtrer et trier</button>
                     <div class="selectContainer"><select is="emby-select" id="dcGroup" label="Groupe"><option value="">Tous les groupes</option></select></div>
                     <div class="selectContainer"><select is="emby-select" id="dcYearFrom" label="Sorti à partir de"><option value="">—</option></select></div>
                     <div class="selectContainer"><select is="emby-select" id="dcYearTo" label="Sorti jusqu'à"><option value="">—</option></select></div>
@@ -948,7 +955,7 @@
                         sub = plural(g.seasons.length, 'source') + (g.incomplete > 0 ? ', ' + g.incomplete + ' incomplète' + (g.incomplete > 1 ? 's' : '') : '');
                     } else {
                         var latest = latestDate(g.episodes);
-                        sub = '<div>1 source</div>' + (latest ? '<div class="me-nowrap">dernier épisode : ' + latest.toLocaleDateString() + '</div>' : '');
+                        sub = '<div>1 source</div>' + (latest ? '<div>dernier épisode : <span class="me-nowrap">' + latest.toLocaleDateString() + '</span></div>' : '');
                     }
                     lines += '<div class="me-card-sub">' + sub + '</div>';
                     if (g.errors === 1) {
@@ -1606,7 +1613,8 @@
                 }
             }, 60000);
 
-            // Counters of the shared tab bar (same code in the four pages)
+            // Counters of the shared tab bar (same code in the pages). A figure is shown only when it asks for something:
+            // red = to be dealt with, orange = worth a look, grey = work in progress. Totals stay in their own page.
             function loadNavStatus() {
                 // On a phone the bar scrolls sideways: centre the current tab (again once the counters have their width)
                 var centre = function() {
@@ -1618,19 +1626,15 @@
                     var set = function(name, value, tone, title) {
                         var el = document.querySelector('#CustomMetadataMissingPage [data-cmn-count="' + name + '"]');
                         if (!el) { return; }
-                        el.textContent = value == null ? '' : String(value);
+                        el.textContent = value ? String(value) : '';
                         el.className = 'cmn-count' + (tone ? ' cmn-' + tone : '');
-                        el.title = title || '';
+                        el.title = value ? title : '';
                     };
                     var n = function(count, one, many) { return count + ' ' + (count > 1 ? many : one); };
-                    set('sources', s.Sources, '', n(s.Sources, 'source', 'sources'));
-                    set('missing', s.MissingEpisodes, s.MissingEpisodes > 0 ? 'alert' : (s.SourceErrors > 0 ? 'warn' : ''),
-                        s.MissingEpisodes == null ? '' : n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants') + (s.SourceErrors > 0 ? ', ' + n(s.SourceErrors, 'source en erreur', 'sources en erreur') : ''));
-                    set('people', s.People, '', n(s.People, 'personne', 'personnes'));
-                    set('downloads', s.Downloads > 0 ? s.Downloads : (s.DownloadsFailed > 0 ? s.DownloadsFailed : null), s.Downloads > 0 ? '' : 'alert', s.Downloads > 0 ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : (s.DownloadsFailed > 0 ? n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec') : ''));
-                    set('intros', s.Intros || null, '', s.Intros ? n(s.Intros, 'intro', 'intros') : '');
-                    set('diagnostic', s.NotEnriched, s.NotEnriched > 0 ? 'warn' : '', s.NotEnriched == null ? '' : n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
-                    set('taxonomy', s.TaxonomyRules, '', s.TaxonomyRules == null ? '' : n(s.TaxonomyRules, 'règle', 'règles'));
+                    set('todo', s.Todo, s.TodoAlert ? 'alert' : 'warn', n(s.Todo, 'chose à faire', 'choses à faire'));
+                    set('missing', s.MissingEpisodes, 'alert', n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants'));
+                    set('downloads', s.Downloads || s.DownloadsFailed, s.Downloads ? '' : 'alert', s.Downloads ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec'));
+                    set('diagnostic', s.NotEnriched, 'warn', n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
                     centre();
                 }, function() { /* counters are a comfort: the page works without them */ });
             }
@@ -1845,10 +1849,21 @@
                 if (entries && state.tag) { chips.push(['tag', 'Tag : ' + state.tag]); }
                 if (state.yearFrom || state.yearTo) { chips.push(['year', state.yearFrom && state.yearTo ? (state.yearFrom === state.yearTo ? 'Sorti en ' + state.yearFrom : 'Sorti de ' + state.yearFrom + ' à ' + state.yearTo) : (state.yearFrom ? 'Sorti à partir de ' + state.yearFrom : 'Sorti jusqu\'en ' + state.yearTo)]); }
                 if (state.q) { chips.push(['q', 'Recherche : ' + state.q]); }
+                // the search has its own field: not counted
+                filtersOn = chips.filter(function (c) { return c[0] !== 'q'; }).length;
+                showMore();
                 $('#dcChips').innerHTML = chips.map(function (c) { return '<button type="button" class="dc-chip" data-clear="' + c[0] + '" aria-label="Retirer le filtre ' + esc(c[1]) + '">' + esc(c[1]) + '<i aria-hidden="true">×</i></button>'; }).join('');
 
                 if (entries) { renderEntries(d, chips.length); } else { renderSeriesCards(d, chips.length); }
                 renderPager(d);
+            }
+
+            // Phone: « Filtrer et trier (2) » opens the other choices
+            var filtersOn = 0;
+            function showMore() {
+                var open = $('#dcFilters').classList.contains('dc-open');
+                $('#dcMore').textContent = open ? 'Masquer les filtres' : 'Filtrer et trier' + (filtersOn ? ' (' + filtersOn + ')' : '');
+                $('#dcMore').setAttribute('aria-expanded', open ? 'true' : 'false');
             }
 
             function renderCrumbs(d, entries) {
@@ -2009,6 +2024,7 @@
             $('#dcYearTo').addEventListener('change', function (e) { var v = e.target.value; change({ yearTo: v, yearFrom: v && state.yearFrom && state.yearFrom > v ? v : state.yearFrom }); });
             $('#dcSort').addEventListener('change', function (e) { change({ sort: e.target.value }); });
             $('#dcOrder').addEventListener('click', function () { change({ desc: !state.desc }); });
+            $('#dcMore').addEventListener('click', function () { $('#dcFilters').classList.toggle('dc-open'); showMore(); });
             $('#dcQ').addEventListener('input', function (e) { var value = e.target.value; clearTimeout(timer); timer = setTimeout(function () { change({ q: value.trim() }); }, 250); });
             $('#dcView').addEventListener('click', function (e) {
                 var b = e.target.closest('[data-view]');

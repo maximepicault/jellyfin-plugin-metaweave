@@ -11,7 +11,7 @@
         #CustomMetadataDownloadsPage [data-role="content"] { overflow: visible; }
         #CustomMetadataDownloadsPage .dl-wrap { container-type: inline-size; max-width: 1340px; }
         #CustomMetadataDownloadsPage .cmn-nav { position: relative; display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
-        #CustomMetadataDownloadsPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 16px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
+        #CustomMetadataDownloadsPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 13px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
         #CustomMetadataDownloadsPage .cmn-tab:hover { color: #fff; }
         #CustomMetadataDownloadsPage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
         #CustomMetadataDownloadsPage .cmn-tab[aria-current="page"] { color: #fff; border-bottom-color: #00a4dc; }
@@ -70,16 +70,17 @@
         <div class="content-primary">
             <div class="dl-wrap">
                 <nav class="cmn-nav" aria-label="Pages du plugin">
-                    <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Configuration <span class="cmn-count" data-cmn-count="sources"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTodo">À faire <span class="cmn-count" data-cmn-count="todo"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Sources et réglages</a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDownloads" aria-current="page">Téléchargements <span class="cmn-count" data-cmn-count="downloads"></span></a>
-                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes <span class="cmn-count" data-cmn-count="people"></span></a>
-                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros <span class="cmn-count" data-cmn-count="intros"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes</a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros</a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
-                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags <span class="cmn-count" data-cmn-count="taxonomy"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags</a>
                 </nav>
                 <h2>Téléchargements</h2>
-                <p class="dl-lead">Suivi du téléchargement automatique des vidéos des épisodes manquants : ce qui est en cours, ce qui attend, ce qui est terminé et ce qui a échoué. Les fichiers sont téléchargés en arrière-plan, un par un ou plusieurs à la fois selon le réglage « Téléchargements simultanés » de la configuration.</p>
+                <p class="dl-lead">Suivi du téléchargement automatique des vidéos des épisodes manquants : ce qui est en cours, ce qui attend, ce qui est terminé et ce qui a échoué. Les fichiers sont téléchargés en arrière-plan, un par un ou plusieurs à la fois selon le réglage « Téléchargements simultanés » (Sources et réglages → Réglages → Épisodes manquants).</p>
                 <div class="dl-tiles" id="dlTiles"></div>
                 <div class="dl-bar">
                     <span class="dl-live" id="dlLive" role="status" aria-live="polite"></span>
@@ -98,7 +99,8 @@
             var LABELS = { queued: 'En attente', downloading: 'Téléchargement', converting: 'Conversion', done: 'Terminé', failed: 'Échec', cancelled: 'Annulé' };
             var KINDS = { Mp4: 'MP4', Webm: 'WebM', Matroska: 'MKV', Hls: 'flux HLS', Dash: 'flux DASH' };
 
-            // Counters of the shared tab bar (same code in the pages)
+            // Counters of the shared tab bar (same code in the pages). A figure is shown only when it asks for something:
+            // red = to be dealt with, orange = worth a look, grey = work in progress. Totals stay in their own page.
             function loadNavStatus() {
                 // On a phone the bar scrolls sideways: centre the current tab (again once the counters have their width)
                 var centre = function() {
@@ -110,19 +112,15 @@
                     var set = function(name, value, tone, title) {
                         var el = document.querySelector('#CustomMetadataDownloadsPage [data-cmn-count="' + name + '"]');
                         if (!el) { return; }
-                        el.textContent = value == null ? '' : String(value);
+                        el.textContent = value ? String(value) : '';
                         el.className = 'cmn-count' + (tone ? ' cmn-' + tone : '');
-                        el.title = title || '';
+                        el.title = value ? title : '';
                     };
                     var n = function(count, one, many) { return count + ' ' + (count > 1 ? many : one); };
-                    set('sources', s.Sources, '', n(s.Sources, 'source', 'sources'));
-                    set('missing', s.MissingEpisodes, s.MissingEpisodes > 0 ? 'alert' : (s.SourceErrors > 0 ? 'warn' : ''),
-                        s.MissingEpisodes == null ? '' : n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants') + (s.SourceErrors > 0 ? ', ' + n(s.SourceErrors, 'source en erreur', 'sources en erreur') : ''));
-                    set('people', s.People, '', n(s.People, 'personne', 'personnes'));
-                    set('downloads', s.Downloads > 0 ? s.Downloads : (s.DownloadsFailed > 0 ? s.DownloadsFailed : null), s.Downloads > 0 ? '' : 'alert', s.Downloads > 0 ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : (s.DownloadsFailed > 0 ? n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec') : ''));
-                    set('intros', s.Intros || null, '', s.Intros ? n(s.Intros, 'intro', 'intros') : '');
-                    set('diagnostic', s.NotEnriched, s.NotEnriched > 0 ? 'warn' : '', s.NotEnriched == null ? '' : n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
-                    set('taxonomy', s.TaxonomyRules, '', s.TaxonomyRules == null ? '' : n(s.TaxonomyRules, 'règle', 'règles'));
+                    set('todo', s.Todo, s.TodoAlert ? 'alert' : 'warn', n(s.Todo, 'chose à faire', 'choses à faire'));
+                    set('missing', s.MissingEpisodes, 'alert', n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants'));
+                    set('downloads', s.Downloads || s.DownloadsFailed, s.Downloads ? '' : 'alert', s.Downloads ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec'));
+                    set('diagnostic', s.NotEnriched, 'warn', n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
                     centre();
                 }, function() { /* counters are a comfort: the page works without them */ });
             }

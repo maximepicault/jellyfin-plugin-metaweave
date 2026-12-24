@@ -79,7 +79,7 @@ try {
   await shot('01-empty-1440');
 
   console.log('Add a clip by cutting an episode');
-  await $('.in-head [data-add]').click();
+  await $('[data-add]:visible').first().click();
   await $('#inSearch').fill('Intro T');
   await $('[data-series][data-name="Intro Test"]').click();
   await $('#inEpisode option', ).first().waitFor({ state: 'attached' });
@@ -129,7 +129,6 @@ try {
   check('E04 (AC-3) found at 0:20', /0:(19,9|20,0)\d → 0:4(3,9|4,0)\d/.test(await rowText(e4.Id)), await rowText(e4.Id));
   check('one absent episode', (await $('[data-rows] .in-state:has-text("Absente")').count()) >= 1);
   check('the reference clip plays (ApiKey accepted)', !!(await until(async () => video('[data-clipbox]', v => v.readyState >= 1 && Math.abs(v.duration - 24) < 0.2), 20000)));
-  check('the tab counts the intro', !!(await until(async () => (await text('[data-cmn-count="intros"]')) === '1', 10000)));
   check('one series: its block is open', (await $('[data-toggle]').count()) === 1 && (await $('[data-toggle]').getAttribute('aria-expanded')) === 'true');
   await shot('03-detail-1440', true);
 
@@ -178,7 +177,7 @@ try {
   console.log('A studio logo, then the series that use it');
   await $('[data-back]').click();
   await $('.in-card').first().waitFor();
-  await $('.in-head [data-add]').click();
+  await $('[data-add]:visible').first().click();
   await $('[data-series][data-name="Intro Test Bis"]').click();
   await ready('[data-pane="cut"]');
   await $('#inName').fill('Studio Test');
@@ -548,7 +547,7 @@ try {
   check('delete removes it', !!(await until(async () => (await $('.in-card').count()) === 2)) && (await intros()).length === 2);
 
   console.log('Leaving the page');
-  await $('.in-head [data-add]').click();
+  await $('[data-add]:visible').first().click();
   await $('[data-series][data-name="Intro Test"]').click();
   await ready('[data-pane="cut"]');
   await page.click(`${P} .cmn-tab:has-text("Diagnostic")`);

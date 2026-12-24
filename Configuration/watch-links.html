@@ -13,7 +13,7 @@
         /* The one blue of a main action (white text on it: 5:1), and centred labels whatever the button's width */
         #CustomMetadataWatchLinksPage .button-submit { background: #00779f; color: #fff; }
         #CustomMetadataWatchLinksPage .emby-button.raised { justify-content: center; text-align: center; }
-        #CustomMetadataWatchLinksPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 16px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
+        #CustomMetadataWatchLinksPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 13px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
         #CustomMetadataWatchLinksPage .cmn-tab:hover { color: #fff; }
         #CustomMetadataWatchLinksPage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
         #CustomMetadataWatchLinksPage .cmn-tab[aria-current="page"] { color: #fff; border-bottom-color: #00a4dc; }
@@ -75,13 +75,14 @@
         <div class="content-primary">
             <div class="wl-wrap">
                 <nav class="cmn-nav" aria-label="Pages du plugin">
-                    <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Configuration <span class="cmn-count" data-cmn-count="sources"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTodo">À faire <span class="cmn-count" data-cmn-count="todo"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Sources et réglages</a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDownloads">Téléchargements <span class="cmn-count" data-cmn-count="downloads"></span></a>
-                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes <span class="cmn-count" data-cmn-count="people"></span></a>
-                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros <span class="cmn-count" data-cmn-count="intros"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes</a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros</a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic" aria-current="page">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
-                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags <span class="cmn-count" data-cmn-count="taxonomy"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags</a>
                 </nav>
                 <a class="wl-back" href="#/configurationpage?name=CustomMetadataDiagnostic">← Diagnostic</a>
                 <div class="wl-head">
@@ -121,7 +122,8 @@
             var qs = function (selector) { return page.querySelector(selector); };
             var user = null, total = 0, lost = [], current = null, asked = 0, typing = null, latest = null, busy = false, toastTimer = null;
 
-            // Counters of the shared tab bar (same code in the four pages)
+            // Counters of the shared tab bar (same code in the pages). A figure is shown only when it asks for something:
+            // red = to be dealt with, orange = worth a look, grey = work in progress. Totals stay in their own page.
             function loadNavStatus() {
                 // On a phone the bar scrolls sideways: centre the current tab (again once the counters have their width)
                 var centre = function() {
@@ -133,19 +135,15 @@
                     var set = function(name, value, tone, title) {
                         var el = document.querySelector('#CustomMetadataWatchLinksPage [data-cmn-count="' + name + '"]');
                         if (!el) { return; }
-                        el.textContent = value == null ? '' : String(value);
+                        el.textContent = value ? String(value) : '';
                         el.className = 'cmn-count' + (tone ? ' cmn-' + tone : '');
-                        el.title = title || '';
+                        el.title = value ? title : '';
                     };
                     var n = function(count, one, many) { return count + ' ' + (count > 1 ? many : one); };
-                    set('sources', s.Sources, '', n(s.Sources, 'source', 'sources'));
-                    set('missing', s.MissingEpisodes, s.MissingEpisodes > 0 ? 'alert' : (s.SourceErrors > 0 ? 'warn' : ''),
-                        s.MissingEpisodes == null ? '' : n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants') + (s.SourceErrors > 0 ? ', ' + n(s.SourceErrors, 'source en erreur', 'sources en erreur') : ''));
-                    set('people', s.People, '', n(s.People, 'personne', 'personnes'));
-                    set('downloads', s.Downloads > 0 ? s.Downloads : (s.DownloadsFailed > 0 ? s.DownloadsFailed : null), s.Downloads > 0 ? '' : 'alert', s.Downloads > 0 ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : (s.DownloadsFailed > 0 ? n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec') : ''));
-                    set('intros', s.Intros || null, '', s.Intros ? n(s.Intros, 'intro', 'intros') : '');
-                    set('diagnostic', s.NotEnriched, s.NotEnriched > 0 ? 'warn' : '', s.NotEnriched == null ? '' : n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
-                    set('taxonomy', s.TaxonomyRules, '', s.TaxonomyRules == null ? '' : n(s.TaxonomyRules, 'règle', 'règles'));
+                    set('todo', s.Todo, s.TodoAlert ? 'alert' : 'warn', n(s.Todo, 'chose à faire', 'choses à faire'));
+                    set('missing', s.MissingEpisodes, 'alert', n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants'));
+                    set('downloads', s.Downloads || s.DownloadsFailed, s.Downloads ? '' : 'alert', s.Downloads ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec'));
+                    set('diagnostic', s.NotEnriched, 'warn', n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
                     centre();
                 }, function() { /* counters are a comfort: the page works without them */ });
             }
