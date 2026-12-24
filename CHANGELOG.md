@@ -20,6 +20,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 - **Settings one section at a time**, from a menu that shows the state of each: metadata, missing episodes, theme, notifications, cache, backup, former configuration. What depends on a switched-off setting is greyed, and changes can be undone before saving.
 - **People as a gallery of round faces**, as Jellyfin shows them, with the entry beside it in four tabs and filters for those without a photo or entered twice. The photo is framed once for its two uses: round in the casts, tall on the person's page; « Carrée » remains for tight or wide pictures.
 - **Same tab bar and same save bar on every page**: a number on a tab now always means something waits for you, and the save bar only shows while there is something to save. On phones, the catalogue's filters are folded behind one button.
+- Theme: faces keep the top of the photo everywhere, as in the casts.
 - **Diagnostic page in four tabs** (« Éléments non enrichis », « Fiches incomplètes », « Anciens « vu » à relier », « Vérifier un élément »), each with its count: no more scrolling past a long list. The page opens again on the last tab used.
 - **« Mon année » is filled with your own pictures**: a wall of posters behind the hours, each month's bar shows what was watched the most, genres are picture tiles, the first series and the faces are larger. The wall comes alive: posters fall in place while the hours count up, then slide along slowly; « Arrêter » stops it, and it stays still when the device asks for less motion.
 - **Fix: « Mon année » left out part of the hours** of a series spread over several folders that Jellyfin merges into one.
@@ -33,7 +34,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 - Theme: administrators get a « Modifier dans le plugin » button on the page of an element of one of their sources.
 - Settings: leaving the page with unsaved changes asks first. A source alone on its prefix shows its card and its refresh choices side by side. Main buttons share one blue, readable with white text.
 - Fix, on phones: tapping a person in « Personnes » seemed to do nothing, because the sheet opened below the screen; the Diagnostic counters pushed the list off the screen; the date of the last episode was cut in « Épisodes manquants ».
-- Fix: small layout defects of the configuration pages (a stray arrow in Réglages, pages one pixel too wide, gaps under check boxes).
+- Fix: small layout defects of the configuration pages (a stray arrow in Réglages, pages one pixel too wide, gaps under check boxes) and of the theme's library screens (a stray dot, underlined titles on posters without a picture).
 - Fix: columns of the Diagnostic list were not aligned from one row to the next.
 - Fix: on phones, links of the theme's detail pages were too small to touch, and the length of a missing episode was unreadable.
 - Genre and tag pictures can also be an episode thumbnail: the side panel of the « Images » view has two tabs, « Fonds » and « Épisodes » (the episodes carrying the genre or tag; those of its series when no episode does; the search stays within them).
