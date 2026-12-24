@@ -403,11 +403,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         /// Fetches the images from the API (with cache)
         /// VERSION MULTI-SOURCE
         /// </summary>
+        /// <param name="unanswered">Called when a source could not be read: the list is then incomplete, and what it lacks must not be taken as removed</param>
         public async Task<List<ImageInfo>> GetImagesAsync(
             string itemId, 
             string itemType, 
             SourceConfiguration source,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Action unanswered = null)
         {
             // A dump source that must not give images to Jellyfin: its image fields only feed the coverage screen's previews
             if (source != null && source.IsDump && source.Dump != null && !source.Dump.UseImages)
@@ -416,6 +418,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             }
 
             var api = await GetApiImagesAsync(itemId, itemType, source, cancellationToken);
+            if (api == null)
+            {
+                unanswered?.Invoke();
+                api = new List<ImageInfo>();
+            }
 
             // The images of a local override come first (the first of each type is the one Jellyfin selects)
             var local = LocalOverride(itemId, itemType, source);
@@ -425,7 +432,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             }
 
             var own = await FetchImagesFromApiAsync(local.Value.Node.Id, itemType, local.Value.Source, cancellationToken);
-            return own.Concat(api ?? new List<ImageInfo>()).ToList();
+            if (own == null)
+            {
+                unanswered?.Invoke();
+                return api;
+            }
+
+            return own.Concat(api).ToList();
         }
 
         private async Task<List<ImageInfo>> GetApiImagesAsync(
@@ -437,7 +450,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             if (source == null)
             {
                 _logger.LogError("🖼️ [IMAGE FETCH] ❌ Source is NULL! Cannot fetch images.");
-                return new List<ImageInfo>();
+                return null;
             }
             
             _logger.LogDebug("🖼️ [IMAGE FETCH] Using source '{SourceName}' (prefix: {Prefix})", source.Name, source.Prefix);
@@ -457,7 +470,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         }
 
         /// <summary>
-        /// MULTI-SOURCE VERSION: fetches the images from the API using a specific source
+        /// MULTI-SOURCE VERSION: fetches the images from the API using a specific source.
+        /// Null when the source could not be read, which is not the same as "no image": null is never cached, and a refresh
+        /// removes nothing on the strength of it. A 404 of an API counts as unread too (a proxy in front of a stopped API
+        /// answers that); only a local source, read from the plugin's own files, can say that the element is gone.
         /// </summary>
         private async Task<List<ImageInfo>> FetchImagesFromApiAsync(
             string itemId,
@@ -470,7 +486,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 if (source == null)
                 {
                     _logger.LogError("🖼️ [IMAGE FETCH] ❌ Source is NULL!");
-                    return new List<ImageInfo>();
+                    return null;
                 }
                 
                 // URL validation
@@ -478,7 +494,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 {
                     _logger.LogWarning("🖼️ [IMAGE FETCH] ⚠️ No valid API URL configured for source '{SourceName}'!", source.Name ?? "(unnamed)");
                     _logger.LogWarning("🖼️ [IMAGE FETCH] ⚠️ Current URL: '{Url}' - Please configure a real API URL in the plugin settings.", source.BaseUrl ?? "(null)");
-                    return new List<ImageInfo>();
+                    return null;
                 }
                 
                 _logger.LogInformation("🖼️ [IMAGE FETCH] Starting for itemType='{ItemType}', itemId='{ItemId}'", itemType, itemId);
@@ -521,7 +537,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                             itemId, itemType, fetch.Error, fetch.Attempts);
                     }
 
-                    return new List<ImageInfo>();
+                    return source.IsLocal && IsUnknownElement(fetch.StatusCode) ? new List<ImageInfo>() : null;
                 }
 
                 var content = fetch.Content;
@@ -533,7 +549,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             catch (Exception ex)
             {
                 _logger.LogError(ex, "🖼️ [IMAGE FETCH] ❌ Error fetching images for item {ItemId} of type {ItemType}", itemId, itemType);
-                return new List<ImageInfo>();
+                return null;
             }
         }
 

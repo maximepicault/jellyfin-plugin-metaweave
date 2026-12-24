@@ -534,11 +534,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 var tag = TagsOf(item).FirstOrDefault();
                 var source = tag == null ? null : _resolver.GetSourceByPrefix(_resolver.ExtractPrefixFromId(tag), IsAlbum(item) ? SourceContent.Albums : SourceContent.Video);
                 var kind = item is Series ? "series" : (item is Season ? "season" : (IsAlbum(item) ? "album" : "episode"));
-                var offered = source == null ? null : await _api.GetImagesAsync(_resolver.ExtractIdWithoutPrefix(tag), kind, source, CancellationToken.None);
-                var images = offered ?? new List<ImageInfo>();
+                var unreadable = source == null;   // then nothing is cleaned up: the source may only be down
+                var images = source == null
+                    ? new List<ImageInfo>()
+                    : await _api.GetImagesAsync(_resolver.ExtractIdWithoutPrefix(tag), kind, source, CancellationToken.None, () => unreadable = true);
                 var changed = new List<string>();
                 var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // SHA-256 of every image applied (or already there) now
-                var unreadable = offered == null;                                       // then nothing is cleaned up: the source may only be down
 
                 async Task<(byte[] Data, string Mime)> Fetch(string url, bool landscape)
                 {
@@ -665,7 +666,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                             && !path.StartsWith(item.GetInternalMetadataPath(), StringComparison.OrdinalIgnoreCase)));
                     }
 
-                    var extra = backdrops.Count >= 2 ? item.GetImages(ImageType.Backdrop).Skip(backdrops.Count).ToList() : new List<ItemImageInfo>();
+                    var extra = !unreadable && backdrops.Count >= 2 ? item.GetImages(ImageType.Backdrop).Skip(backdrops.Count).ToList() : new List<ItemImageInfo>();
                     if (extra.Count > 0)
                     {
                         item.RemoveImages(extra);
