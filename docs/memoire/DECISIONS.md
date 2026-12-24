@@ -1,10 +1,11 @@
 # Index
+D063 | active | Studios: one directory for all the sources (names, logos, codes linked per prefix); a source is a studio, gives one, or writes none, a setting of the prefix; names are settled at every save of an element, not by the provider alone; page « Studios », same gestures as « Personnes », ninth tab (amends the tab bar of D057) | dépend de D056 ; dépend de D057 ; dépend de D058 ; dépend de D059 ; dépend de D061 ; motivée par P080 ; motivée par P081 ; motivée par P082
 D062 | active | The API key and private headers stay with the source's host through redirects and out of the log; a store follows its file, and a list cut at the page limit is an error, not a short list (extends and amends D059) | dépend de D059 ; dépend de D051 ; dépend de D030
 D061 | active | On the People page the card of a person takes the right half of the screen (`min(50%, 860px)`), and an address or an identifier never shares its line with what would cut it (amends the display part of D058) | dépend de D058 ; motivée par P078 ; motivée par P079
 D060 | active | Dates given by an API are UTC, whatever the server's time zone; only an ambiguous one (« 03/04/2024 ») depends on a language, Jellyfin's display language, never `CultureInfo.CurrentCulture` | —
 D059 | active | What could not be read is never taken as empty: a failed image answer, an unreadable `people.json`, an unmounted disk or a dump that is down removes nothing and is not saved over; the API key and private headers stay with the source's own host for the preview videos (amended by D062: also through the redirects of the metadata calls; `album-cast.json` and cut episode lists follow the same rule) | dépend de D049
 D058 | active | The People page is a gallery of round faces with the entry beside it; a photo is framed once (2:3, circle at its top) for Jellyfin's round and tall displays, and every round face keeps the top of the photo (amended by D061: the card takes half of the screen) | dépend de D007 ; motivée par P077
-D057 | active | A page « À faire », first tab, lists what waits for the user, read from what the services already know; a number on a tab always means something waits (four tabs out of eight have one) | —
+D057 | active | A page « À faire », first tab, lists what waits for the user, read from what the services already know; a number on a tab always means something waits (four tabs out of eight have one; amended by D063: nine tabs, five can have one) | —
 D056 | active | A source is one prefix shown as one block with its connectors inside, folded to one line each beyond 5 sources; the settings are shown one section at a time | dépend de D002 ; motivée par P076
 D055 | active | Watched states are kept under the files' tags, or their content (`MediaPrints`), in `watch-marks/{userId}.json` and put back after a rename, through Jellyfin's user data manager, never in its database; a task started by hand repairs the ones lost earlier | dépend de D005
 D054 | active | « Mon année » is displayed as a wall of posters (variant A « Mur d'affiches »): the page's pictures come from what was watched (amends the display part of D052) | dépend de D053 ; motivée par P074 ; motivée par P075
@@ -63,6 +64,27 @@ D002 | active | Multi-source configuration keyed by tag prefix; legacy single-so
 D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, ExcludeAssets=runtime) | remplacée par D026
 
 # Détail
+
+## D063 — Studios: one directory for all the sources, settled at every save
+- Date : 2026-12-24 (585d41d)
+- Contexte : maintainer's request: an API can be a studio of its own, or give the studio of each element; screens are needed to manage the studios, their details, their codes and their logos.
+- Décision (how it works: `docs/architecture/studios.md`, not repeated here) :
+  1. One directory common to all the sources: names and other names hold for every source, a code is a link (prefix + value). A name or a code leads to one studio only.
+  2. The setting « Studio » belongs to the PREFIX, a source being a prefix (D056), so it is copied on all its connectors. Three modes: `Is` (the source is a studio), empty (it gives the studio), `None` (the plugin writes none, Jellyfin's stay).
+  3. A value linked to nothing is written as it came and waits under « À relier »: nothing is lost meanwhile.
+  4. Names are settled at EVERY save of an element (`ItemAdded` / `ItemUpdated`), not by the provider alone: a Jellyfin refresh merges studios, so the former name would stay next to the new one. An element locked in Jellyfin is never touched, nor counted as to be updated.
+  5. Page « Studios »: variant A « Galerie et fiche », chosen by the maintainer on a mockup (`theme/previews/studios-poc.html`, untracked) to keep matching what was done for people (D058, D061).
+- Alternatives écartées : variant B « Par source » → P080 ; variant C « Une page par studio » → P081 ; Jellyfin's stored identifier alone to find the source of an element → P082 ; the provider alone to write the names → point 4.
+- Conséquences :
+  - Jellyfin keeps no `custom` identifier for a tagged episode that has a file: whatever looks for the source of an element reads the tag of its own file or folder name first, the stored identifier second.
+  - A refresh with « replace metadata » erases the studios when the provider returns none: with `None` the providers return those Jellyfin has (`KnownMetadata.Studios`).
+  - jellyfin-web's `#/details?id=<studio>` shows the picture, the logo, the text and the year; a click on the studio of an element opens `#/list?studioId=…`, a plain list. Hence the link « Voir sa page » on the sheet.
+  - `studios.json` follows D059 (unreadable: nothing is written over it) and D062 (read again when the file is replaced).
+  - Amends D057: nine tabs, five of which can have a number. Tab padding 10 px instead of 13 and no gap between tabs; it fits at 1440 px with four numbers, a tenth tab would not.
+- Liens : dépend de D056 ; dépend de D057 ; dépend de D058 ; dépend de D059 ; dépend de D061 ; motivée par P080 ; motivée par P081 ; motivée par P082
+- Code : Services/StudioStore.cs (`RuleOf`, `Match`, `Resolve`, `Settle`), Services/StudioService.cs (`SettleAsync`, `TagsFor`, `ReadLibrary`, `WriteStudioAsync`), Services/StudioTile.cs, Api/StudiosController.cs, Providers/StudioUrlProvider.cs, Services/KnownMetadata.cs (`Studios`), Configuration/SourceConfiguration.cs (`StudioMode`, `StudioId`, `StudioKeepOwn`, `StudioFallbackId`, `StudioEndpoint`), Configuration/studios.html, Configuration/config.html (section `studio`: `fillStudioFields`, `readStudioFields`, `shareStudioRule`); docs/architecture/studios.md; tools/ui-test/studios-real.mjs
+- À réévaluer si : jellyfin-web opens the real page of a studio from an element; Jellyfin stops merging studios on a refresh; Jellyfin keeps the identifier on episodes; a tenth tab is asked for.
+- Fiabilité : [vérifié: read in the working copy, 2026-12-24] the anchors, the three modes, the settling on the two events, the locked elements left alone, the order tag then identifier, nine tabs with this padding and no gap in the ten pages. [vérifié: reported by the main agent, 12.4 bench] the three traps of Jellyfin, the width at 1440 px, `studios-real` 73/73, and eleven regression scripts without a failure (list in 585d41d). `discover-real`, `index-real` (theme) and the photo scripts were not run again. Not reported: whether the maintainer confirmed points 1 to 4. Not verified: real server, Firefox/Safari, TV.
 
 ## D062 — The key stays with its host, a store follows its file, a cut list is an error
 - Date : 2026-12-24 (commits 467c558, d5129e4, 8a7c199, 267b9a7)
@@ -132,6 +154,7 @@ D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, Exc
 - Conséquences : never put a mere total on a tab. The configuration page must stay FIRST in `Plugin.GetPages()`: jellyfin-web opens the first page flagged for the main menu as the plugin's settings, so « À faire » is declared last although it is the first tab. The tab bar is copied in nine pages, to change together. The counter of `Status` never calls a source and never waits for a library scan: until the library has been read since the server started it is null (no number), and that read runs in the background. The date of the last backup is only known from its download (`last-backup.txt`, not in the backup itself).
 - Liens : —
 - Code : Services/TodoService.cs (`Get`, `KnownLines`); Api/DiagnosticController.cs (`Todo`, `Status`); Services/BackupService.cs (`LastDownload`, `NoteDownload`); Services/AutoRefreshService.cs (`LastRun`); Configuration/todo.html; Plugin.cs (`GetPages`); docs/architecture/ui-pages.md
+- Amendement (2026-12-24, D063) : the ninth tab came, « Studios », with a number of its own (values to link); the bar is now copied in ten pages. See D063 for what made it fit.
 - À réévaluer si : a ninth tab is needed (the eight just fit at 1440 px) [supposé: condition proposed by the assistant].
 - Fiabilité : [vérifié: read in the code] the anchors, the page order, the four counters in the nine pages. [vérifié: reported by the main agent, 12.4 bench] `diagnostic-real` 54/54, `taxonomy-real` 37/37, `downloads-real` 16/16, `config-menu-real` 5/5. Not verified: real server, Firefox/Safari, TV.
 
