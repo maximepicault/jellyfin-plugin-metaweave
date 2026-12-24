@@ -1,4 +1,7 @@
 # Index
+D058 | active | The People page is a gallery of round faces with the entry beside it; a photo is framed once (2:3, circle at its top) for Jellyfin's round and tall displays, and every round face keeps the top of the photo | dépend de D007 ; motivée par P077
+D057 | active | A page « À faire », first tab, lists what waits for the user, read from what the services already know; a number on a tab always means something waits (four tabs out of eight have one) | —
+D056 | active | A source is one prefix shown as one block with its connectors inside, folded to one line each beyond 5 sources; the settings are shown one section at a time | dépend de D002 ; motivée par P076
 D055 | active | Watched states are kept under the files' tags, or their content (`MediaPrints`), in `watch-marks/{userId}.json` and put back after a rename, through Jellyfin's user data manager, never in its database; a task started by hand repairs the ones lost earlier | dépend de D005
 D054 | active | « Mon année » is displayed as a wall of posters (variant A « Mur d'affiches »): the page's pictures come from what was watched (amends the display part of D052) | dépend de D053 ; motivée par P074 ; motivée par P075
 D053 | active | The years in review are kept on the server: per user and year, the watched items themselves, not the computed figures; the current year follows Jellyfin, a past year only grows (amends D052's known limit) | dépend de D052 ; dépend de D005 ; dépend de D051
@@ -56,6 +59,40 @@ D002 | active | Multi-source configuration keyed by tag prefix; legacy single-so
 D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, ExcludeAssets=runtime) | remplacée par D026
 
 # Détail
+
+## D058 — People as a gallery of round faces, one framing per photo
+- Date : 2026-12-24 (committed in 9a0875f, theme faces in fa3ae13)
+- Contexte : same audit of the screens as D056. The maintainer pointed out that Jellyfin always shows people round, except on the person's own screen, and that the picture is not square there either.
+- Décision (maintainer, on the mockup) : gallery of round faces with the entry beside it in four tabs (Fiche, Images, Réseaux, Sources), filters « Sans photo » and « En double », a merge offered on the entry when another one has the same name. One 2:3 framing with the circle drawn at its top and two previews (round, person's page). « Carrée » stays for tight or wide photos, picked by itself when height / width < 1.25. In the plugin and the theme, a round face keeps the TOP of the photo (`object-position: center top`).
+- Alternatives écartées : square portraits in the gallery and the cropper (P077) → no Jellyfin display is square.
+- Conséquences : any new round face, plugin or theme, must keep the top of the photo, else it differs from the circle drawn in the cropper.
+- Liens : dépend de D007 ; motivée par P077
+- Code : Configuration/people.html (`openCropper`, `showCropper`, `twinOf`, `mergeBlock`, `renderDetail`, `FILTERS`); theme/projection.css (`.pj-ix-face-img`, `.pj-ph-face img`); docs/architecture/people-cast.md
+- À réévaluer si : Jellyfin changes how it shows people (round in the casts, 2:3 on their page) [supposé: condition proposed by the assistant].
+- Fiabilité : [vérifié: read in the code] the anchors, the 1.25 threshold. [vérifié: reported by the main agent, 12.4 bench] `admin-ui-real` 67/67 (all of D056 to D058, made-up server answers), `album-people-real` 51/51. Not verified: real server, Firefox/Safari, TV.
+
+## D057 — A page « À faire », and numbers on tabs that mean something waits
+- Date : 2026-12-24 (committed in 089ac42 and ed739df)
+- Contexte : same audit of the screens as D056.
+- Décision (maintainer, on the mockup) : new page `CustomMetadataTodo`, first tab of the bar, not in the left menu. `TodoService` only reads what the other services already know. Eight tabs, only four with a number (à faire, missing episodes, downloads, diagnostic); those of sources, people, intros and genres are removed. Save bars show only while there is something to save.
+- Alternatives écartées : not reported.
+- Conséquences : never put a mere total on a tab. The configuration page must stay FIRST in `Plugin.GetPages()`: jellyfin-web opens the first page flagged for the main menu as the plugin's settings, so « À faire » is declared last although it is the first tab. The tab bar is copied in nine pages, to change together. The counter of `Status` never calls a source and never waits for a library scan: until the library has been read since the server started it is null (no number), and that read runs in the background. The date of the last backup is only known from its download (`last-backup.txt`, not in the backup itself).
+- Liens : —
+- Code : Services/TodoService.cs (`Get`, `KnownLines`); Api/DiagnosticController.cs (`Todo`, `Status`); Services/BackupService.cs (`LastDownload`, `NoteDownload`); Services/AutoRefreshService.cs (`LastRun`); Configuration/todo.html; Plugin.cs (`GetPages`); docs/architecture/ui-pages.md
+- À réévaluer si : a ninth tab is needed (the eight just fit at 1440 px) [supposé: condition proposed by the assistant].
+- Fiabilité : [vérifié: read in the code] the anchors, the page order, the four counters in the nine pages. [vérifié: reported by the main agent, 12.4 bench] `diagnostic-real` 54/54, `taxonomy-real` 37/37, `downloads-real` 16/16, `config-menu-real` 5/5. Not verified: real server, Firefox/Safari, TV.
+
+## D056 — A source is one prefix, its connectors inside; settings one section at a time
+- Date : 2026-12-24 (committed in 91c02f0)
+- Contexte : the maintainer asked for an audit of every screen, with UI improvements. A clickable mockup (`theme/previews/audit-ui-poc.html`, untracked, never to be committed) offered five changes with variants; the maintainer commented on them, then approved the whole with those comments (D056 to D058).
+- Décision : page « Sources et réglages », two tabs. Sources: one block per prefix, one connector per `SourceConfiguration` inside (API or dump, local, people) with its state; « Actualiser » always in sight while the block is open; « + Ajouter un connecteur » keeps name and prefix. Beyond 5 sources: one closed line each, one open at a time, search and filters « À vérifier » / « Désactivées ». Settings: menu of 7 sections with their state, one shown at a time, dependent settings greyed, save bar only when something changed, « Annuler ».
+- Raisons (maintainer) : one source of theirs is local, API and people at once; sorting by type breaks it apart and mixes things up. Variant A suits them for the sources, but with too many of them it is hard to find one's way.
+- Alternatives écartées : listing or grouping the sources by connector type → rejected (P076). Variant A always unfolded, whatever the number of sources → hard to find one's way, replaced by the folding beyond 5.
+- Conséquences : the configuration still keeps one entry per connector; only the display groups them, by prefix (case ignored). Never list, count or sort sources by type.
+- Liens : dépend de D002 ; motivée par P076
+- Code : Configuration/config.html (`sourceGroups`, `groupHtml`, `connectorHtml`, `drawSources`, `FOLD_AFTER`, `showSettingsSection`); docs/architecture/config-ui.md
+- À réévaluer si : a connector type is added, or the threshold of 5 gets in the way [supposé: conditions proposed by the assistant].
+- Fiabilité : [vérifié: read in the code] the anchors, the threshold, the 7 sections. [vérifié: reported by the main agent, 12.4 bench] build without warning, `admin-ui-real` 67/67 (new script), `config-local-ui` 195/195, `config-e2e` 18/18, `dump-real` 188/188, `albums-real` 62/62. Not verified: real server, Firefox/Safari, TV.
 
 ## D055 — Watched states are kept under the files' tags and put back after a rename
 - Date : 2026-12-23 (committed in 6448f40 and c9f7a51)

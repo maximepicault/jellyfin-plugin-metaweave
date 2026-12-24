@@ -74,3 +74,5 @@ P072 — 2026-12-23 — « Dans le même esprit » variant B, three items beside
 P073 — 2026-12-23 — Year in review variant B « Mois par mois » (the assistant's recommendation): rejected by the maintainer, it looks like a list with not much behind it; the macro view of the year with statistics is much better. See D052.
 P074 — 2026-12-23 — « Mon année » variant B « Mosaïque », bento blocks: not chosen, the maintainer chose A « Mur d'affiches », reason not stated. See D054.
 P075 — 2026-12-23 — « Mon année » variant C « En scènes », one full-width image per highlight: not chosen, the maintainer chose A « Mur d'affiches », reason not stated. See D054.
+P076 — 2026-12-24 — Listing or grouping the sources by connector type (API, local, people) on the configuration page: rejected by the maintainer, a source such as theirs is local, API and people at once, and this breaks it apart and mixes things up. See D056.
+P077 — 2026-12-24 — Square portraits in the People gallery and the photo cropper: rejected by the maintainer, Jellyfin shows people round everywhere except on the person's screen, which is not square either. See D058.
