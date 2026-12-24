@@ -75,7 +75,8 @@
 | `WatchRepairService` | the database (read), `IUserDataManager`, `WatchMarksService`, `WatchTraces`, Jellyfin's log | `WatchRepairTask` |
 | `WatchTraces` | Jellyfin's backups, database copies and activity list, Playback Reporting, `watch-history` (all read only) | `WatchRepairService` |
 | `WatchLinksService` | `IUserDataManager`, `watch-links/` | `WatchRepairService`, `WatchLinksController`, `WatchHistoryUserDeleted` |
-| `WatchMarksService` (also a hosted service) | the database (read), `IUserDataManager` | library and user data events, `WatchHistoryTask`, `WatchHistoryUserDeleted` |
+| `MediaPrints` | the video files (read), `media-prints.json` | `WatchMarksService` |
+| `WatchMarksService` (also a hosted service) | the database (read), `IUserDataManager`, `MediaPrints` | library and user data events, `WatchHistoryTask`, `WatchHistoryUserDeleted` |
 | `NotificationService` (hosted) | `IHttpClientFactory`; listens to static `SourceHealth.Changed` | `MissingEpisodeService`, `VideoDownloadService`, Maintenance controller |
 | `DiagnosticService` | library, `CustomApiClient` | Diagnostic controller |
 | `LibraryIndexService` (hosted) | Jellyfin's database context (read only), library, `IDtoService` | LibraryIndex controller (`theme-index.md`), Discover controller (`theme-discover.md`) |
@@ -154,7 +155,8 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `taxonomy.json`, `taxonomy-seen.json` | `TaxonomyStore` |
 | `diagnostic.json` | `DiagnosticService` |
 | `watch-history/{userId}/{year}.json` | `WatchHistoryService` (what each user watched, for the year in review) |
-| `watch-marks/{userId}.json` | `WatchMarksService` (each user's watched states under the files' tags) |
+| `watch-marks/{userId}.json` | `WatchMarksService` (each user's watched states under the files' tags, or their content) |
+| `media-prints.json` | `MediaPrints` (a quick fingerprint per video path; made again when lost) |
 | `watch-links/{userId}.json` | `WatchLinksService` (former videos to be linked by hand, and the choices made) |
 | memory only: dump catalogues, download history, refresh status, CORS choice, image origins | `DumpStore`, `VideoDownloadService`, `SourceRefreshService`, `SourceHeaders.OriginMemory`, `CustomImageProvider.ImageSourcePrefixes` |
 | plugin XML config (`Jellyfin.Plugin.CustomMetadata.xml`) | `PluginConfiguration` via `XmlSerializer`: no `Dictionary`, element names = C# names (D002) |

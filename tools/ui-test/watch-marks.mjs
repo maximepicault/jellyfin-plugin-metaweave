@@ -61,6 +61,7 @@ try {
   await state(by(list, 'mk4').Id, { IsFavorite: true });
   await state((await items(me, 'Series')).find(i => i.Path.includes('dm-mk')).Id, { IsFavorite: true });
   await wait(4500);
+  await run('CustomMetadataWatchHistory');   // the files without a tag are known once read
   const start = await watched();
 
   // 1. a season folder and a series folder, without touching the plugin's task: it wakes up by itself
@@ -69,6 +70,7 @@ try {
   const lost = await watched();
   check('without the plugin some would be lost', lost.length < start.length, `${start} → ${lost}`);
   const woke = await until(async () => { const w = (await watched()).split(' '); return kept.split(' ').every(t => w.includes(t)); }, 60);
+  await until(async () => (await items()).find(i => i.Path.includes('sans')).UserData.Played, 15);   // a moment later: its content is read first
   list = await items();
   const now = await watched(list);
   check('a season and a series folder renamed: watched again by itself', woke && kept.split(' ').every(t => now.split(' ').includes(t)), now);
@@ -76,7 +78,7 @@ try {
   check('… its resume point', by(list, 'mk3').UserData.PlaybackPositionTicks === 20000000 && !by(list, 'mk3').UserData.Played, by(list, 'mk3').UserData.PlaybackPositionTicks);
   check('… its heart, and the series’', by(list, 'mk4').UserData.IsFavorite && (await items(me, 'Series')).find(i => i.Path.includes('dm-mk}')).UserData.IsFavorite);
   check('what was never watched stays so', !by(list, 'mk5').UserData.Played && !by(list, 'mk4').UserData.Played);
-  check('no tag, no return', !list.find(i => i.Path.includes('sans')).UserData.Played);
+  check('without a tag: by its content', list.find(i => i.Path.includes('sans')).UserData.Played);
   const elsewhere = (await items(me, 'Episode', true)).filter(i => i.UserData.Played && !i.Path?.startsWith(`/media/${NAME}/`));
   check('the other copies of the videos are left alone', !elsewhere.length, elsewhere.map(i => i.Path).join());
   // read in the database (the year in review), and in the plugin's own file: the web API may still show a deleted account's states

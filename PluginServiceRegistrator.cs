@@ -50,7 +50,8 @@ namespace Jellyfin.Plugin.CustomMetadata
 
             // « Mon année »: what each user watched, kept year by year (WatchHistoryTask, DiscoverController)
             serviceCollection.AddSingleton<WatchHistoryService>();
-            // Watched states kept under the files' tags, put back after a rename
+            // Watched states kept under the files' tags or content, put back after a rename
+            serviceCollection.AddSingleton<MediaPrints>();
             serviceCollection.AddSingleton<WatchMarksService>();
             serviceCollection.AddHostedService(sp => sp.GetRequiredService<WatchMarksService>());
             serviceCollection.AddSingleton<WatchTraces>();

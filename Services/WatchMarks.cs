@@ -37,11 +37,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         public bool IsEmpty => !Played && Position == 0 && !Favorite;
     }
 
-    /// <summary>One user's state of one item, found again by the {PREFIX-ID} tag of its file or folder</summary>
+    /// <summary>One user's state of one item, found again by the {PREFIX-ID} tag of its file or folder, or by its content</summary>
     public class WatchMark : WatchState
     {
-        /// <summary>See <see cref="WatchMarks.KeyOf"/></summary>
+        /// <summary>See <see cref="WatchMarks.KeyOf"/>; "Print:…" for a video without a tag</summary>
         public string Key { get; set; }
+
+        /// <summary>See <see cref="MediaPrints"/>; null for a folder, or while the file was not read</summary>
+        public string Print { get; set; }
 
         public Guid Item { get; set; }
 
@@ -50,6 +53,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         /// <summary>The item was no longer in the library at the last pass</summary>
         public bool Gone { get; set; }
+
+        /// <summary>The last time it was still there</summary>
+        public DateTime? GoneAt { get; set; }
 
         public void Take(WatchState state)
         {
@@ -62,7 +68,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
     }
 
     /// <summary>
-    /// Keeps each user's watched state under the tags of the files, and puts it back when a renamed or moved file or folder comes
+    /// Keeps each user's watched state under the tags of the files, and under their content (<see cref="MediaPrints"/>) for those
+    /// without a tag or whose tag changed, and puts it back when a renamed or moved file or folder comes
     /// back as a new item: for Jellyfin another path is another item, and it often fails to link the old state to it. Writes
     /// through <see cref="IUserDataManager"/> only, never in the database (D005). Stored in <c>watch-marks/{user}.json</c>.
     /// Log tag <c>🔁 [WATCH MARKS]</c>.
@@ -86,18 +93,22 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly ILibraryManager _library;
         private readonly IUserManager _users;
         private readonly IUserDataManager _userData;
+        private readonly MediaPrints _prints;
         private readonly ILogger<WatchMarksService> _logger;
+        private readonly CancellationTokenSource _stopping = new();
+        private readonly object _passLock = new();
         private readonly ConcurrentDictionary<(Guid User, Guid Item), WatchMark> _pending = new();
         private readonly object _lock = new();
         private readonly Timer _passTimer;
         private readonly Timer _saveTimer;
 
-        public WatchMarksService(IDbContextFactory<JellyfinDbContext> database, ILibraryManager library, IUserManager users, IUserDataManager userData, ILogger<WatchMarksService> logger)
+        public WatchMarksService(IDbContextFactory<JellyfinDbContext> database, ILibraryManager library, IUserManager users, IUserDataManager userData, MediaPrints prints, ILogger<WatchMarksService> logger)
         {
             _database = database;
             _library = library;
             _users = users;
             _userData = userData;
+            _prints = prints;
             _logger = logger;
             _passTimer = new Timer(_ => Guard(PassWhenQuiet));
             _saveTimer = new Timer(_ => Guard(SavePending));
@@ -107,6 +118,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         {
             _library.ItemAdded += OnLibraryChanged;
             _library.ItemRemoved += OnLibraryChanged;
+            _library.ItemUpdated += OnItemUpdated;
             _userData.UserDataSaved += OnUserDataSaved;
             _passTimer.Change(AfterStart, Timeout.InfiniteTimeSpan);
             return Task.CompletedTask;
@@ -116,6 +128,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         {
             _library.ItemAdded -= OnLibraryChanged;
             _library.ItemRemoved -= OnLibraryChanged;
+            _library.ItemUpdated -= OnItemUpdated;
+            _stopping.Cancel();
             _userData.UserDataSaved -= OnUserDataSaved;
             _passTimer.Change(Timeout.Infinite, Timeout.Infinite);
             _saveTimer.Change(Timeout.Infinite, Timeout.Infinite);
@@ -127,6 +141,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         {
             _passTimer.Dispose();
             _saveTimer.Dispose();
+            _stopping.Dispose();
         }
 
         private void Guard(Action action)
@@ -149,6 +164,49 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
         }
 
+        /// <summary>A file cut or replaced in place has another content: read again before it can be renamed</summary>
+        private void OnItemUpdated(object sender, ItemChangeEventArgs e)
+        {
+            if (e?.Item is { IsVirtualItem: false, Path: not null } and (Episode or Movie))
+            {
+                var (id, path) = (e.Item.Id, e.Item.Path);
+                Guard(() =>
+                {
+                    if (_prints.Changed(path))
+                    {
+                        // at once: a pass may be far when several files are cut in a row. Not on Jellyfin's thread
+                        _ = Task.Run(() => Guard(() => Follow(id, path)));
+                    }
+                });
+            }
+        }
+
+        /// <summary>The marks of a file whose content changed get its new print</summary>
+        private void Follow(Guid id, string path)
+        {
+            var print = _prints.Reread(path);
+            SavePending();
+            foreach (var user in _users.GetUsers().ToList())
+            {
+                lock (_lock)
+                {
+                    var marks = Load(user.Id, out var before);
+                    foreach (var mark in marks.Where(m => m.Item == id && !m.Gone))
+                    {
+                        mark.Print = print;
+                        if (mark.Key.StartsWith("Print:", StringComparison.Ordinal))
+                        {
+                            mark.Key = WatchMarks.KeyOfPrint(print);
+                        }
+                    }
+
+                    Save(user.Id, marks, before);
+                }
+            }
+
+            _logger.LogInformation("🔁 [WATCH MARKS] Content changed, read again: {Path}", path);
+        }
+
         private void OnUserDataSaved(object sender, UserDataSaveEventArgs e)
         {
             var item = e?.Item;
@@ -158,12 +216,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
 
             var key = WatchMarks.KeyOf(item is Series ? SeriesType : item is Season ? SeasonType : EpisodeType, item.Path, Prefixes());
+            var print = item is Series or Season ? null : _prints.Of(item.Path);
+            key ??= WatchMarks.KeyOfPrint(print);
             if (key == null)
             {
                 return;
             }
 
-            var mark = new WatchMark { Key = key, Item = item.Id, Path = item.Path };
+            var mark = new WatchMark { Key = key, Print = print, Item = item.Id, Path = item.Path };
             mark.Take(StateOf(e.UserData, item is not (Series or Season)));
             // only the user's own click empties a state
             if (mark.IsEmpty && e.SaveReason is not (UserDataSaveReason.TogglePlayed or UserDataSaveReason.UpdateUserRating or UserDataSaveReason.UpdateUserData))
@@ -237,13 +297,22 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>Copies every user's state and puts back what a rename lost</summary>
         public void Pass(CancellationToken cancellationToken)
         {
-            SavePending();
-            var prefixes = Prefixes();
-            if (prefixes.Count == 0)
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping.Token);
+            lock (_passLock)
             {
-                return;
+                // what the tags tell at once, then what the content of the new files tells
+                PutBack(stop.Token);
+                if (_prints.Read(stop.Token) > 0)
+                {
+                    PutBack(stop.Token);
+                }
             }
+        }
 
+        private void PutBack(CancellationToken cancellationToken)
+        {
+            SavePending();
+            var all = Live(Prefixes(), out var lastPass);
             foreach (var user in _users.GetUsers().ToList())
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -251,10 +320,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 {
                     // the states first: those of an item removed in between are then still right
                     var states = States(user.Id);
-                    var live = Live(prefixes);
                     var marks = Load(user.Id, out var before);
                     var back = 0;
-                    foreach (var (mark, target) in WatchMarks.Match(marks, live, states))
+                    foreach (var (mark, target) in WatchMarks.Match(marks, all, states, lastPass))
                     {
                         var item = _library.GetItemById(target);
                         var data = item == null ? null : _userData.GetUserData(user, item);
@@ -283,8 +351,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                         }
 
                         mark.Item = target;
-                        mark.Path = live[target].Path;
+                        mark.Key = all[target].Key;
+                        mark.Print = all[target].Print;
+                        mark.Path = all[target].Path;
                         mark.Gone = false;
+                        mark.GoneAt = null;
                     }
 
                     Save(user.Id, marks, before);
@@ -315,17 +386,21 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 });
         }
 
-        private Dictionary<Guid, (string Key, string Path)> Live(HashSet<string> prefixes)
+        private Dictionary<Guid, LiveItem> Live(HashSet<string> prefixes, out DateTime? lastPass)
         {
             using var db = _database.CreateDbContext();
-            return db.BaseItems.AsNoTracking()
-                .Where(i => !i.IsVirtualItem && i.Path != null && i.Path.Contains("{")
-                    && (i.Type == EpisodeType || i.Type == MovieType || i.Type == SeriesType || i.Type == SeasonType))
+            var items = db.BaseItems.AsNoTracking()
+                .Where(i => !i.IsVirtualItem && i.Path != null
+                    && (i.Type == EpisodeType || i.Type == MovieType || (i.Path.Contains("{") && (i.Type == SeriesType || i.Type == SeasonType))))
                 .Select(i => new { i.Id, i.Type, i.Path })
-                .ToList()
-                .Select(i => (i.Id, Key: WatchMarks.KeyOf(i.Type, i.Path, prefixes), i.Path))
-                .Where(i => i.Key != null)
-                .ToDictionary(i => i.Id, i => (i.Key, i.Path));
+                .ToList();
+            var (files, last) = _prints.See(items.Where(i => i.Type == EpisodeType || i.Type == MovieType).Select(i => i.Path).ToList());
+            lastPass = last;
+            return items.ToDictionary(i => i.Id, i =>
+            {
+                var (print, seen) = files.GetValueOrDefault(i.Path);
+                return new LiveItem(WatchMarks.KeyOf(i.Type, i.Path, prefixes) ?? WatchMarks.KeyOfPrint(print), i.Path, print, seen);
+            });
         }
 
         private List<WatchMark> Load(Guid userId, out string before)
@@ -392,6 +467,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         }
     }
 
+    /// <summary>An item of the library. No <paramref name="Key"/>: nothing to know it by (yet). <paramref name="Seen"/>: see <see cref="MediaPrint"/>.</summary>
+    public sealed record LiveItem(string Key, string Path, string Print, DateTime? Seen);
+
     /// <summary>Which state goes to which item. Pure.</summary>
     public static class WatchMarks
     {
@@ -410,6 +488,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             var kind = type.EndsWith(".Series", StringComparison.Ordinal) ? "Series" : type.EndsWith(".Season", StringComparison.Ordinal) ? "Season" : "Video";
             return kind + ":" + string.Join('+', tags).ToLowerInvariant();
         }
+
+        public static string KeyOfPrint(string print) => print == null ? null : "Print:" + print;
+
+        private static bool IsVideo(string key) => key.StartsWith("Video:", StringComparison.Ordinal) || key.StartsWith("Print:", StringComparison.Ordinal);
 
         /// <summary>What a user just did</summary>
         public static void Note(List<WatchMark> marks, WatchMark now)
@@ -435,13 +517,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         /// <summary>
         /// Brings the marks up to date with the library and says which ones go to another item. A state that is empty in Jellyfin
-        /// but not here is left alone: emptying comes from <see cref="Note"/> only.
+        /// but not here is left alone: emptying comes from <see cref="Note"/> only. <paramref name="lastPass"/>: when the library was
+        /// last looked at, all that is not there any more was still there.
         /// </summary>
-        public static List<(WatchMark Mark, Guid Target)> Match(List<WatchMark> marks, IReadOnlyDictionary<Guid, (string Key, string Path)> live, IReadOnlyDictionary<Guid, WatchState> states)
+        public static List<(WatchMark Mark, Guid Target)> Match(List<WatchMark> marks, IReadOnlyDictionary<Guid, LiveItem> live, IReadOnlyDictionary<Guid, WatchState> states, DateTime? lastPass)
         {
             var result = new List<(WatchMark, Guid)>();
             var byItem = marks.GroupBy(m => m.Item).ToDictionary(g => g.Key, g => g.First());
-            foreach (var (id, item) in live)
+            foreach (var (id, item) in live.Where(l => l.Value.Key != null))
             {
                 byItem.TryGetValue(id, out var mark);
                 if (mark is { Gone: true })
@@ -451,19 +534,20 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     continue;
                 }
 
-                if (states.TryGetValue(id, out var state) && !(item.Key.StartsWith("Video:", StringComparison.Ordinal) ? state.IsEmpty : !state.Favorite))
+                if (states.TryGetValue(id, out var state) && !(IsVideo(item.Key) ? state.IsEmpty : !state.Favorite))
                 {
                     if (mark == null)
                     {
                         marks.Add(mark = new WatchMark { Item = id });
                     }
 
-                    mark.Take(item.Key.StartsWith("Video:", StringComparison.Ordinal) ? state : new WatchState { Favorite = true });
+                    mark.Take(IsVideo(item.Key) ? state : new WatchState { Favorite = true });
                 }
 
                 if (mark != null)
                 {
                     mark.Key = item.Key;
+                    mark.Print = item.Print;
                     mark.Path = item.Path;
                 }
             }
@@ -474,9 +558,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             var emptiedAt = marks.Where(m => emptied.Contains(m.Item)).ToLookup(m => m.Key, m => m.At);
             marks.RemoveAll(m => !live.ContainsKey(m.Item) && emptiedAt[m.Key].Any(at => !(m.At > at)));
             var gone = marks.Where(m => !live.ContainsKey(m.Item)).ToList();
-            gone.ForEach(m => m.Gone = true);
+            foreach (var mark in gone.Where(m => !m.Gone))
+            {
+                mark.Gone = true;
+                mark.GoneAt = lastPass;
+            }
+
             var taken = result.Select(r => r.Item2).ToHashSet();
-            var byKey = live.Where(l => !emptied.Contains(l.Key) && !taken.Contains(l.Key)).ToLookup(l => l.Value.Key, l => (Id: l.Key, l.Value.Path));
+            var byKey = live.Where(l => l.Value.Key != null && !emptied.Contains(l.Key) && !taken.Contains(l.Key)).ToLookup(l => l.Value.Key, l => (Id: l.Key, l.Value.Path));
             foreach (var group in gone.GroupBy(m => m.Key))
             {
                 var free = byKey[group.Key].OrderBy(i => i.Id).ToList();
@@ -498,6 +587,39 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     }
 
                     result.Add((mark, target.Id));
+                }
+            }
+
+            // the tag is another one, or came or went: the same content, in a file that came since. A copy that was there already is
+            // not the renamed file; between several, the file name decides, or nothing does
+            taken = result.Select(r => r.Item2).ToHashSet();
+            var moved = result.Select(r => r.Item1).ToHashSet();
+            var byPrint = live.Where(l => l.Value.Print != null && l.Value.Key != null && !taken.Contains(l.Key)).ToLookup(l => l.Value.Print);
+            foreach (var group in gone.Where(m => m.Print != null && m.GoneAt.HasValue && !moved.Contains(m) && marks.Contains(m)).GroupBy(m => m.Print).ToList())
+            {
+                foreach (var mark in group)
+                {
+                    var came = byPrint[mark.Print].Where(l => l.Value.Seen >= mark.GoneAt && !taken.Contains(l.Key)).ToList();
+                    if (came.Count > 1 || group.Count() > 1)
+                    {
+                        came = came.Where(l => System.IO.Path.GetFileName(l.Value.Path) == System.IO.Path.GetFileName(mark.Path)).ToList();
+                    }
+
+                    if (came.Count != 1)
+                    {
+                        continue;
+                    }
+
+                    var target = came[0].Key;
+                    if (emptied.Contains(target) || (mark.IsEmpty && byItem.ContainsKey(target)))
+                    {
+                        // what the user did with the new item comes after
+                        marks.Remove(mark);
+                        continue;
+                    }
+
+                    taken.Add(target);
+                    result.Add((mark, target));
                 }
             }
 

@@ -48,6 +48,8 @@ try {
   await wait(4500);
   const root = fs.readdirSync(`${work}/config/plugins`).map(d => `${work}/config/plugins/${d}`).find(d => fs.existsSync(`${d}/watch-marks/${U}.json`));
   file = `${root ?? `${work}/config/plugins/Jellyfin.Plugin.CustomMetadata`}/watch-links/${U}.json`;
+  // as if watched before the plugin kept anything
+  if (root) { fs.rmSync(`${root}/watch-marks/${U}.json`); }
   fs.rmSync(D, { recursive: true });
   ['Traversée des Alpes', 'Le col sous la neige', 'Bivouac au bord du lac', 'Préparer son été'].forEach((n, i) => put(`Carnets de route/Season 2/E0${i + 1} ${n} {dm-r${i + 1}}`));
   put('Atelier du dimanche/Season 1/E01 Restaurer un meuble');

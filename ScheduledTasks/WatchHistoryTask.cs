@@ -23,7 +23,7 @@ namespace Jellyfin.Plugin.CustomMetadata.ScheduledTasks
 
         public string Key => "CustomMetadataWatchHistory";
 
-        public string Description => "Garde ce que chaque utilisateur a regardé, année par année, pour « Mon année » : revoir ou supprimer une vidéo ne change plus les années passées. Remet aussi les « vu » perdus par un fichier ou un dossier renommé (nom avec un identifiant {PREFIXE-ID}).";
+        public string Description => "Garde ce que chaque utilisateur a regardé, année par année, pour « Mon année » : revoir ou supprimer une vidéo ne change plus les années passées. Remet aussi les « vu » perdus par un fichier ou un dossier renommé ou déplacé, reconnu par son identifiant {PREFIXE-ID} ou par son contenu.";
 
         public string Category => "Custom Metadata Provider";
 
