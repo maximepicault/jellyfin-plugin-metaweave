@@ -202,8 +202,12 @@ try {
   check('rating of another entry is a ratio (36 likes, 10 dislikes → 7.8)', !!m6 && Math.abs(m6.CommunityRating - 7.8) < 0.06, String(m6?.CommunityRating));
   const m7 = byTag('dp-1007');
   check('overview encoded twice (&amp;amp;) is decoded', !!m7 && m7.Overview === 'Texte & simple', JSON.stringify(m7?.Overview));
-  const detail = m1 ? (await api('GET', `/Items/${m1.Id}?userId=${auth.User.Id}`)).json : null;
-  check('images: the poster and the backdrop of the entry are downloaded', !!detail?.ImageTags?.Primary && (detail?.BackdropImageTags || []).length > 0, JSON.stringify(detail?.ImageTags));
+  // The refresh asked above replaces the images after the metadata: for a moment there are none
+  let detail = null;
+  const pictured = () => !!detail?.ImageTags?.Primary && (detail?.BackdropImageTags || []).length > 0;
+  const askedAt = Date.now();
+  while (m1 && !pictured() && Date.now() - askedAt < 20000) { detail = (await api('GET', `/Items/${m1.Id}?userId=${auth.User.Id}`)).json; if (!pictured()) { await wait(500); } }
+  check('images: the poster and the backdrop of the entry are downloaded', pictured(), `${JSON.stringify(detail?.ImageTags)} after ${Date.now() - askedAt} ms`);
 
   // ---- 4. "Identify": candidates from the dump for a file the plugin did not match
   if (none) {
