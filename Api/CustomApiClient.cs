@@ -544,7 +544,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 
                 // Extract the images from the JSON with the right mapping
                 using var jsonDoc = JsonDocument.Parse(content);
-                return _fieldMapper.MapToImages(jsonDoc, mapping, source?.IsLocal == true || source?.IsDump == true);
+                var images = _fieldMapper.MapToImages(jsonDoc, mapping, source.IsLocal || source.IsDump);
+                if (!source.IsLocal && !source.IsDump)
+                {
+                    // "/images/a.jpg" is completed with the base address, as for the previews and the list of episodes
+                    images?.ForEach(i => i.Url = PreviewMapper.ResolveUrl(i.Url, source.BaseUrl));
+                }
+
+                return images;
             }
             catch (Exception ex)
             {
@@ -809,6 +816,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             {
                 return (null, null, ex is OperationCanceledException ? "Timeout" : ex.Message);
             }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is UriFormatException || ex is NotSupportedException)
+            {
+                return (null, null, "adresse d'image invalide (« " + url + " »)");
+            }
         }
 
         /// <summary>
@@ -820,7 +831,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             var checks = new List<string>();
             var urls = (images ?? new List<ImageInfo>())
                 .Where(i => i.Type == "Primary" || i.Type == "Thumb")
-                .Select(i => i.Url)
+                .Select(i => PreviewMapper.ResolveUrl(i.Url, source.BaseUrl))
                 .Where(u => !string.IsNullOrEmpty(u))
                 .Distinct()
                 .Take(3);

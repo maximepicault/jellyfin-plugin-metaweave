@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.CustomMetadata.Configuration;
@@ -102,7 +103,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 return root + (query.Length > 1 ? query + "&" + path.Substring(1) : path);
             }
 
-            return root + "/" + path.TrimStart('/') + query;
+            // Both carry parameters: one "?" only, the endpoint's first ("…/video?id=12&key=abc")
+            var joined = query.Length > 1 && path.Contains('?') ? "&" + query.Substring(1) : query;
+            return root + "/" + path.TrimStart('/') + joined;
         }
 
         /// <summary>
@@ -149,6 +152,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
             var result = new HttpFetchResult { Url = url };
             var stopwatch = Stopwatch.StartNew();
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var address) || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
+            {
+                result.Error = "Adresse invalide : l'URL de base doit commencer par http:// ou https://";
+                Services.SourceHealth.Record(source, result, logTag.Contains("SOURCE TEST", StringComparison.Ordinal), _logger);
+                return result;
+            }
+
             var corsFlipped = false;
             bool? corsTried = null;
 
@@ -176,7 +186,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
                     if (response.IsSuccessStatusCode)
                     {
-                        result.Content = await response.Content.ReadAsStringAsync(attemptCts.Token).ConfigureAwait(false);
+                        result.Content = await ReadTextAsync(response.Content, attemptCts.Token).ConfigureAwait(false);
                         result.Error = null;
                         result.ErrorBody = null;
                         if (corsTried.HasValue)
@@ -249,11 +259,26 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             return result;
         }
 
+        /// <summary>The body as text. A charset .NET does not know ("utf8" for "utf-8" is common) is read as UTF-8, JSON's own encoding</summary>
+        private static async Task<string> ReadTextAsync(HttpContent content, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException)
+            {
+                // already in memory: the content kept what it read before looking at the charset
+                var bytes = await content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+                return Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
+            }
+        }
+
         private static async Task<string> ReadErrorBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
         {
             try
             {
-                var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                var body = await ReadTextAsync(response.Content, cancellationToken).ConfigureAwait(false);
                 return body.Length > MaxErrorBodyLength ? body.Substring(0, MaxErrorBodyLength) + "…" : body;
             }
             catch (Exception)

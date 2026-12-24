@@ -44,7 +44,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         }
 
         /// <summary>
-        /// Relative URL ("/previews/1.mp4") → prefixed with the source's BaseUrl. Null if empty
+        /// Relative URL ("/previews/1.mp4") → prefixed with the source's BaseUrl (without its query: "https://api.x/v1?key=…"
+        /// gives "https://api.x/v1/previews/1.mp4"). Null if empty
         /// </summary>
         public static string ResolveUrl(string url, string sourceBaseUrl)
         {
@@ -58,7 +59,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 && !url.StartsWith("//", StringComparison.Ordinal)
                 && !string.IsNullOrWhiteSpace(sourceBaseUrl))
             {
-                url = sourceBaseUrl.TrimEnd('/') + url;
+                url = sourceBaseUrl.Trim().Split('?')[0].TrimEnd('/') + url;
             }
 
             return url;

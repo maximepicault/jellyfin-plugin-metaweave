@@ -122,15 +122,26 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
         }
 
-        /// <summary>Health of the configured sources that were called at least once</summary>
+        /// <summary>
+        /// Health of the configured sources that were called at least once, under their present settings: the pages find an entry
+        /// by its prefix, type and address, and a "/" added at the end of the address is still the same source (KeyOf)
+        /// </summary>
         public static List<SourceHealthEntry> Snapshot(IEnumerable<SourceConfiguration> sources, ILogger logger)
         {
             lock (Lock)
             {
                 var entries = Load(logger);
                 return (sources ?? Enumerable.Empty<SourceConfiguration>())
-                    .Select(s => entries.TryGetValue(KeyOf(s), out var entry) ? entry.Copy() : null)
-                    .Where(e => e != null)
+                    .Where(s => entries.ContainsKey(KeyOf(s)))
+                    .Select(s =>
+                    {
+                        var entry = entries[KeyOf(s)].Copy();
+                        entry.Name = s.Name;
+                        entry.Prefix = s.Prefix;
+                        entry.SourceType = s.SourceType;
+                        entry.BaseUrl = s.BaseUrl;
+                        return entry;
+                    })
                     .ToList();
             }
         }

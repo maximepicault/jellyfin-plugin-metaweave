@@ -98,7 +98,7 @@ An episode that has a Thumb but no Primary image also gets its Thumb offered as 
 
 ## 💡 Good practices
 
-- **Full URLs only**: ❌ `/images/poster.jpg` ✅ `https://cdn.example.com/images/poster.jpg` (a relative address is completed with the base URL only for the missing-episodes list).
+- **Full URLs are the safest**: `https://cdn.example.com/images/poster.jpg`. A relative one (`/images/poster.jpg`) is completed with the source's base URL, so it only works when the images are under that address.
 - **Thumbs for every episode** make a big difference in the episode lists.
 - **Recommended sizes**: poster 1000×1500 (2:3), backdrop 1920×1080 (16:9), thumb 640×360 or 1280×720 (16:9), logo transparent PNG (max 800 px wide), banner 1000×185.
 - **Formats**: JPEG for posters, backdrops and thumbs, PNG for logos; keep images under about 500 KB.

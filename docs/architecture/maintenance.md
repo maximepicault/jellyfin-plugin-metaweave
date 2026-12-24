@@ -9,7 +9,7 @@ REST: `Api/MaintenanceController` (administrators only). Pages: `config.html` (R
 - A store that caches without looking at the file's date needs a `Forget()` called there (`IntroStore`, `TermImageStore`).
 - Refused while an analysis or a refresh runs. The file and the copies hold the API keys.
 
-**Source health (`SourceHealth`, static, log `📶 [SOURCE HEALTH]`).** `ResilientHttp.GetStringAsync` records each real call; there is no probe. A 404/410 counts as an answer. A failed source test is not recorded (it runs with settings being typed). `FailuresBeforeAlert` (5) failures in a row raise `Changed`. Stored in `source-health.json`, at most every 30 s.
+**Source health (`SourceHealth`, static, log `📶 [SOURCE HEALTH]`).** `ResilientHttp.GetStringAsync` records each real call; there is no probe. A 404/410 counts as an answer. A failed source test is not recorded (it runs with settings being typed). `FailuresBeforeAlert` (5) failures in a row raise `Changed`. Stored in `source-health.json`, at most every 30 s. Entries are found whatever the case or a final `/` (`KeyOf`); `Snapshot` answers them under the address as it is configured, which is what the pages compare.
 
 **A source that does not answer must never erase data (`KnownMetadata`, log `🛟`).** With `ReplaceAllMetadata`, Jellyfin empties an episode's synopsis and genres when the provider returns nothing, and a partial result (only a cast from the overlay) does the same. The series, season and episode providers pass an `unanswered` callback to `GetMetadataAsync` and complete the result with what the item holds. A new provider or call path must do the same.
 
