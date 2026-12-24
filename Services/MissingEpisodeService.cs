@@ -226,6 +226,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
         }
 
+        /// <summary>What to tell the user when GetEpisodeListAsync stopped at the page limit</summary>
+        internal static string ListCutShort(int pages)
+            => $"La liste d'épisodes continue après {pages} page{(pages > 1 ? "s" : string.Empty)} : augmentez « Nombre de pages maximum » dans la source (« Liste des épisodes », « Pagination »).";
+
         private async Task<SeasonMissingReport> AnalyzeSeasonAsync(
             Season season,
             bool createVirtual,
@@ -300,6 +304,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             seasonReport.LocalCount = physical.Count;
 
             List<EpisodeListItem> apiEpisodes;
+            int? pagesRead = null;
             if (source.IsDump)
             {
                 var (dumpList, dumpError) = await _dumpCoverage.EpisodeListAsync(source, sourceItemId, cancellationToken);
@@ -313,8 +318,16 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
             else
             {
-                apiEpisodes = await _apiClient.GetEpisodeListAsync(sourceItemId, source, cancellationToken);
+                apiEpisodes = await _apiClient.GetEpisodeListAsync(sourceItemId, source, cancellationToken, pages => pagesRead = pages);
             }
+
+            if (pagesRead != null)
+            {
+                // Only the beginning of the list: the virtual episodes of its end would be deleted
+                seasonReport.Error = ListCutShort(pagesRead.Value);
+                return seasonReport;
+            }
+
             if (apiEpisodes == null)
             {
                 // List unavailable: touch nothing (no deletion of virtual episodes on an error)

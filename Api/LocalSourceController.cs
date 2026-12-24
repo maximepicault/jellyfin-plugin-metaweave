@@ -84,7 +84,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 return BadRequest($"La source « {source.Name} » n'a pas d'endpoint de liste des épisodes (onglet Endpoints).");
             }
 
-            var items = await _api.GetEpisodeListAsync(_resolver.ExtractIdWithoutPrefix(tag), source, cancellationToken);
+            int? pagesRead = null;
+            var items = await _api.GetEpisodeListAsync(_resolver.ExtractIdWithoutPrefix(tag), source, cancellationToken, pages => pagesRead = pages);
+            if (pagesRead != null)
+            {
+                return BadRequest(MissingEpisodeService.ListCutShort(pagesRead.Value));
+            }
+
             if (items == null)
             {
                 return BadRequest("La liste d'épisodes n'a pas pu être récupérée. Testez la source (type « Liste des épisodes ») ou consultez le journal du serveur.");

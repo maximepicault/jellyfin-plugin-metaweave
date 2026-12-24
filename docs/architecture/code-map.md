@@ -261,7 +261,7 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Missing episodes | `missing-number-real.mjs` (D009), `episode-number-real.mjs`, `download-real.mjs`, `download-parallel-real.mjs`, `downloads-real.mjs`, `local-preview-video-real.mjs`, `chapters-real.mjs` |
 | People and cast | `config-people-real.mjs` (`--quick`: cropper), `config-people-episodes-real.mjs` |
 | Dump | `dump-real.mjs` |
-| Something goes wrong (source, dump or video host down, disk not mounted, damaged file, odd dates and addresses) | `robustness-real.mjs` `<url> [work_dir]` (D059, D060) |
+| Something goes wrong (source, dump or video host down, disk not mounted, damaged file, odd dates and addresses, redirects, list longer than the page limit, secrets in the log) | `robustness-real.mjs` `<url> [work_dir]` (D059, D060); `CM_ONLY=redirects,log` runs only those steps |
 | Backup, source health, scheduled refresh, notifications, incomplete elements | `maintenance-real.mjs` |
 | Watched states after a rename | `watch-marks.mjs`, `watch-prints.mjs` (by content), `watch-links.mjs` (by hand), `watch-repair.mjs` (lost earlier) |
 | Intro detection, page and file cut | `intro-ui-real.mjs` `<url> <out_dir> <host_media_dir>`; `intro-real.py`, `intro-cut-real.py` `<url> <host_media_dir>` (ffmpeg on the host); media made by `intro-media.py`, `intro_gen.py` |

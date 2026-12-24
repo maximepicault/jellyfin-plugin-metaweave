@@ -520,7 +520,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Configuration
         public int FirstPage { get; set; } = 1;
 
         /// <summary>
-        /// Garde-fou : nombre maximum de pages lues
+        /// Safeguard: most pages read. A list that goes on after them is reported and not analysed
         /// </summary>
         public int MaxPages { get; set; } = 100;
     }

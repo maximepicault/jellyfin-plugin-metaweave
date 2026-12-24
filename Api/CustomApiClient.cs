@@ -592,10 +592,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         /// Returns null on error (even partial): an incomplete list would make false "missing" episodes
         /// appear or delete virtual episodes wrongly.
         /// </summary>
+        /// <param name="cutShort">Called with the page limit when the source has more pages than that: the list returned is then
+        /// only its beginning. Whoever counts, deletes or orders on the strength of the list must look at it.</param>
         public async Task<List<EpisodeListItem>> GetEpisodeListAsync(
             string sourceItemId,
             SourceConfiguration source,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Action<int> cutShort = null)
         {
             if (source == null || string.IsNullOrWhiteSpace(source.EpisodeListEndpoint))
             {
@@ -619,7 +622,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             var all = new List<EpisodeListItem>();
             var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            for (var i = 0; i < maxPages; i++)
+            // With pages, one more than the limit is asked: only its answer tells a list that ends there from one that goes on
+            for (var i = 0; i < maxPages + (paginated ? 1 : 0); i++)
             {
                 var url = paginated ? AppendPageParameter(baseUrl, mapping, mapping.FirstPage + i) : baseUrl;
 
@@ -667,6 +671,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                     var newItems = page.Where(e => seenIds.Add(e.Id)).ToList();
                     if (newItems.Count == 0)
                     {
+                        break;
+                    }
+
+                    if (i == maxPages)
+                    {
+                        _logger.LogWarning("📃 [EPISODE LIST] ⚠️ The list of '{SourceItemId}' goes on after {Max} pages (source '{SourceName}'): cut short, raise the page limit",
+                            sourceItemId, maxPages, source.Name);
+                        cutShort?.Invoke(maxPages);
                         break;
                     }
 

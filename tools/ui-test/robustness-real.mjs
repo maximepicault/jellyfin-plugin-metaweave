@@ -8,7 +8,7 @@
 // Usage: node robustness-real.mjs <base_url> [work_dir]
 //   work_dir: the bench's folder (CM_UI_WORK of ui-test.sh, default ~/.cache/cm-ui-test): its config/ and media/ are used
 // Environment: CM_API_HOST (this machine seen from the container), CM_OTHER_HOST (another address of this machine),
-//   CM_ONLY (names of the steps to run, e.g. redirects,log: the inner loop; everything without it)
+//   CM_ONLY (names of the steps to run, e.g. redirects,longLists,log: the inner loop; everything without it)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -51,6 +51,7 @@ let withThumb = true;
 let dumpUp = false, dumpCalls = 0;
 const dates = {}, ratings = {}, previews = {}, seen = [], playedOut = {};
 let lists = {};             // season id → items
+const PAGE = 3, pagesAsked = [];   // a list asked by pages gives 3 items at a time
 const listen = handler => new Promise(resolve => { const s = http.createServer(handler); s.listen(0, '0.0.0.0', () => resolve(s)); });
 const secrets = q => [q.headers['x-api-key'], q.headers['x-private'], /SECRET/.test(q.headers.referer || '') ? q.headers.referer : ''].filter(Boolean).join(' ');
 const json = (r, value, status = 200, type = 'application/json') => { r.writeHead(status, { 'Content-Type': type }); r.end(typeof value === 'string' ? value : JSON.stringify(value)); };
@@ -67,7 +68,12 @@ const api = await listen((q, r) => {
   if (p.startsWith('/slash/')) { r.writeHead(308, { Location: '/final/' + id }); r.end(); return; }
   if (p.startsWith('/loop/')) { r.writeHead(302, { Location: q.url }); r.end(); return; }
   if (p.startsWith('/final/')) { seen.push({ url: q.url, own: true, secrets: secrets(q) }); json(r, { title: 'Arrivé' }); return; }
-  if (p.startsWith('/list/')) { json(r, { items: lists[id] || [] }); return; }
+  if (p.startsWith('/list/')) {
+    const page = new URL(q.url, 'http://x').searchParams.get('page'), items = lists[id] || [];
+    if (page) { pagesAsked.push(page); }
+    json(r, { items: page ? items.slice((page - 1) * PAGE, page * PAGE) : items });
+    return;
+  }
   if (down) { json(r, {}, down); return; }
   json(r, { title: 'Titre ' + id, overview: 'Résumé ' + id, date: dates[id] || '2024-04-03', note: ratings[id] ?? 7.5, poster: `${API}/pics/poster.jpg`, thumb: withThumb ? '/pics/thumb.jpg?v=2' : null });
 });
@@ -227,6 +233,38 @@ async function log() {
   check('log: it still says they were sent', lines.some(l => /X-API-Key/.test(l)) && lines.some(l => /X-Private/.test(l)));
 }
 
+/** A list longer than the page limit: its beginning must not pass for the whole */
+async function longLists() {
+  const season = seasons.find(s => episodes.some(e => e.SeasonId === s.Id)), id = tagOf(season);
+  const paged = max => ({ ...withStub({ AutoDownloadVideos: false, EpisodeListMappings: { ...stub.EpisodeListMappings, PageParameter: 'page', MaxPages: max } }), CreateVirtualEpisodes: true });
+  // read in the database: the API hides them from a user who does not show missing episodes
+  const inLibrary = () => { const db = new DatabaseSync(path.join(WORK, 'config/data/jellyfin.db'), { readOnly: true }); try { return db.prepare("SELECT COUNT(*) n FROM BaseItems WHERE IsVirtualItem = 1 AND (Name LIKE 'Page %' OR Name LIKE 'Titre page%')").get().n; } finally { db.close(); } };
+  const analyse = async max => {
+    await save(paged(max));
+    pagesAsked.length = 0;
+    await send('POST', '/CustomMetadata/MissingEpisodes/Analyze');
+    await wait(500);
+    await analysed();
+    const report = (await get('/CustomMetadata/MissingEpisodes')).Report || await get('/CustomMetadata/MissingEpisodes');
+    return { season: (report.Seasons || []).find(s => s.SeasonId.replace(/-/g, '') === season.Id), virtual: inLibrary() };
+  };
+  const before = lists[id];
+  lists[id] = [...before.filter(x => !/^rob/.test(x.id)), ...Array.from({ length: 8 }, (_, i) => ({ id: 'page' + i, title: 'Page ' + i, number: 200 + i }))];
+  const pages = Math.ceil(lists[id].length / PAGE);
+  try {
+    const whole = await analyse(100);
+    check('lists: read to their end', !whole.season?.Error && whole.season?.ApiCount === lists[id].length && whole.virtual === 8, `${whole.season?.ApiCount} of ${lists[id].length}, ${whole.virtual} missing episodes, ${whole.season?.Error || ''}`);
+    const cut = await analyse(pages - 1);
+    check('lists: one that goes on after the page limit is reported', new RegExp(`continue après ${pages - 1} pages?`).test(cut.season?.Error || ''), cut.season?.Error || `no error, ${cut.season?.ApiCount} episodes counted`);
+    check('lists: its missing episodes stay in the library', cut.virtual === 8, `${cut.virtual} of 8 left`);
+    const exact = await analyse(pages);
+    check('lists: one that ends at the limit is whole', !exact.season?.Error && exact.season?.ApiCount === lists[id].length && exact.virtual === 8, exact.season?.Error || `${exact.season?.ApiCount} of ${lists[id].length}`);
+    await save(paged(pages - 1));
+    const imported = await send('POST', '/CustomMetadata/Local/ImportEpisodes', { Tag: 'dm-' + id });
+    check('lists: its import into a local source says so too', imported.status === 400 && /continue après/.test(String(imported.body)), `HTTP ${imported.status}`);
+  } finally { lists[id] = before; }
+}
+
 async function sourceTest() {
   const test = async (source, type = 'video') => send('POST', '/CustomMetadata/TestSource', { Source: { ...stub, ...source }, ItemType: type, Id: '12' });
   const relative = await test({});
@@ -341,7 +379,7 @@ try {
     try { await step(); } catch (error) { check(step.name + ': ran to its end', false, error.stack.split('\n').slice(0, 2).join(' ')); }
   }
   await downloadsEnd(downloads);
-  for (const step of [log].filter(wanted)) {
+  for (const step of [longLists, log].filter(wanted)) {
     try { await step(); } catch (error) { check(step.name + ': ran to its end', false, error.stack.split('\n').slice(0, 2).join(' ')); }
   }
   if (wanted(clips)) { await clips(); }

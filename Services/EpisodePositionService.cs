@@ -53,13 +53,19 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
                 if (!_seasons.TryGetValue(seasonTag, out var known) || DateTime.UtcNow - known.At > Lifetime)
                 {
-                    var list = await _apiClient.GetEpisodeListAsync(_sourceResolver.ExtractIdWithoutPrefix(seasonTag), source, cancellationToken);
+                    var whole = true;
+                    var list = await _apiClient.GetEpisodeListAsync(_sourceResolver.ExtractIdWithoutPrefix(seasonTag), source, cancellationToken, _ => whole = false);
                     if (list == null)
                     {
                         return null;
                     }
 
-                    MissingEpisodeService.FillMissingIndexNumbers(list);
+                    // A position counted in the beginning of a list would be wrong: only the numbers the API gives are kept then
+                    if (whole)
+                    {
+                        MissingEpisodeService.FillMissingIndexNumbers(list);
+                    }
+
                     var numbers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                     foreach (var item in list.Where(e => e.IndexNumber is int n && n > 0))
                     {
