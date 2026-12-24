@@ -64,7 +64,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return Path.Combine(Folder, episode.Id.ToString("N") + "-" + key + ".mp4");
         }
 
-        /// <summary>Builds the missing clips of every real episode that has no source preview; removes the clips of gone files</summary>
+        /// <summary>
+        /// Builds the missing clips of every real episode that has no source preview; removes the clips of gone files.
+        /// An episode still in the library whose file cannot be reached (disk not mounted, network share down) keeps its clip.
+        /// </summary>
         public async Task BuildAllAsync(IProgress<double> progress, CancellationToken cancellationToken)
         {
             var ffmpeg = _mediaEncoder.EncoderPath;
@@ -78,6 +81,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             var episodes = _library.GetItemList(new InternalItemsQuery { IncludeItemTypes = new[] { BaseItemKind.Episode }, IsVirtualItem = false, Recursive = true })
                 .OfType<Episode>().Where(e => !string.IsNullOrEmpty(e.Path) && e.RunTimeTicks > 0).ToList();
             var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var unreachable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // ids, which the clips' names start with
             int built = 0, skipped = 0, failed = 0, tooShort = 0;
             for (var i = 0; i < episodes.Count; i++)
             {
@@ -85,7 +89,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 progress?.Report(100.0 * i / Math.Max(1, episodes.Count));
                 var episode = episodes[i];
                 var target = ClipPath(episode);
-                if (target == null) { continue; }
+                if (target == null) { unreachable.Add(episode.Id.ToString("N")); continue; }
                 wanted.Add(Path.GetFileName(target));
                 if (File.Exists(target)) { skipped++; continue; }
 
@@ -100,10 +104,17 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             // clips of files that changed or left the library
             foreach (var file in Directory.EnumerateFiles(Folder, "*.mp4"))
             {
-                if (!wanted.Contains(Path.GetFileName(file))) { try { File.Delete(file); } catch (IOException) { } }
+                var name = Path.GetFileName(file);
+                var kept = wanted.Contains(name) || (unreachable.Contains(name.Split('-')[0]) && !name.EndsWith(".part.mp4", StringComparison.OrdinalIgnoreCase));
+                if (!kept) { try { File.Delete(file); } catch (IOException) { } }
             }
 
             progress?.Report(100);
+            if (unreachable.Count > 0)
+            {
+                _logger.LogWarning("🎞️ [PREVIEW CLIP] ⚠️ {Count} episode file(s) out of reach: their clips are kept", unreachable.Count);
+            }
+
             _logger.LogInformation("🎞️ [PREVIEW CLIP] {Built} built, {Skipped} already there or with a source preview, {Short} too short, {Failed} failed ({Total} episodes)", built, skipped, tooShort, failed, episodes.Count);
         }
 
