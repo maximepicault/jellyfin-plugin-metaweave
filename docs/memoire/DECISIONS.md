@@ -1,4 +1,6 @@
 # Index
+D060 | active | Dates given by an API are UTC, whatever the server's time zone; only an ambiguous one (« 03/04/2024 ») depends on a language, Jellyfin's display language, never `CultureInfo.CurrentCulture` | —
+D059 | active | What could not be read is never taken as empty: a failed image answer, an unreadable `people.json`, an unmounted disk or a dump that is down removes nothing and is not saved over; the API key and private headers stay with the source's own host for the preview videos | dépend de D049
 D058 | active | The People page is a gallery of round faces with the entry beside it; a photo is framed once (2:3, circle at its top) for Jellyfin's round and tall displays, and every round face keeps the top of the photo | dépend de D007 ; motivée par P077
 D057 | active | A page « À faire », first tab, lists what waits for the user, read from what the services already know; a number on a tab always means something waits (four tabs out of eight have one) | —
 D056 | active | A source is one prefix shown as one block with its connectors inside, folded to one line each beyond 5 sources; the settings are shown one section at a time | dépend de D002 ; motivée par P076
@@ -59,6 +61,28 @@ D002 | active | Multi-source configuration keyed by tag prefix; legacy single-so
 D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, ExcludeAssets=runtime) | remplacée par D026
 
 # Détail
+
+## D060 — Dates of an API are UTC, ambiguous ones follow Jellyfin's display language
+- Date : 2026-12-24 (committed in c300d1c)
+- Contexte : audit of the code. « 2024-04-03 » was read as local time, which Jellyfin converts to UTC when saving: the 2 April at 22:00 on a server in Paris. Texts were read with `CultureInfo.CurrentCulture`, which in Jellyfin is the language of the browser that sent the request (`Accept-Language`), or the machine's for a scheduled task: the same text could be read in two ways, and « 8,5 » as 85.
+- Décision (assistant, within the maintainer's request to fix the audit's findings) : `JsonPathExtractor.ParseDate` and `ParseNumber` are the only readers of dates and numbers written as text. No time zone = UTC. « 03/04/2024 » is read in `Plugin.DisplayCulture` (Jellyfin's display language), then day first when that is impossible. A single comma is a decimal comma.
+- Alternatives écartées : the machine's language → English in the Docker image whatever the user's; a setting per source → one more field for a rare format.
+- Conséquences : never `DateTime.TryParse(text)` or `float.TryParse(text)` on an API's value. Dates already stored one day early are corrected by the next refresh of the source.
+- Liens : —
+- Code : Services/JsonPathExtractor.cs, Services/JsonFieldMapper.cs, Services/DumpCoverageService.cs (`ReadDate`), Plugin.cs (`DisplayCulture`); docs/architecture/json-mapping.md; tools/ui-test/robustness-real.mjs
+- À réévaluer si : an API gives ambiguous dates in another language than Jellyfin's [supposé: condition proposed by the assistant].
+- Fiabilité : [vérifié] on a 12.4 bench in Paris time, read in Jellyfin's database: wrong before, right after; the browser's language changing the reading was seen on the same bench.
+
+## D059 — What could not be read is never taken as empty
+- Date : 2026-12-24 (committed in 18c7adc, fd62379, 91f9c1e, 735299d, 4b01757 and a4cae22)
+- Contexte : audit of the code; the same mistake was found in five places: images removed when a source was down, that failure cached for 24 h, casts emptied when `people.json` could not be read, preview clips deleted with the media disk unmounted, a dump that is down downloaded again for every file. Also: the API key sent to the host of a preview video.
+- Décision (assistant, within the maintainer's request to fix the audit's findings) : a reader says « could not be read » apart from « nothing » (null plus the `unanswered` callback for the images, `IsUnreadable` for the two people files, the list of unreachable ids for the clips), and whoever removes or saves must look at it. A 404 of an API counts as unread for the images; only a local source can say that an element is gone. A dump's failure is remembered 2 minutes. For an address on another host, `SourceHeaders.ApplyFor` keeps the key and every custom header outside a short public list.
+- Alternatives écartées : saving over an unreadable file after a warning → the good `.bak` would be lost at the second save; dropping all custom headers for image and video downloads too → breaks the CDN checks they were added for (docs/architecture/images.md).
+- Conséquences : an image the API answers with a 404 stays in Jellyfin. Custom headers still go to another host for image and video downloads, and `X-API-Key` still follows a redirect of the metadata calls.
+- Liens : dépend de D049
+- Code : Api/CustomApiClient.cs (`GetImagesAsync`, `FetchImagesFromApiAsync`), Services/SourceRefreshService.cs (`ApplyImagesAsync`), Services/PreviewClipService.cs, Services/PeopleStore.cs, Services/CastOverlayStore.cs, Api/PeopleController.cs (`Unreadable`), Services/DumpStore.cs (`RecentFailure`), Services/VideoDownloadService.cs, Api/SourceHeaders.cs, Api/PreviewController.cs; tools/ui-test/robustness-real.mjs
+- À réévaluer si : an API uses 404 to mean « no more images » [supposé: condition proposed by the assistant].
+- Fiabilité : [vérifié] each case reproduced with the former plugin and gone with the new one (`robustness-real.mjs`, 31 failures then 43/43, 12.4 bench). Not verified: real server.
 
 ## D058 — People as a gallery of round faces, one framing per photo
 - Date : 2026-12-24 (committed in 9a0875f, theme faces in fa3ae13)
