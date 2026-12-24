@@ -2,7 +2,7 @@
 
 > Navigation map of the code: where each thing lives, what calls what, where state is kept. Read it FIRST to find the file to open, then the per-feature doc of this folder for the detail. It holds no business rules (those are in the per-feature docs) and no reasons (those are in `docs/memoire/DECISIONS.md`, cited as `Dxxx`).
 >
-> Anchors are symbol names, not line numbers: `grep -n` them. Verified against the code at commit f32fe3f (2026-11-24). When you add a service, a controller, a page, a stored file or a background job, update the matching table here in the same commit.
+> Anchors are symbol names, not line numbers: `grep -n` them. `tools/check-code-map.py`, run before each commit, refuses a class file, page, script, test or stored file that is not named here, and a name that is gone. It checks names only: the descriptions date from f32fe3f (2026-11-24) and from the commits since. When you add a service, a controller, a page, a stored file, a background job or a test script, update the matching table here in the same commit.
 
 ## 1. Layout
 
@@ -29,6 +29,7 @@
 | `CustomImageProvider` | `IRemoteImageProvider` | Images for all types, picker URLs, download (`GetImageResponse`) |
 | `CustomPhotoAlbumProvider`, `CustomFolderProvider` | `IRemoteMetadataProvider<PhotoAlbum / Folder, ItemLookupInfo>` | Tagged album folders (`photo-albums.md`) |
 | `CustomPhotoProvider` | `ICustomMetadataProvider<Photo>` (late order, forced) | One photo, after Jellyfin's EXIF provider |
+| `CustomAlbumCastProvider` | `ICustomMetadataProvider<PhotoAlbum / Folder>` (forced) | People of an album folder (`photo-albums.md`) |
 | `EpisodePhotoImageProvider` | `IRemoteImageProvider` | Offers an episode’s photos in the interactive image search only |
 | `IntroSegmentProvider` | `IMediaSegmentProvider` (registered in DI, not found by reflection) | « Intro » segments of episodes (`intro.md`) |
 | `CustomExternalId` | `IExternalId` | Shows `ProviderIds["custom"]` in the metadata editor; `Key` is always `"custom"` |
@@ -57,6 +58,7 @@
 | `CustomApiClient` (owns its `JsonFieldMapper` and `ResilientHttp`) | cache, `LocalSourceStore`, `DumpStore` | every provider and most services |
 | `SourceResolver` | — | providers, `MissingEpisodeService`, `SourceRefreshService`, `CastApplyService`, `EpisodePositionService` |
 | `TaxonomyStore` (hosted, D012) | — | static `TaxonomyStore.Tags/Genres` called by series/season/episode providers and `MissingEpisodeService` |
+| `TermImageStore` | — | Taxonomy, LibraryIndex and Discover controllers, `BackupService` (`theme-index.md`) |
 | `TaxonomyService` (hosted) | `ILibraryManager`, `TaxonomyStore` | Taxonomy controller; hooks `ItemAdded/ItemUpdated` |
 | `CastOverlayStore` | — | providers, `CastInheritance`, `CastApplyService`, `MissingEpisodeService` |
 | `CastCatalog`, `AlbumCatalog`, `CastInheritance`, `CastApplyService` | library, stores | People controller, providers, `MissingEpisodesTask` |
@@ -82,6 +84,22 @@
 | `LibraryIndexService` (hosted) | Jellyfin's database context (read only), library, `IDtoService` | LibraryIndex controller (`theme-index.md`), Discover controller (`theme-discover.md`) |
 
 Helpers get a non-generic `ILogger` from the registrator, so their log lines carry their own category (CLAUDE.md, logging).
+
+### 2.3 Static helpers (no state, nothing to register)
+
+The parsers and mappers of the pipeline are named in §3. The others:
+
+| Helper | What it does | Used by |
+|---|---|---|
+| `ChapterParser` | time codes of chapters (`episode-media.md`) | `JsonFieldMapper`, `LocalSourceStore`, `ChapterService` |
+| `KnownMetadata` | gives back what the library knows when a source did not answer (`maintenance.md`) | series, season and episode providers, `SourceRefreshService` |
+| `SeasonNumbers` | season number of episodes in a tagged season folder (`missing-episodes.md`) | `CustomEpisodeProvider`, `MissingEpisodeService` |
+| `DumpSearch` | Jellyfin's « Identify » screen, fed by the dumps | episode and movie providers |
+| `PersonPhotoUrl` | completes a person's photo path with the image server's address (`people-cast.md`) | `CustomApiClient` |
+| `ExifOrientation` | bakes the EXIF rotation into the pixels (`local-sources.md`, `episode-photos.md`) | image provider and downloads, photo services |
+| `EpisodePhotoFolders` | numbered photo folders of an episode; the only place that turns a client's file name into a path (`episode-photos.md`) | photo services and controller, `ImageFolderIgnoreRule` |
+| `JsonPickSample` | short copy of an answer for the click-to-fill tree (`ui-pages.md`) | `CustomApiClient` |
+| `CutMath` | positions and subtitles after a cut (`intro.md`) | `EpisodeCutter`, `CutService`, `CutStore` |
 
 ## 3. Metadata pipeline (one provider call)
 
@@ -153,7 +171,12 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `intros.json`, `intro-clips/` | `IntroStore` |
 | `cuts.json`, `cut-queue.json`; beside a cut video `*.intro-original` (and `*.intro-cut` while writing) | `CutStore`, `CutService` |
 | `taxonomy.json`, `taxonomy-seen.json` | `TaxonomyStore` |
+| `term-images.json` | `TermImageStore` (pictures chosen for genres and tags) |
 | `diagnostic.json` | `DiagnosticService` |
+| `source-health.json` | `SourceHealth` (last answer and last failure of each source, `maintenance.md`) |
+| `auto-refresh.json` | `AutoRefreshService` (last scheduled refresh of each source) |
+| `applied-images.json` | `SourceRefreshService` (default images last applied per item, `local-sources.md`) |
+| `backups/` (each archive holds a `backup.json` manifest) | `BackupService` |
 | `watch-history/{userId}/{year}.json` | `WatchHistoryService` (what each user watched, for the year in review) |
 | `watch-marks/{userId}.json` | `WatchMarksService` (each user's watched states under the files' tags, or their content) |
 | `media-prints.json` | `MediaPrints` (a quick fingerprint per video path; made again when lost) |
@@ -223,7 +246,7 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 |---|---|
 | add a service | class in `Services/` + registration in `PluginServiceRegistrator` + §2.2 here |
 | add an endpoint | controller in `Api/` (route `CustomMetadata/…`, `[Authorize(Policy = "RequiresElevation")]`) + §6 here + the page that calls it |
-| add a page | `Configuration/x.html` (styles inside `data-role="page"`), entry in `Plugin.GetPages`, tab bar copy in every page, §7 here |
+| add a page | `Configuration/<name>.html` (styles inside `data-role="page"`), entry in `Plugin.GetPages`, tab bar copy in every page, §7 here |
 | store a new file | a store class with atomic write; §5 here |
 | change how a tag is found | `TagParser` only (single regex), then the per-provider order of §3.1; D003 |
 | change numbering of virtual episodes | `MissingEpisodeService` (`FillMissingIndexNumbers`, `AssignIndexNumbers`, `ComputeIndexNumbers`, `EnforceNumbersAsync`) + `CustomEpisodeProvider` (`TryGetAssignedNumber`); D009; test `missing-number-real.mjs` |
@@ -238,9 +261,16 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Missing episodes | `missing-number-real.mjs` (D009), `episode-number-real.mjs`, `download-real.mjs`, `download-parallel-real.mjs`, `downloads-real.mjs`, `local-preview-video-real.mjs`, `chapters-real.mjs` |
 | People and cast | `config-people-real.mjs` (`--quick`: cropper), `config-people-episodes-real.mjs` |
 | Dump | `dump-real.mjs` |
-| Intro detection, page and file cut | `intro-ui-real.mjs` `<url> <out_dir> <host_media_dir>`; `intro-real.py`, `intro-cut-real.py` `<url> <host_media_dir>` (ffmpeg on the host) |
-| Photo albums | `albums-real.mjs`, `photos-library-real.mjs` (theme screens), `album-people-real.mjs` (linked people), `people-photos-real.mjs` (People screen, « Photos »): `<url> <out_dir> <host_media_dir>` |
+| Something goes wrong (source, dump or video host down, disk not mounted, damaged file, odd dates and addresses) | `robustness-real.mjs` `<url> [work_dir]` (D059, D060) |
+| Backup, source health, scheduled refresh, notifications, incomplete elements | `maintenance-real.mjs` |
+| Watched states after a rename | `watch-marks.mjs`, `watch-prints.mjs` (by content), `watch-links.mjs` (by hand), `watch-repair.mjs` (lost earlier) |
+| Intro detection, page and file cut | `intro-ui-real.mjs` `<url> <out_dir> <host_media_dir>`; `intro-real.py`, `intro-cut-real.py` `<url> <host_media_dir>` (ffmpeg on the host); media made by `intro-media.py`, `intro_gen.py` |
+| Episode photo gallery | `photos-real.mjs` `<url> <out_dir> [media_dir]` (folders, access rights, signed links, viewer) |
+| Photo albums | `albums-real.mjs`, `photos-library-real.mjs` (theme screens), `album-people-real.mjs` (linked people), `people-photos-real.mjs` (People screen, « Photos »): `<url> <out_dir> <host_media_dir>`; `episode-albums-real.mjs` (albums sharing an episode's id) |
 | Taxonomy | `taxonomy-real.mjs`, `taxonomy-shots.mjs` |
+| Theme: lists and library screens | `index-real.mjs`; speed: `index-perf.mjs` on the library of `big-library.sh` |
+| Theme: home, search, year in review | `discover-real.mjs`, `year-split-series.mjs` |
+| Theme: look | `theme-seed.mjs` (varied data, first), `theme-audit.mjs` (every page), `theme-shots.mjs`, `theme-probe.mjs` (debugging aid) |
 | Shared UI | `admin-ui-real.mjs`, `diagnostic-real.mjs`, `improvements-real.mjs`, `shoot.mjs` |
 | Harness | `ui-test.sh`, `server.py`, `data.py`, `gen.py`, `chrome-session.mjs` (lock + Chrome cleanup), `quiet.mjs` |
 

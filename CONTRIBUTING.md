@@ -88,7 +88,7 @@ The repository ships two *hooks* that prevent silly mistakes. Enable them **once
 git config core.hooksPath .githooks
 ```
 
-- `pre-commit` refuses: `bin/`, `obj/`, DLLs, `.claude/settings.local.json`, files over 1 MB, `/home/<user>` paths, e-mail addresses, tokens and private keys, private IP addresses, and syntax errors in `.sh` and `.mjs` files. To add your own words that must never be published (your server's name, your login…), put them one per line in `.git/forbidden-words`: that file is not versioned.
+- `pre-commit` refuses: `bin/`, `obj/`, DLLs, `.claude/settings.local.json`, files over 1 MB, `/home/<user>` paths, e-mail addresses, tokens and private keys, private IP addresses, and syntax errors in `.sh` and `.mjs` files. It also refuses a commit after which `docs/architecture/code-map.md` would not name a class file, a page, a script, a test or a stored file, or would name one that is gone (`python3 tools/check-code-map.py` lists them). To add your own words that must never be published (your server's name, your login…), put them one per line in `.git/forbidden-words`: that file is not versioned.
 - `commit-msg` refuses a message that does not follow the format above.
 
 `git commit --no-verify` bypasses both: only use it when you know why.

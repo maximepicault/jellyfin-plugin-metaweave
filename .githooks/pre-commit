@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-commit checks: files that must never be committed, personal data or secrets, large files, script syntax.
+# Pre-commit checks: files that must never be committed, personal data or secrets, large files, script syntax, code map.
 # Enable (once per clone):  git config core.hooksPath .githooks
 # Words to forbid that are specific to YOUR machine (server name, login, path…): one per line in .git/forbidden-words
 # (this file is not versioned and must not be: it would contain exactly what we want to hide).
@@ -8,8 +8,13 @@ set -uo pipefail
 problems=0
 fail() { echo "✖ pre-commit: $*" >&2; problems=$((problems + 1)); }
 
+# 0. the written map of the code names everything that exists, and nothing gone (deletions count too)
+if grep -qE '\.(cs|html|js|mjs|py|sh)$|^docs/architecture/code-map\.md$' <<<"$(git diff --cached --name-only)" && command -v python3 >/dev/null; then
+  gaps="$(python3 "$(git rev-parse --show-toplevel)/tools/check-code-map.py" 2>&1)" || { fail "the code map is not up to date"; sed 's/^/    /' <<<"$gaps" >&2; }
+fi
+
 staged="$(git diff --cached --name-only --diff-filter=ACMR)"
-[ -z "$staged" ] && exit 0
+[ -z "$staged" ] && exit $((problems > 0))
 
 # 1. forbidden files
 while IFS= read -r f; do
