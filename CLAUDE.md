@@ -112,6 +112,7 @@ The per-feature detail lives in `docs/architecture/`. **Read the matching file b
 | `docs/architecture/theme-discover.md` | the theme's home, search page, « Dans le même esprit » row and year in review, `theme/projection-discover.js`, `CustomMetadata/Discover` |
 | `docs/architecture/maintenance.md` | backup and restore, source health, scheduled refresh, notifications, incomplete elements, keeping known data when a source is down, watched states after a rename |
 | `docs/architecture/taxonomy.md` | genres and tags rules |
+| `docs/architecture/studios.md` | studios: directory, logos, codes of the sources, « Studio » setting of a source, `studios.html` |
 | `docs/architecture/http-and-cache.md` | `ResilientHttp`, headers, CORS, source test, metadata cache |
 
 Rules that apply everywhere (they stay here): the request flow, `CustomId`, the provider id key, the config/XML rules, the logging style and the Git rules below. Never read `Configuration/config.html` whole (it is about 350 KB): use `grep` then read a range.

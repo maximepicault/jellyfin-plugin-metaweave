@@ -20,13 +20,20 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         private readonly JsonFieldMapper _fieldMapper;
         private readonly ResilientHttp _http;
         private readonly LocalSourceStore _localStore;
+        private readonly StudioStore _studios;
+
+        // Studio sheets being read, and those that failed a moment ago (a source that is down must not cost one call per element)
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task> _studioReads = new System.Collections.Concurrent.ConcurrentDictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> _studioFailures = new System.Collections.Concurrent.ConcurrentDictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        private static readonly TimeSpan StudioRetry = TimeSpan.FromMinutes(10);
 
         public CustomApiClient(
             IHttpClientFactory httpClientFactory, 
             ILogger logger,
             MetadataCacheService cacheService,
             LocalSourceStore localStore = null,
-            DumpStore dumpStore = null)
+            DumpStore dumpStore = null,
+            StudioStore studios = null)
         {
             _httpClientFactory = httpClientFactory;
             _logger = logger;
@@ -34,6 +41,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             _fieldMapper = new JsonFieldMapper(logger);
             _http = new ResilientHttp(logger, localStore, dumpStore);
             _localStore = localStore;
+            _studios = studios;
         }
 
         /// <summary>
@@ -155,6 +163,177 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             bool bypassCache = false,
             Action unanswered = null)
         {
+            var response = await GetSourceMetadataAsync(itemId, itemType, source, cancellationToken, bypassCache, unanswered);
+            return await WithStudiosAsync(response, itemId, source, cancellationToken);
+        }
+
+        /// <summary>
+        /// The answer with the studios of the directory in place of what the source sent (StudioStore.Resolve). Done after the cache, on
+        /// a copy: a studio renamed or linked in the plugin shows at once, and the cached answer stays what the source said.
+        /// </summary>
+        /// <param name="itemId">Identifier of the element in the source; null when it has none of its own (a photo of an album's list)</param>
+        public async Task<CustomMetadataResponse> WithStudiosAsync(CustomMetadataResponse response, string itemId, SourceConfiguration source, CancellationToken cancellationToken)
+        {
+            if (response == null || _studios == null || string.IsNullOrWhiteSpace(source?.Prefix))
+            {
+                return response;
+            }
+
+            if (!string.IsNullOrWhiteSpace(source.StudioEndpoint) && string.IsNullOrEmpty(StudioStore.RuleOf(source.Prefix)?.StudioMode))
+            {
+                foreach (var (code, name) in StudioStore.Pair(response.StudioCodes, response.Studios).Where(p => p.Code != null))
+                {
+                    await LearnStudioAsync(code, name, source, cancellationToken);
+                }
+            }
+
+            var copy = response.Clone();
+            copy.Studios = _studios.Resolve(source.Prefix, itemId, response.StudioCodes, response.Studios);
+            return copy;
+        }
+
+        /// <summary>Reads the sheet of a studio the first time its code is met, and puts it in the directory</summary>
+        private async Task LearnStudioAsync(string code, string name, SourceConfiguration source, CancellationToken cancellationToken)
+        {
+            // A code already linked was learned, or linked by hand: the sheet is then read again only when it is asked for
+            if (_studios.IsLinked(source.Prefix, code) || _studios.IsUnreadable)
+            {
+                return;
+            }
+
+            var key = source.Prefix + "|" + code;
+            if (_studioFailures.TryGetValue(key, out var failed) && DateTime.UtcNow - failed < StudioRetry)
+            {
+                return;
+            }
+
+            // Elements are read several at a time: the first that meets a code reads its sheet, the others wait for it
+            try
+            {
+                await _studioReads.GetOrAdd(key, _ => ReadAsync());
+            }
+            finally
+            {
+                _studioReads.TryRemove(key, out _);
+            }
+
+            async Task ReadAsync()
+            {
+                try
+                {
+                    var (data, error) = await GetStudioAsync(code, source, cancellationToken);
+                    if (data == null)
+                    {
+                        _logger.LogWarning("🏢 [STUDIOS] ⚠️ No sheet for studio '{Code}' of source '{Source}': {Error}", code, source.Name, error);
+                        _studioFailures[key] = DateTime.UtcNow;
+                        return;
+                    }
+
+                    var (logo, _, logoError) = await SaveStudioImageAsync(data.Logo, source, cancellationToken);
+                    if (logoError != null)
+                    {
+                        _logger.LogWarning("🏢 [STUDIOS] ⚠️ Logo of '{Name}' not kept: {Error}", data.Name, logoError);
+                    }
+
+                    if (_studios.Learn(source.Prefix, code, data, logo) == null)
+                    {
+                        _studioFailures[key] = DateTime.UtcNow;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    // The import was stopped: read again at the next one
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "🏢 [STUDIOS] ⚠️ The sheet of studio '{Code}' could not be kept", code);
+                    _studioFailures[key] = DateTime.UtcNow;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Sheet of ONE studio (SourceConfiguration.StudioEndpoint), by its code. No cache: it is read once, then kept in the directory.
+        /// Error → Studio null + a message in French (shown in the UI). The logo is a full address.
+        /// </summary>
+        public async Task<(StudioData Studio, string Error)> GetStudioAsync(string code, SourceConfiguration source, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(source?.StudioEndpoint) || source.IsLocal || source.IsDump || source.IsPeople)
+            {
+                return (null, "Cette source n'a pas d'adresse de fiche de studio");
+            }
+
+            if (IsPlaceholderUrl(source.BaseUrl))
+            {
+                return (null, "URL de base absente ou d'exemple");
+            }
+
+            var url = ResilientHttp.BuildUrl(source.BaseUrl, source.StudioEndpoint, code);
+            var client = _httpClientFactory.CreateClient(SourceRedirectHandler.ClientName);
+            AddHeadersToClient(client, source);
+            _logger.LogInformation("🏢 [STUDIOS] GET {Url} (source '{SourceName}')", url, source.Name);
+            var fetch = await _http.GetStringAsync(client, url, source, "🏢 [STUDIOS]", cancellationToken);
+            if (!fetch.IsSuccess)
+            {
+                return (null, $"La source n'a pas répondu ({(fetch.StatusCode.HasValue ? $"HTTP {fetch.StatusCode}" : fetch.Error)}) pour le studio « {code} »");
+            }
+
+            try
+            {
+                using var json = JsonDocument.Parse(fetch.Content);
+                var studio = _fieldMapper.MapToStudio(json, source.StudioMappings);
+                if (studio == null)
+                {
+                    return (null, "Réponse reçue mais aucun nom trouvé : vérifiez le champ « Nom » de la fiche d'un studio");
+                }
+
+                studio.Logo = PreviewMapper.ResolveUrl(studio.Logo, source.BaseUrl);
+                return (studio, null);
+            }
+            catch (JsonException)
+            {
+                return (null, "La réponse n'est pas du JSON valide");
+            }
+        }
+
+        /// <summary>
+        /// Downloads the logo or the background of a studio and keeps it in the plugin. An SVG cannot be drawn by the server: its text is
+        /// returned, for the page to turn into a PNG. {source}: whose headers to use (null: a pasted address).
+        /// </summary>
+        public async Task<(string Url, string Svg, string Error)> SaveStudioImageAsync(string url, SourceConfiguration source, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(url) || _localStore == null)
+            {
+                return (null, null, null);
+            }
+
+            var (data, _, error) = await DownloadImageAsync(url, source, false, cancellationToken);
+            if (data == null)
+            {
+                return (null, null, "Image non téléchargée : " + (error ?? "réponse vide"));
+            }
+
+            if (LocalSourceStore.DetectImage(data) == null && data.Length <= 1_000_000)
+            {
+                var text = System.Text.Encoding.UTF8.GetString(data);
+                if (text.Contains("<svg", StringComparison.OrdinalIgnoreCase) && !text.Contains("<html", StringComparison.OrdinalIgnoreCase))
+                {
+                    return (null, text, "Ce logo est un SVG : ouvrez la fiche du studio et reprenez-le avec « Prendre celui de la source »");
+                }
+            }
+
+            var saved = _localStore.SaveImage(StudioStore.ImagesDataId, "s", data, out var refused);
+            return (saved, null, saved == null ? refused : null);
+        }
+
+        private async Task<CustomMetadataResponse> GetSourceMetadataAsync(
+            string itemId,
+            string itemType,
+            SourceConfiguration source,
+            CancellationToken cancellationToken,
+            bool bypassCache,
+            Action unanswered)
+        {
             var api = await GetApiMetadataAsync(itemId, itemType, source, cancellationToken, bypassCache, unanswered);
 
             // A local series/season may take over the one of this API element: applied here, after the (cached) API
@@ -225,6 +404,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 Tags = UnionText(local.Tags, api.Tags),
                 Genres = UnionText(local.Genres, api.Genres),
                 Studios = UnionText(local.Studios, api.Studios),
+                StudioCodes = api.StudioCodes,
                 Cast = MetadataMerger.UnionCast(new[] { local.Cast, api.Cast }),
                 PremiereDate = local.PremiereDate ?? api.PremiereDate,
                 CommunityRating = local.CommunityRating ?? api.CommunityRating,
@@ -941,6 +1121,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             var isEpisodeList = string.Equals(itemType, "episodelist", StringComparison.OrdinalIgnoreCase);
             var isPerson = string.Equals(itemType, "person", StringComparison.OrdinalIgnoreCase);
             var isPhotoList = string.Equals(itemType, "albumphotos", StringComparison.OrdinalIgnoreCase);
+            var isStudio = string.Equals(itemType, "studio", StringComparison.OrdinalIgnoreCase);
+            if (isStudio && string.IsNullOrWhiteSpace(source.StudioEndpoint))
+            {
+                result.Error = "Adresse de la fiche d'un studio vide";
+                return result;
+            }
+
             if (string.Equals(itemType, "photo", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(source.PhotoEndpoint))
             {
                 result.Error = "Adresse d'une photo vide";
@@ -953,6 +1140,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             if (isPerson)
             {
                 url = ResilientHttp.BuildUrl(source.BaseUrl, source.PersonEndpoint, itemId);
+            }
+            else if (isStudio)
+            {
+                url = ResilientHttp.BuildUrl(source.BaseUrl, source.StudioEndpoint, itemId);
             }
             else if (isEpisodeList)
             {
@@ -1033,6 +1224,20 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
                     result.Person.Photo = PersonPhotoUrl.Resolve(result.Person.Photo, source.PersonMappings?.PhotoBaseUrl, source.BaseUrl);
                 }
+                else if (isStudio)
+                {
+                    result.Studio = _fieldMapper.MapToStudio(jsonDoc, source.StudioMappings);
+                    if (result.Studio == null)
+                    {
+                        result.Error = "Aucun nom trouvé : vérifiez le champ « Nom » de la fiche d'un studio";
+                        return result;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(result.Studio.Logo))
+                    {
+                        result.ImagePreviews = await PreviewImagesAsync(new List<ImageInfo> { new ImageInfo { Type = "Logo", Url = result.Studio.Logo } }, source, cancellationToken);
+                    }
+                }
                 else if (isEpisodeList)
                 {
                     var episodes = _fieldMapper.MapToEpisodeList(jsonDoc, source.EpisodeListMappings ?? new EpisodeListMapping());
@@ -1061,6 +1266,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 else
                 {
                     result.Metadata = _fieldMapper.MapToMetadata(jsonDoc, mapping);
+                    result.Studios = StudioStore.Pair(result.Metadata?.StudioCodes, result.Metadata?.Studios).Select(p =>
+                    {
+                        var known = _studios?.Match(source.Prefix, p.Code, p.Name);
+                        return new SourceStudioPreview { Code = p.Code, Name = p.Name, StudioId = known?.Id, Studio = known?.Name };
+                    }).ToList();
                     result.Images = _fieldMapper.MapToImages(jsonDoc, mapping);
                     if (!string.Equals(itemType, "season", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(itemType, "series", StringComparison.OrdinalIgnoreCase))
@@ -1089,6 +1299,15 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
     {
         public string File { get; set; }
         public string Title { get; set; }
+    }
+
+    /// <summary>A studio as the tested answer gives it, and the one it is linked to (StudioId null: none yet)</summary>
+    public class SourceStudioPreview
+    {
+        public string Code { get; set; }
+        public string Name { get; set; }
+        public string StudioId { get; set; }
+        public string Studio { get; set; }
     }
 
     /// <summary>
@@ -1131,6 +1350,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
         public CustomMetadataResponse Metadata { get; set; }
         public PersonData Person { get; set; }
+
+        /// <summary>Test "studio": the sheet of a studio</summary>
+        public StudioData Studio { get; set; }
+
+        /// <summary>The studios the element names, and the entry of the directory each one leads to</summary>
+        public List<SourceStudioPreview> Studios { get; set; }
+
         public List<ImageInfo> Images { get; set; }
 
         /// <summary>The first images, downloaded by the plugin, for the test screen to display</summary>
@@ -1154,8 +1380,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         /// <summary>A photo whose source adds its album's tags to it (SourceConfiguration.PhotoInheritAlbumTags)</summary>
         public List<string> InheritedTags { get; set; }
 
-        /// <summary>Studios (FieldMapping.Studio)</summary>
+        /// <summary>Studios (FieldMapping.Studio); once out of GetMetadataAsync, those of the directory (StudioStore.Resolve)</summary>
         public List<string> Studios { get; set; }
+
+        /// <summary>Codes of the studios in the source (FieldMapping.StudioCode)</summary>
+        public List<string> StudioCodes { get; set; }
+
+        /// <summary>A copy to adjust without touching the cached answer</summary>
+        public CustomMetadataResponse Clone() => (CustomMetadataResponse)MemberwiseClone();
         public List<CastMember> Cast { get; set; }
         public DateTime? PremiereDate { get; set; }
         public float? CommunityRating { get; set; }

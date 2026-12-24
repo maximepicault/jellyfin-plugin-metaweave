@@ -391,7 +391,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             if (from.Tags != null && from.Tags.Length > 0) { to.Tags = Union(from.Tags, to.Tags); }
             if (from.Genres != null && from.Genres.Length > 0) { to.Genres = Union(from.Genres, to.Genres); }
-            if (from.Studios != null && from.Studios.Length > 0) { to.Studios = Union(from.Studios, to.Studios); }
+            if (from.Studios != null && from.Studios.Length > 0)
+            {
+                var studios = Union(from.Studios, to.Studios);
+                to.Studios = StudioStore.Current?.Settle(TagsOf(from).Concat(TagsOf(to)).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), studios, false) ?? studios;
+            }
 
             foreach (var id in from.ProviderIds ?? new Dictionary<string, string>())
             {

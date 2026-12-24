@@ -80,6 +80,13 @@ namespace Jellyfin.Plugin.CustomMetadata
                 },
                 new PluginPageInfo
                 {
+                    // "Studios" screen: their logos, texts and codes. Reached from the tab bar, not from the left menu.
+                    Name = "CustomMetadataStudios",
+                    DisplayName = "Studios",
+                    EmbeddedResourcePath = GetType().Namespace + ".Configuration.studios.html"
+                },
+                new PluginPageInfo
+                {
                     // "Intros" screen: intro clips of series and what was found in their episodes. Reached from the tab bar, not from the left menu.
                     Name = "CustomMetadataIntros",
                     DisplayName = "Intros",

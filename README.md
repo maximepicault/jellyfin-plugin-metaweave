@@ -16,6 +16,7 @@ A file or folder whose name carries a `{prefix-ID}` tag (for example `{dm-1234}`
 - **Missing episodes**: from an episode list provided by the API (or a local source), the plugin creates greyed-out "virtual" episodes for those that have no file, with thumbnail, duration, overview and a preview video. A dedicated screen ("Épisodes manquants") lists what is missing, with a "copy name" button (`Title {prefix-ID}`) to name the future file.
 - **Photo albums** (API and local sources, off by default): tagged album folders, sub-albums included, and their photos get their metadata. See [Photo albums](#photo-albums).
 - **Cast**: a people directory shared by all sources (deduplicated by identifier and by name, with photos), hand-entered casts for local episodes, and casts for series, seasons and episodes of API sources attached by tag, without modifying the API.
+- **Studios**: a directory of studios with their logo, text and website, shown by Jellyfin. A source can be a studio, or give the one of each element by name or by code. See [Studios](#studios).
 - **Files that bundle several episodes**: `Ep {dm-1} {dm-2}.mkv` merges the metadata (the first tag is the reference, lists are merged without duplicates, episode range `3-4`).
 - **Images**: posters, backdrops, logos, banners and thumbnails, fetched with the source's HTTP settings; optional conversion of portrait thumbnails to 16:9.
 - **Network robustness**: per-attempt timeout, retries with growing delays, concurrent-request limit, memory + disk cache, and a "Test source" button.
@@ -71,6 +72,18 @@ Set the source's "episode list" endpoint (for example `/sources/{id}/videos`): `
 ### Cast
 
 The **Personnes** screen holds the directory (add by identifier from a people source, or enter by hand with a photo) and the **distribution** tab: series, seasons and episodes of API sources (by tag or by a typed identifier), and photo albums, photos and videos, chosen from their pictures, several at once, with or without an identifier in their name. After a change, **"Appliquer aux épisodes"** refreshes only the affected episodes. The "Importer le casting" (import cast) setting must be on.
+
+### Studios
+
+The « Studios » tab shows every studio of your library, as a gallery with a sheet beside it: name, other names, text, website, country, year, logo. One logo file is enough: the plugin draws from it the 16:9 picture Jellyfin shows, on a colour you can change.
+
+In a source, the « Studio » section says where the studio comes from:
+
+- **« Cette source est un studio »**: all its elements carry the studio you choose, without asking the API anything.
+- **« La source donne le studio de chaque élément »**: a field for the code, a field for the name, or both; a studio for the elements that have none; and, if the API has an address for one studio, its sheet (name, logo, text) is read once.
+- **« Pas de studio »**: the plugin writes nothing, what Jellyfin has stays.
+
+A code or a spelling the plugin does not know waits under « À relier »: say which studio it is, and the elements already in the library are corrected at once. Elements locked in Jellyfin are never changed.
 
 ### Photo albums
 

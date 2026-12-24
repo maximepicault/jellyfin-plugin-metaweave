@@ -81,6 +81,28 @@ namespace Jellyfin.Plugin.CustomMetadata.Configuration
         public int AutoRefreshDays { get; set; }
 
         /// <summary>
+        /// Studios of this source's elements. Empty: the source gives them (Studio and StudioCode of the field mappings). "Is": the source
+        /// is itself a studio (<see cref="StudioId"/>). "None": the plugin writes none. Holds for the whole prefix: the page saves it on
+        /// each of its connectors, StudioStore.RuleOf reads it.
+        /// </summary>
+        public string StudioMode { get; set; } = string.Empty;
+
+        /// <summary>"Is": the studio of the directory every element carries</summary>
+        public string StudioId { get; set; } = string.Empty;
+
+        /// <summary>"Is": an element whose answer names a studio keeps its own</summary>
+        public bool StudioKeepOwn { get; set; }
+
+        /// <summary>The source gives the studios: the one of an element that has none. Empty: no studio</summary>
+        public string StudioFallbackId { get; set; } = string.Empty;
+
+        /// <summary>API source: sheet of ONE studio ({id} = its code), read once for a code the directory does not know. Empty = disabled</summary>
+        public string StudioEndpoint { get; set; } = string.Empty;
+
+        /// <summary>API source: JSON fields of that sheet</summary>
+        public StudioMapping StudioMappings { get; set; } = new StudioMapping();
+
+        /// <summary>
         /// "People" source: supplies PEOPLE (cast) to the plugin's directory, by identifier
         /// (PersonEndpoint). It enriches no media and is never chosen by a file's tag.
         /// </summary>
@@ -380,6 +402,26 @@ namespace Jellyfin.Plugin.CustomMetadata.Configuration
         public string NoiseWords { get; set; } =
             "raw vostfr vosta vostf vosten vf vo va multi mult subbed dubbed uncensored censored "
             + "1080p 720p 480p 2160p 4k x264 x265 h264 h265 hevc aac flac web webrip webdl bluray bdrip hdtv";
+    }
+
+    /// <summary>
+    /// Mapping of the StudioEndpoint response (dot notation)
+    /// </summary>
+    public class StudioMapping
+    {
+        public string Name { get; set; } = "name";
+
+        /// <summary>Path (completed with the API's BaseUrl) or URL of the logo</summary>
+        public string Logo { get; set; } = "logo";
+
+        public string Overview { get; set; } = "description";
+
+        public string Website { get; set; } = "website";
+
+        public string Country { get; set; } = "country";
+
+        /// <summary>Year or date of creation</summary>
+        public string Year { get; set; } = "year";
     }
 
     /// <summary>

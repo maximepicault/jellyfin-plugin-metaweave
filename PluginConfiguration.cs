@@ -209,6 +209,9 @@ namespace Jellyfin.Plugin.CustomMetadata
         /// <summary>Studio(s): a text, a list of texts or a list of objects (with the same item field as the tags). Empty = ignored</summary>
         public string Studio { get; set; } = "studio";
 
+        /// <summary>Code(s) or identifier(s) of the studio(s) in this source, linked to a studio of the directory (StudioStore). Wins over the name. Empty = ignored</summary>
+        public string StudioCode { get; set; } = "";
+
         /// <summary>The overview is HTML (br, p, li, entities): converted to plain text. Off by default</summary>
         public bool OverviewIsHtml { get; set; } = false;
 

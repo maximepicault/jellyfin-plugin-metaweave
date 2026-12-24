@@ -68,8 +68,8 @@
 
         /* Page header */
         /* Tab bar shared by the plugin's pages: keep it identical in config.html, missing.html, people.html and diagnostic.html */
-        #CustomMetadataConfigPage .cmn-nav { position: relative; display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
-        #CustomMetadataConfigPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 13px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
+        #CustomMetadataConfigPage .cmn-nav { position: relative; display: flex; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
+        #CustomMetadataConfigPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 10px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
         #CustomMetadataConfigPage .cmn-tab:hover { color: #fff; }
         #CustomMetadataConfigPage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
         #CustomMetadataConfigPage .cmn-tab[aria-current="page"] { color: #fff; border-bottom-color: #00a4dc; }
@@ -445,6 +445,29 @@
         #CustomMetadataConfigPage .cm-content-choice { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--cm-border); border-radius: 8px; cursor: pointer; }
         #CustomMetadataConfigPage .cm-content-choice.cm-sel { border-color: var(--cm-accent); background: rgba(0, 164, 220, 0.1); }
         #CustomMetadataConfigPage .cm-content-choice input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--cm-accent); }
+        /* « Studio »: one choice of three, each with its own fields under it */
+        #CustomMetadataConfigPage .cm-opt { border: 1px solid var(--cm-border); border-radius: 10px; margin-bottom: 12px; }
+        #CustomMetadataConfigPage .cm-opt.cm-sel { border-color: var(--cm-accent); background: rgba(0, 164, 220, 0.08); }
+        #CustomMetadataConfigPage .cm-opt > label { display: flex; gap: 13px; align-items: flex-start; padding: 15px 18px; cursor: pointer; }
+        #CustomMetadataConfigPage .cm-opt > label > input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--cm-accent); }
+        #CustomMetadataConfigPage .cm-opt > label b { display: block; font-weight: 600; }
+        #CustomMetadataConfigPage .cm-opt > label .cm-hint { margin: 2px 0 0; }
+        #CustomMetadataConfigPage .cm-opt-in { display: flex; flex-direction: column; gap: 16px; padding: 2px 18px 18px 51px; }
+        #CustomMetadataConfigPage .cm-opt-in .inputContainer, #CustomMetadataConfigPage .cm-opt-in .selectContainer { margin: 0; }
+        #CustomMetadataConfigPage .cm-opt-in .checkboxContainer { margin: 0; }
+        #CustomMetadataConfigPage .cm-opt-in details > summary { width: fit-content; padding: 6px 0; color: var(--cm-link); font-weight: 600; cursor: pointer; }
+        #CustomMetadataConfigPage .cm-opt-in details[open] > summary { margin-bottom: 8px; }
+        #CustomMetadataConfigPage .cm-newstudio { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
+        #CustomMetadataConfigPage .cm-newstudio .inputContainer { flex: 1 1 220px; }
+        #CustomMetadataConfigPage .cm-newstudio .emby-button { margin: 0; }
+        #CustomMetadataConfigPage .cm-studio { display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        #CustomMetadataConfigPage .cm-studio .cm-link { color: var(--cm-link); }
+        #CustomMetadataConfigPage .cm-studio:hover .cm-link { text-decoration: underline; }
+        #CustomMetadataConfigPage .cm-studio-logo { flex: none; display: flex; align-items: center; justify-content: center; width: 112px; aspect-ratio: 16 / 9; box-sizing: border-box; overflow: hidden; border-radius: 7px; border: 2px dashed rgba(255, 255, 255, 0.28); color: var(--cm-muted); font-weight: 700; }
+        #CustomMetadataConfigPage .cm-studio-logo:has(img) { border: 0; }
+        #CustomMetadataConfigPage .cm-studio-logo img { width: 100%; height: 100%; object-fit: cover; }
+        #CustomMetadataConfigPage .cm-studio b { overflow-wrap: anywhere; }
+        @container (max-width: 560px) { #CustomMetadataConfigPage .cm-opt-in { padding-left: 18px; } }
         #CustomMetadataConfigPage .cm-content-choice small { display: block; color: var(--cm-muted); }
         /* Albums: tree with covers, and the photos of an album */
         #CustomMetadataConfigPage .cm-t-album { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: center; padding-top: 4px; padding-bottom: 4px; }
@@ -760,6 +783,7 @@
                         <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
                         <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDownloads">Téléchargements <span class="cmn-count" data-cmn-count="downloads"></span></a>
                         <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes</a>
+                        <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataStudios">Studios <span class="cmn-count" data-cmn-count="studios"></span></a>
                         <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros</a>
                         <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
                         <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags</a>
@@ -921,6 +945,7 @@
                     <span class="cm-nav-group">Source</span>
                     <button type="button" class="cm-nav-item" data-go="general" aria-current="page"><span>Général</span><span class="cm-count" data-count-for="general"></span></button>
                     <button type="button" class="cm-nav-item" data-go="dump" data-types="dump"><span>Catalogue</span><span class="cm-count" data-count-for="dump"></span></button>
+                    <button type="button" class="cm-nav-item" data-go="studio" data-types="api dump local"><span>Studio</span><span class="cm-count" data-count-for="studio"></span></button>
                     <button type="button" class="cm-nav-item" data-go="person" data-types="people"><span>Personne</span><span class="cm-count" data-count-for="person"></span></button>
                     <span class="cm-nav-group" data-types="api local">Contenu</span>
                     <button type="button" class="cm-nav-item" data-go="group-video" data-types="api" data-content="video"><span>Séries et vidéos</span><span class="cm-count" data-count-for="group-video"></span></button>
@@ -1147,6 +1172,116 @@
                         </div>
                         </div>
                     </section>
+                    <section class="cm-pane" data-section="studio" data-types="api dump local" aria-labelledby="paneTitle-studio" hidden>
+                        <div><h3 class="cm-pane-title" id="paneTitle-studio">Studio</h3><p class="cm-pane-intro">Le studio des éléments de cette source. Le choix vaut pour toute la source, quels que soient ses connecteurs. Les logos et les textes se remplissent dans la page « Studios ».</p></div>
+                        <div role="radiogroup" aria-labelledby="paneTitle-studio">
+                        <div class="cm-opt">
+                            <label><input type="radio" name="srcStudioMode" value="Is" /><span><b>Cette source est un studio</b><span class="cm-hint">Tous ses éléments portent le même studio, sans rien demander à la source.</span></span></label>
+                            <div class="cm-opt-in" data-studio-mode="Is">
+                                <div class="selectContainer"><label class="selectLabel" for="srcStudioId">Studio</label><select is="emby-select" id="srcStudioId"></select></div>
+                                <div class="cm-newstudio" data-studio-new="srcStudioId" hidden><div class="inputContainer"><label class="inputLabel" for="srcStudioNewName">Nom du nouveau studio</label><input is="emby-input" type="text" id="srcStudioNewName" /></div><button is="emby-button" type="button" class="raised" data-studio-create="srcStudioId"><span>Créer</span></button></div>
+                                <button type="button" class="cm-studio" id="srcStudioOpen" hidden><span class="cm-studio-logo" id="srcStudioLogo"></span><span><b id="srcStudioName"></b><br /><span class="cm-link">Ouvrir sa fiche</span></span></button>
+                                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="srcStudioKeepOwn" /><span>Sauf si un élément donne le sien</span></label>
+                            </div>
+                        </div>
+                        <div class="cm-opt">
+                            <label><input type="radio" name="srcStudioMode" value="" checked /><span><b>La source donne le studio de chaque élément</b><span class="cm-hint" data-types="api dump">Un nom, un code, ou les deux. Le code passe avant le nom.</span><span class="cm-hint" data-types="local">Les albums et les photos ont leur champ « Studio ». Une série ou un épisode saisi ici n&#x27;en a pas.</span></span></label>
+                            <div class="cm-opt-in" data-studio-mode="">
+                                <div class="cm-grid cm-mono" data-types="api dump">
+                                <div class="inputContainer">
+                                    <label class="inputLabel" for="srcVideoStudioCode">Champ du code</label>
+                                    <input is="emby-input" type="text" id="srcVideoStudioCode" placeholder="studio.id" />
+                                    <div class="cm-hint">L&#x27;identifiant du studio dans cette source, par exemple <code>studio.id</code> ou <code>studios[].id</code>.</div>
+                                </div>
+                                <div class="inputContainer">
+                                    <label class="inputLabel" for="srcVideoStudio">Champ du nom</label>
+                                    <input is="emby-input" type="text" id="srcVideoStudio" placeholder="studio.name" />
+                                    <div class="cm-hint">Un texte, une liste de textes ou <code>studios[].name</code>.</div>
+                                </div>
+                                </div>
+                                <details id="srcStudioOthers" data-types="api"><summary>Champs par type de contenu</summary>
+                                <div class="cm-hint" style="margin: 0 0 12px;">Ils suivent les deux champs ci-dessus tant qu&#x27;ils n&#x27;ont pas été changés.</div>
+                                <div class="cm-grid cm-mono">
+                                <h4 data-content="video">Séries</h4>
+                                <div class="inputContainer" data-content="video">
+                                    <label class="inputLabel" for="srcSeriesStudioCode">Champ du code</label>
+                                    <input is="emby-input" type="text" id="srcSeriesStudioCode" placeholder="studio.id" />
+                                </div>
+                                <div class="inputContainer" data-content="video">
+                                    <label class="inputLabel" for="srcSeriesStudio">Champ du nom</label>
+                                    <input is="emby-input" type="text" id="srcSeriesStudio" placeholder="studio.name" />
+                                </div>
+                                <h4 data-content="video">Saisons</h4>
+                                <div class="inputContainer" data-content="video">
+                                    <label class="inputLabel" for="srcSourceStudioCode">Champ du code</label>
+                                    <input is="emby-input" type="text" id="srcSourceStudioCode" placeholder="studio.id" />
+                                </div>
+                                <div class="inputContainer" data-content="video">
+                                    <label class="inputLabel" for="srcSourceStudio">Champ du nom</label>
+                                    <input is="emby-input" type="text" id="srcSourceStudio" placeholder="studio.name" />
+                                </div>
+                                <h4 data-content="albums">Albums</h4>
+                                <div class="inputContainer" data-content="albums">
+                                    <label class="inputLabel" for="srcAlbumStudioCode">Champ du code</label>
+                                    <input is="emby-input" type="text" id="srcAlbumStudioCode" placeholder="studio.id" />
+                                </div>
+                                <div class="inputContainer" data-content="albums">
+                                    <label class="inputLabel" for="srcAlbumStudio">Champ du nom</label>
+                                    <input is="emby-input" type="text" id="srcAlbumStudio" placeholder="studio.name" />
+                                </div>
+                                <h4 data-content="albums">Photos et vidéos des albums</h4>
+                                <div class="inputContainer" data-content="albums">
+                                    <label class="inputLabel" for="srcPhotoStudioCode">Champ du code</label>
+                                    <input is="emby-input" type="text" id="srcPhotoStudioCode" placeholder="studio.id" />
+                                </div>
+                                <div class="inputContainer" data-content="albums">
+                                    <label class="inputLabel" for="srcPhotoStudio">Champ du nom</label>
+                                    <input is="emby-input" type="text" id="srcPhotoStudio" placeholder="studio.name" />
+                                </div>
+                                </div></details>
+                                <div class="inputContainer cm-mono" data-types="api">
+                                    <label class="inputLabel" for="srcStudioEndpoint">Adresse de la fiche d&#x27;un studio (facultatif)</label>
+                                    <input is="emby-input" type="text" id="srcStudioEndpoint" placeholder="/studios/{id}" />
+                                    <div class="cm-hint">Lue une fois par code encore inconnu : le studio est ajouté avec son nom, son logo et son texte.</div>
+                                </div>
+                                <details id="srcStudioSheet" data-types="api"><summary>Champs de cette fiche</summary>
+                                <div class="cm-grid cm-mono">
+                                <div class="inputContainer">
+                                    <label class="inputLabel" for="srcStudioSheetName">Nom</label>
+                                    <input is="emby-input" type="text" id="srcStudioSheetName" placeholder="name" />
+                                </div>
+                                <div class="inputContainer">
+                                    <label class="inputLabel" for="srcStudioSheetLogo">Logo</label>
+                                    <input is="emby-input" type="text" id="srcStudioSheetLogo" placeholder="logo" />
+                                    <div class="cm-hint">Un chemin ou une adresse d&#x27;image.</div>
+                                </div>
+                                <div class="inputContainer">
+                                    <label class="inputLabel" for="srcStudioSheetOverview">Description</label>
+                                    <input is="emby-input" type="text" id="srcStudioSheetOverview" placeholder="description" />
+                                </div>
+                                <div class="inputContainer">
+                                    <label class="inputLabel" for="srcStudioSheetWebsite">Site web</label>
+                                    <input is="emby-input" type="text" id="srcStudioSheetWebsite" placeholder="website" />
+                                </div>
+                                <div class="inputContainer">
+                                    <label class="inputLabel" for="srcStudioSheetCountry">Pays</label>
+                                    <input is="emby-input" type="text" id="srcStudioSheetCountry" placeholder="country" />
+                                </div>
+                                <div class="inputContainer">
+                                    <label class="inputLabel" for="srcStudioSheetYear">Année de création</label>
+                                    <input is="emby-input" type="text" id="srcStudioSheetYear" placeholder="year" />
+                                </div>
+                                </div></details>
+                                <div class="selectContainer"><label class="selectLabel" for="srcStudioFallback">Si un élément n&#x27;en a pas</label><select is="emby-select" id="srcStudioFallback"></select></div>
+                                <div class="cm-newstudio" data-studio-new="srcStudioFallback" hidden><div class="inputContainer"><label class="inputLabel" for="srcStudioNewFallback">Nom du nouveau studio</label><input is="emby-input" type="text" id="srcStudioNewFallback" /></div><button is="emby-button" type="button" class="raised" data-studio-create="srcStudioFallback"><span>Créer</span></button></div>
+                            </div>
+                        </div>
+                        <div class="cm-opt">
+                            <label><input type="radio" name="srcStudioMode" value="None" /><span><b>Pas de studio</b><span class="cm-hint">Le plugin n&#x27;écrit rien. Ce que Jellyfin a déjà reste en place.</span></span></label>
+                        </div>
+                        </div>
+                        <div class="cm-hint" id="srcStudioSay" role="status"></div>
+                    </section>
                     <section class="cm-pane cm-mono" data-section="endpoints" aria-labelledby="paneTitle-endpoints" hidden>
                         <div><h3 class="cm-pane-title" id="paneTitle-endpoints">Endpoints</h3><p class="cm-pane-intro">Chemins appelés sur l&#x27;API. Utilisez {id} à l&#x27;endroit où l&#x27;identifiant doit être inséré.</p></div>
                         <div class="cm-grid">
@@ -1193,11 +1328,6 @@
                             <label class="inputLabel" for="srcVideoSeriesName">Nom de la série</label>
                             <input is="emby-input" type="text" id="srcVideoSeriesName" placeholder="seriesName" data-count="1" />
                             <div class="cm-hint">Ajouté comme tag par défaut sur les épisodes.</div>
-                        </div>
-                        <div class="inputContainer">
-                            <label class="inputLabel" for="srcVideoStudio">Studio</label>
-                            <input is="emby-input" type="text" id="srcVideoStudio" placeholder="studio" data-count="1" />
-                            <div class="cm-hint">Un texte, une liste de textes ou <code>studios[].name</code>. Devient le studio de l&#x27;élément dans Jellyfin.</div>
                         </div>
                         <label class="checkboxContainer cm-span">
                             <input is="emby-checkbox" type="checkbox" id="srcVideoOverviewHtml" />
@@ -1611,10 +1741,6 @@
                             <input is="emby-input" type="text" id="srcAlbumGenresItemField" placeholder="name" data-count="1" />
                         </div>
                         <div class="inputContainer">
-                            <label class="inputLabel" for="srcAlbumStudio">Studio</label>
-                            <input is="emby-input" type="text" id="srcAlbumStudio" placeholder="studio" data-count="1" />
-                        </div>
-                        <div class="inputContainer">
                             <label class="inputLabel" for="srcAlbumPoster">Couverture</label>
                             <input is="emby-input" type="text" id="srcAlbumPoster" placeholder="poster" data-count="1" />
                             <div class="cm-hint">Un folder.jpg dans le dossier reste prioritaire.</div>
@@ -1701,10 +1827,6 @@
                             <label class="inputLabel" for="srcPhotoGenresItemField">Champ lu dans une liste de genres (objets)</label>
                             <input is="emby-input" type="text" id="srcPhotoGenresItemField" placeholder="name" data-count="1" />
                         </div>
-                        <div class="inputContainer">
-                            <label class="inputLabel" for="srcPhotoStudio">Studio</label>
-                            <input is="emby-input" type="text" id="srcPhotoStudio" placeholder="studio" data-count="1" />
-                        </div>
                         <h4 class="cm-span">Personnes liées</h4>
                         <div class="inputContainer">
                             <label class="inputLabel" for="srcPhotoCast">Liste des personnes</label>
@@ -1773,6 +1895,7 @@
                                     <option value="series" data-for="api">Série</option>
                                     <option value="episodelist" data-for="api">Liste des épisodes</option>
                                     <option value="album" data-for="api" data-content-option="albums">Album</option>
+                                    <option value="studio" data-for="api" data-content-option="any">Fiche d'un studio</option>
                                     <option value="albumphotos" data-for="api" data-content-option="albums">Fichiers d'un album</option>
                                     <option value="photo" data-for="api" data-content-option="albums">Photo ou vidéo (tag propre)</option>
                                 </select>
@@ -1874,6 +1997,7 @@
                     set('todo', s.Todo, s.TodoAlert ? 'alert' : 'warn', n(s.Todo, 'chose à faire', 'choses à faire'));
                     set('missing', s.MissingEpisodes, 'alert', n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants'));
                     set('downloads', s.Downloads || s.DownloadsFailed, s.Downloads ? '' : 'alert', s.Downloads ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec'));
+                    set('studios', s.StudiosWaiting, 'warn', n(s.StudiosWaiting, 'nom ou code de studio à relier', 'noms ou codes de studio à relier'));
                     set('diagnostic', s.NotEnriched, 'warn', n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
                     lastStatus = s;
                     renderSetupGuide();
@@ -1983,7 +2107,10 @@
                                 var better = found >= 0 && (config.Sources[found].SourceType === 'Local') !== (src.SourceType === 'Local') && (src.SourceType === 'Local') === !!wanted.node;
                                 if (same && (found < 0 || better)) { found = i; }
                             });
-                            if (found >= 0) { window.editSource(found, !!wanted.test && config.Sources[found].SourceType !== 'Local'); }
+                            if (found >= 0) {
+                                window.editSource(found, !!wanted.test && config.Sources[found].SourceType !== 'Local');
+                                if (wanted.section) { showSection(wanted.section); }
+                            }
                         }
                         // « À faire » → « Faire une sauvegarde »
                         var section = sessionStorage.getItem('cm-open-settings');
@@ -2326,7 +2453,6 @@
                 document.querySelector('#srcVideoChapterEnd').value = '';
                 document.querySelector('#srcVideoChapterUnit').value = 'seconds';
                 document.querySelector('#srcVideoChaptersFromOverview').checked = false;
-                document.querySelector('#srcVideoStudio').value = '';
                 document.querySelector('#srcVideoOverviewHtml').checked = false;
                 document.querySelector('#srcSeriesOverviewList').value = '';
 
@@ -2351,12 +2477,13 @@
                 
                 fillAlbumFields({});
                 applyMappingDefaults();
+                fillStudioFields({ Prefix: (known && known.Prefix) || '' });
                 // After the form's reset(), which would put this hidden field back to its original value
                 document.querySelector('#editType').value = type === 'local' ? 'Local' : (type === 'people' ? 'People' : (type === 'dump' ? 'Dump' : 'Api'));
                 if (type === 'people') { fillPersonFields({}); }
                 // A new dump starts with what a dump entry usually looks like (an empty mapping field is ignored)
                 fillDumpFields({});
-                if (type === 'dump') { applyDumpMappingDefaults(); }
+                if (type === 'dump') { applyDumpMappingDefaults(); studioShow(); }
                 document.querySelector('#srcName').value = (known && known.Name) || '';
                 document.querySelector('#srcPrefix').value = (known && known.Prefix) || '';
                 showEditor(-1);
@@ -2430,7 +2557,7 @@
                 document.querySelector('#srcVideoChapterUnit').value = vm.ChapterTimeUnit === 'milliseconds' ? 'milliseconds' : 'seconds';
                 document.querySelector('#srcVideoChaptersFromOverview').checked = !!vm.ChaptersFromOverview;
                 document.querySelector('#srcVideoImagesArray').value = vm.ImagesArray || '';
-                document.querySelector('#srcVideoStudio').value = vm.Studio || '';
+                fillStudioFields(source);
                 document.querySelector('#srcVideoOverviewHtml').checked = !!vm.OverviewIsHtml;
                 
                 // Mappings Sources
@@ -2623,6 +2750,20 @@
                         + [['Naissance', r.Person.BirthDate], ['Décès', r.Person.DeathDate], ['Lieu de naissance', r.Person.BirthPlace], ['Site web', r.Person.Website], ['Images de fond', (r.Person.Backdrops || []).length ? (r.Person.Backdrops || []).length + ' : ' + r.Person.Backdrops.join(', ') : ''], ['Réseaux', (r.Person.Networks || []).map(function(n) { return n.NetworkId + ' = ' + n.Value; }).join(', ')], ['Identifiants sans réseau (à relier ci-dessus)', (r.Person.UnmappedNetworks || []).join(', ')]].map(function(x) { return x[1] ? '<div class="cm-hint" style="word-break: break-all;">' + x[0] + ' : ' + escapeHtml(x[1]) + '</div>' : ''; }).join('');
                 }
 
+                if (r.Studio) {
+                    html += '<h4>Studio trouvé</h4><div><strong>' + escapeHtml(r.Studio.Name) + '</strong></div>'
+                        + (r.ImagePreviews || []).map(function(p) { return p.DataUri ? '<img alt="Logo" src="' + escapeHtml(p.DataUri) + '" style="max-width: 180px; max-height: 110px; margin-top: 8px;" />' : '<div class="cm-hint">Logo : ' + escapeHtml(p.Error || 'aperçu impossible') + '</div>'; }).join('')
+                        + (r.Studio.Overview ? '<div class="cm-hint">' + escapeHtml(r.Studio.Overview) + '</div>' : '')
+                        + [['Site web', r.Studio.Website], ['Pays', r.Studio.Country], ['Création', r.Studio.Year || '']].filter(function(x) { return x[1]; }).map(function(x) { return '<div>' + x[0] + ' : ' + escapeHtml(x[1]) + '</div>'; }).join('');
+                }
+
+                if (r.Studios && r.Studios.length) {
+                    html += '<h4>Studio</h4>' + r.Studios.map(function(st) {
+                        return '<div>' + (st.Code ? '<code>' + escapeHtml(st.Code) + '</code> ' : '') + (st.Name ? escapeHtml(st.Name) + ' ' : '')
+                            + (st.Studio ? '→ <strong>' + escapeHtml(st.Studio) + '</strong>' : '→ relié à aucun studio pour l\'instant') + '</div>';
+                    }).join('');
+                }
+
                 if (r.Metadata) {
                     html += '<h4>Champs extraits</h4><pre>' + escapeHtml(JSON.stringify(compact(r.Metadata), null, 2)) + '</pre>';
                     html += '<h4>Images (' + (r.Images || []).length + ')</h4>';
@@ -2680,10 +2821,10 @@
             var lastRawText = '';   // the raw answer as shown, for "Copier la réponse brute"
             var activeMapField = null;
             var pickCounts = {};   // real length of the lists the server cut to their first element, by path
-            var MAP_SECTIONS = ['video', 'season', 'series', 'episodes', 'person', 'dump', 'album', 'photo'];
+            var MAP_SECTIONS = ['video', 'season', 'series', 'episodes', 'person', 'dump', 'album', 'photo', 'studio'];
 
             function isPathField(el) {
-                if (!el || el.tagName !== 'INPUT' || el.type !== 'text' || /PageParam|PhotoBase|Endpoint$|^srcDumpItems$/.test(el.id)) { return false; }
+                if (!el || el.tagName !== 'INPUT' || el.type !== 'text' || /PageParam|PhotoBase|Endpoint$|^srcDumpItems$|^srcStudioNew/.test(el.id)) { return false; }
                 var pane = el.closest('.cm-pane');
                 return !!pane && MAP_SECTIONS.indexOf(pane.getAttribute('data-section')) >= 0;
             }
@@ -2837,11 +2978,11 @@
                     if (at >= 0) { path = path.slice(at + 3).replace(/^\./, ''); }
                 }
                 // A photo field is relative to one entry of the album's list of photos
-                if (field.closest('.cm-pane').getAttribute('data-section') === 'photo' && field.id !== 'srcPhotoList') {
+                if ((field.closest('.cm-pane').getAttribute('data-section') === 'photo' && field.id !== 'srcPhotoList') || /^srcPhotoStudio/.test(field.id)) {
                     var entry = qs('#srcPhotoList').value.trim() + '[0]';
                     if (path.indexOf(entry) === 0) { path = path.slice(entry.length).replace(/^\./, ''); }
                 }
-                if (/(Tags|Genres)$/.test(field.id)) { path = path.replace('[0]', '[]'); }
+                if (/(Tags|Genres|[a-z]Studio|StudioCode)$/.test(field.id)) { path = path.replace('[0]', '[]'); }
                 return path;
             }
 
@@ -2882,7 +3023,7 @@
                 activeMapField.dispatchEvent(new Event('input', { bubbles: true }));
                 // Next empty path field of the same section, if any
                 var fields = Array.prototype.filter.call(activeMapField.closest('.cm-pane').querySelectorAll('input[type="text"]'), isPathField);
-                var next = fields.slice(fields.indexOf(activeMapField) + 1).filter(function(f) { return !f.value.trim(); })[0];
+                var next = fields.slice(fields.indexOf(activeMapField) + 1).filter(function(f) { return !f.value.trim() && f.offsetParent !== null; })[0];
                 setActiveMapField(next || activeMapField);
             });
 
@@ -2926,13 +3067,15 @@
             // The unsaved fields of the global configuration stay in the form.
             function persistSources() {
                 Dashboard.showLoadingMsg();
-                ApiClient.updatePluginConfiguration(pluginId, currentConfig).then(function(result) {
+                return ApiClient.updatePluginConfiguration(pluginId, currentConfig).then(function(result) {
                     Dashboard.processPluginConfigurationUpdateResult(result);
                     loadNavStatus();   // counters and setup guide follow the change
                     checkLibraryProviders(currentConfig);
+                    return true;
                 }, function() {
                     Dashboard.hideLoadingMsg();
                     Dashboard.alert('❌ Erreur lors de l\'enregistrement de la source');
+                    return false;
                 });
             }
 
@@ -3095,7 +3238,6 @@
                         ChapterEnd: document.querySelector('#srcVideoChapterEnd').value || '',
                         ChapterTimeUnit: document.querySelector('#srcVideoChapterUnit').value || 'seconds',
                         ChaptersFromOverview: document.querySelector('#srcVideoChaptersFromOverview').checked,
-                        Studio: document.querySelector('#srcVideoStudio').value || '',
                         OverviewIsHtml: document.querySelector('#srcVideoOverviewHtml').checked
                     },
                     SourceFieldMappings: {
@@ -3145,6 +3287,7 @@
                     merged[key] = Object.assign({}, base[key] || {}, raw[key]);
                 });
                 readAlbumFields(merged, base);
+                if (!isPeopleForm()) { readStudioFields(merged, base); }
                 if (isLocalForm()) { applyLocalSourceDefaults(merged); }
                 if (isDumpForm()) { applyDumpSourceDefaults(merged); }
                 if (isPeopleForm()) {
@@ -3198,6 +3341,7 @@
                     // New source
                     currentConfig.Sources.push(source);
                 }
+                shareStudioRule(source);
                 
 
                 renderSourcesList(currentConfig.Sources);
@@ -3211,11 +3355,11 @@
                     updateHeaderLive();
                     updateDirtyUi();
                     if (source.SourceType === 'Local') { localNoticePending = source.Prefix; }
-                    persistSources();
+                    persistSources().then(function(saved) { if (saved) { offerStudio(source); } });
                     return;
                 }
                 closeEditor(true);
-                persistSources();
+                persistSources().then(function(saved) { if (saved) { offerStudio(source); } });
                 if (source.SourceType === 'Local') { showPostSaveNotice(source.Prefix); }
                 };
 
@@ -3238,22 +3382,22 @@
                 '#srcVideoTitle': 'title', '#srcVideoOverview': 'overview', '#srcVideoDate': 'premiereDate', '#srcVideoRating': 'communityRating',
                 '#srcVideoTags': 'tags', '#srcVideoTagsItemField': 'label', '#srcVideoGenres': 'genres', '#srcVideoGenresItemField': 'name',
                 '#srcVideoPoster': 'poster', '#srcVideoBackdrop': 'backdrop', '#srcVideoThumb': 'thumb', '#srcVideoLogo': 'logo',
-                '#srcVideoIndex': 'indexNumber', '#srcVideoImagesArray': 'images', '#srcVideoStudio': 'studio',
+                '#srcVideoIndex': 'indexNumber', '#srcVideoImagesArray': 'images',
                 '#srcVideoChapters': 'chapters', '#srcVideoChapterTime': 'time', '#srcVideoChapterTitle': 'title',
                 '#srcSourceTitle': 'title', '#srcSourceOverview': 'overview', '#srcSourcePoster': 'poster', '#srcSourceBackdrop': 'backdrop', '#srcSourceImagesArray': 'images',
                 '#srcSeriesTitle': 'title', '#srcSeriesOverview': 'overview', '#srcSeriesStatus': 'status', '#srcSeriesPoster': 'poster', '#srcSeriesBackdrop': 'backdrop',
                 '#srcAlbumEndpoint': '/albums/{id}', '#srcAlbumTitle': 'title', '#srcAlbumOverview': 'overview', '#srcAlbumDate': 'premiereDate', '#srcAlbumRating': 'communityRating',
-                '#srcAlbumTags': 'tags', '#srcAlbumTagsItemField': 'label', '#srcAlbumGenres': 'genres', '#srcAlbumGenresItemField': 'name', '#srcAlbumStudio': 'studio',
+                '#srcAlbumTags': 'tags', '#srcAlbumTagsItemField': 'label', '#srcAlbumGenres': 'genres', '#srcAlbumGenresItemField': 'name',
                 '#srcAlbumPoster': 'poster', '#srcAlbumBackdrop': 'backdrop', '#srcAlbumImagesArray': 'images',
                 '#srcPhotoList': 'photos', '#srcPhotoFile': 'file', '#srcPhotoEndpoint': '/photos/{id}', '#srcPhotoTitle': 'title', '#srcPhotoOverview': 'overview', '#srcPhotoDate': 'premiereDate',
                 '#srcPhotoRating': 'communityRating', '#srcAlbumCast': 'cast', '#srcAlbumCastName': 'name', '#srcAlbumCastRole': 'role', '#srcAlbumCastImage': 'image',
-                '#srcPhotoCast': 'cast', '#srcPhotoCastName': 'name', '#srcPhotoCastRole': 'role', '#srcPhotoCastImage': 'image', '#srcPhotoTags': 'tags', '#srcPhotoTagsItemField': 'label', '#srcPhotoGenres': 'genres', '#srcPhotoGenresItemField': 'name', '#srcPhotoStudio': 'studio'
+                '#srcPhotoCast': 'cast', '#srcPhotoCastName': 'name', '#srcPhotoCastRole': 'role', '#srcPhotoCastImage': 'image', '#srcPhotoTags': 'tags', '#srcPhotoTagsItemField': 'label', '#srcPhotoGenres': 'genres', '#srcPhotoGenresItemField': 'name'
             };
 
             // ---- Content of a source (videos, photo albums) and the album / photo mappings ----
             // Input id suffix → FieldMapping property
             var ALBUM_FIELDS = { Cast: 'Cast', CastName: 'CastName', CastRole: 'CastRole', CastImage: 'CastImage', Title: 'Title', Overview: 'Overview', Date: 'PremiereDate', Rating: 'CommunityRating', Tags: 'Tags', TagsItemField: 'TagsItemField',
-                Genres: 'Genres', GenresItemField: 'GenresItemField', Studio: 'Studio' };
+                Genres: 'Genres', GenresItemField: 'GenresItemField' };
             var ALBUM_IMAGE_FIELDS = { Poster: 'PosterUrl', Backdrop: 'BackdropUrl', ImagesArray: 'ImagesArray' };
 
             function fillAlbumFields(source) {
@@ -3297,6 +3441,201 @@
                     source[set[1]] = mapping;
                 });
             }
+
+            // ---- « Studio »: what the elements of the source carry ----
+            // The fields that read the studio, by content; the video ones lead, the others follow while they were not changed
+            var STUDIO_MAPPINGS = { Video: 'VideoFieldMappings', Series: 'SeriesFieldMappings', Source: 'SourceFieldMappings', Album: 'AlbumFieldMappings', Photo: 'PhotoFieldMappings' };
+            var STUDIO_SHEET = { Name: 'name', Logo: 'logo', Overview: 'description', Website: 'website', Country: 'country', Year: 'year' };
+            var studioNames = null;        // [{ Id, Name, Logo, Background }], null until the server answered
+            var studioTouched = false;     // the choice itself was changed here (not a field)
+            var studioWas = '';            // the choice as saved, to know whether the library has to follow
+            var studioLed = {};            // fields of the other contents (srcAlbumStudio…) that follow those of the videos: never set to something else
+
+            function samePrefix(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
+            // Same rule as StudioStore.RuleOf: the first connector of the source that says something speaks for all
+            function studioRule(prefix, otherwise) {
+                var all = ((currentConfig && currentConfig.Sources) || []).filter(function(s) { return s.SourceType !== 'People' && String(prefix || '').trim() && samePrefix(s.Prefix, prefix); });
+                return all.filter(function(s) { return s.StudioMode || s.StudioFallbackId; })[0] || otherwise || {};
+            }
+            function studioMode() { var on = qs('input[name="srcStudioMode"]:checked'); return on ? on.value : ''; }
+            function studioChoice() { return JSON.stringify([studioMode(), studioMode() === 'Is' ? [qs('#srcStudioId').value, qs('#srcStudioKeepOwn').checked] : studioMode() === '' ? qs('#srcStudioFallback').value : '']); }
+
+            function fillStudioFields(source) {
+                Object.keys(STUDIO_MAPPINGS).forEach(function(kind) {
+                    var mapping = source[STUDIO_MAPPINGS[kind]];
+                    qs('#src' + kind + 'Studio').value = mapping && mapping.Studio !== undefined ? mapping.Studio || '' : 'studio';
+                    qs('#src' + kind + 'StudioCode').value = (mapping && mapping.StudioCode) || '';
+                });
+                studioLed = {};
+                ['Series', 'Source', 'Album', 'Photo'].forEach(function(kind) {
+                    ['Studio', 'StudioCode'].forEach(function(field) {
+                        var value = qs('#src' + kind + field).value;
+                        studioLed['src' + kind + field] = value === qs('#srcVideo' + field).value || value === (field === 'Studio' ? 'studio' : '');
+                    });
+                });
+                qs('#srcStudioEndpoint').value = source.StudioEndpoint || '';
+                Object.keys(STUDIO_SHEET).forEach(function(key) {
+                    qs('#srcStudioSheet' + key).value = source.StudioMappings ? source.StudioMappings[key] || '' : STUDIO_SHEET[key];
+                });
+                // Open what differs, so that it is not a surprise
+                qs('#srcStudioOthers').open = Object.keys(studioLed).some(function(id) { return !studioLed[id]; });
+                qs('#srcStudioSheet').open = false;
+                var rule = studioRule(source.Prefix, source);
+                Array.prototype.forEach.call(document.querySelectorAll('input[name="srcStudioMode"]'), function(r) { r.checked = r.value === (rule.StudioMode || ''); });
+                qs('#srcStudioKeepOwn').checked = !!rule.StudioKeepOwn;
+                drawStudioChoices(rule.StudioId || '', rule.StudioFallbackId || '');
+                qs('#srcStudioSay').textContent = '';
+                studioTouched = false;
+                studioWas = studioChoice();
+                studioShow();
+                loadStudioNames(rule.StudioId || '', rule.StudioFallbackId || '');
+            }
+
+            function drawStudioChoices(id, fallback) {
+                var options = function(current, first) {
+                    var known = (studioNames || []).some(function(s) { return s.Id === current; });
+                    return '<option value="">' + first + '</option>'
+                        + (current && !known ? '<option value="' + escapeHtml(current) + '">' + (studioNames ? '(studio supprimé)' : '…') + '</option>' : '')
+                        + (studioNames || []).map(function(s) { return '<option value="' + escapeHtml(s.Id) + '">' + escapeHtml(s.Name) + '</option>'; }).join('')
+                        + '<option value="+">＋ Nouveau studio</option>';
+                };
+                qs('#srcStudioId').innerHTML = options(id, 'Choisir un studio…');
+                qs('#srcStudioId').value = id;
+                qs('#srcStudioFallback').innerHTML = options(fallback, 'Aucun studio');
+                qs('#srcStudioFallback').value = fallback;
+            }
+            function loadStudioNames(id, fallback) {
+                return ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Studios/Names')).then(function(names) {
+                    studioNames = names || [];
+                    // Kept as chosen meanwhile
+                    drawStudioChoices(id !== undefined && !studioTouched ? id : qs('#srcStudioId').value, fallback !== undefined && !studioTouched ? fallback : qs('#srcStudioFallback').value);
+                    studioShow();
+                }, function() { /* the ids stay in the lists: saving changes nothing */ });
+            }
+
+            function studioShow() {
+                var mode = studioMode();
+                Array.prototype.forEach.call(document.querySelectorAll('#editorView .cm-opt'), function(opt) {
+                    var on = opt.querySelector('input[name="srcStudioMode"]').checked;
+                    opt.classList.toggle('cm-sel', on);
+                    var inside = opt.querySelector('.cm-opt-in');
+                    if (inside) { inside.hidden = !on; }
+                });
+                ['srcStudioId', 'srcStudioFallback'].forEach(function(id) { qs('[data-studio-new="' + id + '"]').hidden = qs('#' + id).value !== '+'; });
+                // The id is only required for « is a studio »; an unseen required field would block the save
+                qs('#srcStudioId').required = mode === 'Is' && !isPeopleForm();
+                var chosen = (studioNames || []).filter(function(s) { return s.Id === qs('#srcStudioId').value; })[0];
+                qs('#srcStudioOpen').hidden = !chosen;
+                if (chosen) {
+                    qs('#srcStudioName').textContent = chosen.Name;
+                    qs('#srcStudioLogo').innerHTML = chosen.Logo
+                        ? '<img alt="" src="' + escapeHtml(ApiClient.getUrl('CustomMetadata/Studios/Image/' + chosen.Logo + '/Tile', chosen.Background ? { background: chosen.Background.slice(1) } : {})) + '" />'
+                        : escapeHtml(chosen.Name.trim().charAt(0).toUpperCase());
+                }
+            }
+
+            function readStudioFields(source, base) {
+                Object.keys(STUDIO_MAPPINGS).forEach(function(kind) {
+                    source[STUDIO_MAPPINGS[kind]] = Object.assign({}, source[STUDIO_MAPPINGS[kind]] || {}, {
+                        Studio: qs('#src' + kind + 'Studio').value.trim(), StudioCode: isLocalForm() ? '' : qs('#src' + kind + 'StudioCode').value.trim()
+                    });
+                });
+                source.StudioEndpoint = formType() === 'api' ? qs('#srcStudioEndpoint').value.trim() : '';
+                source.StudioMappings = Object.assign({}, base.StudioMappings || {});
+                Object.keys(STUDIO_SHEET).forEach(function(key) { source.StudioMappings[key] = qs('#srcStudioSheet' + key).value.trim(); });
+                var id = function(selector) { var v = qs(selector).value; return v === '+' ? '' : v; };
+                source.StudioMode = studioMode() === 'Is' && !id('#srcStudioId') ? '' : studioMode();
+                source.StudioId = id('#srcStudioId');
+                source.StudioKeepOwn = qs('#srcStudioKeepOwn').checked;
+                source.StudioFallbackId = id('#srcStudioFallback');
+            }
+
+            // Saved with one connector, the choice holds for all those of the source. A connector whose choice was not touched takes the source's
+            function shareStudioRule(source) {
+                if (source.SourceType === 'People') { return; }
+                var keys = ['StudioMode', 'StudioId', 'StudioKeepOwn', 'StudioFallbackId'];
+                var others = currentConfig.Sources.filter(function(s) { return s !== source && s.SourceType !== 'People' && samePrefix(s.Prefix, source.Prefix); });
+                var from = studioTouched ? source : others.filter(function(s) { return s.StudioMode || s.StudioFallbackId; })[0] || source;
+                others.concat(source).forEach(function(s) { keys.forEach(function(k) { s[k] = from[k]; }); });
+            }
+
+            // The elements already in the library take their new studio when asked: it replaces the one they have
+            function offerStudio(source) {
+                var changed = studioTouched && studioChoice() !== studioWas;
+                studioTouched = false;
+                studioWas = studioChoice();
+                var id = source.StudioMode === 'Is' ? source.StudioId : source.StudioMode ? '' : source.StudioFallbackId;
+                if (!changed) { return; }
+                if (!id) {
+                    if (!source.StudioMode) { qs('#srcStudioSay').textContent = 'Les éléments déjà dans la médiathèque prendront le studio donné par la source à leur prochaine actualisation.'; }
+                    return;
+                }
+                var name = ((studioNames || []).filter(function(s) { return s.Id === id; })[0] || {}).Name || 'ce studio';
+                ask('Donner « ' + name + ' » aux éléments déjà dans la médiathèque ?\n' + (source.StudioMode === 'Is' && !source.StudioKeepOwn
+                    ? 'Il remplace le studio de tous les éléments de « ' + source.Name + ' ».' : 'Seuls ceux de « ' + source.Name + ' » qui n\'ont pas de studio le reçoivent.')
+                    + '\nLes éléments verrouillés dans Jellyfin ne changent pas.', { ok: 'Appliquer', cancel: 'Plus tard' }).then(function(agreed) {
+                    if (!agreed) { return; }
+                    var say = function(text, bad) { qs('#srcStudioSay').textContent = text; refreshSay(source.Prefix, text, bad); };
+                    say('Studio en cours d\'application…');
+                    ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('CustomMetadata/Studios/Apply', { prefix: source.Prefix }), dataType: 'json' }).then(function follow(status) {
+                        if (status.Running) {
+                            say('Studio en cours d\'application : ' + status.Done + ' / ' + status.Total);
+                            setTimeout(function() { ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Studios/Status')).then(follow, function() { say('Le suivi n\'a plus de réponse du serveur. L\'application continue en arrière-plan.', true); }); }, 1000);
+                            return;
+                        }
+                        say('Studio appliqué : ' + plural(status.Changed, 'élément modifié', 'éléments modifiés') + (status.Failed ? ', ' + status.Failed + ' en échec' : '') + '.', !!status.Failed);
+                    }, function() { say('Le studio n\'a pas pu être appliqué.', true); });
+                });
+            }
+
+            qs('#sourceForm').addEventListener('input', function(e) {
+                if (studioLed[e.target.id]) { studioLed[e.target.id] = false; }
+                var lead = /^srcVideo(Studio|StudioCode)$/.exec(e.target.id || '');
+                if (!lead) { return; }
+                ['Series', 'Source', 'Album', 'Photo'].forEach(function(kind) { if (studioLed['src' + kind + lead[1]]) { qs('#src' + kind + lead[1]).value = e.target.value; } });
+            });
+            qs('#sourceForm').addEventListener('change', function(e) {
+                if (e.target.name === 'srcStudioMode' || /^srcStudio(Id|Fallback|KeepOwn)$/.test(e.target.id || '')) {
+                    studioTouched = true;
+                    qs('#srcStudioSay').textContent = '';
+                    studioShow();
+                    var asked = e.target.value === '+' && qs('[data-studio-new="' + e.target.id + '"] input');
+                    if (asked) {
+                        if (!asked.value && e.target.id === 'srcStudioId') { asked.value = qs('#srcName').value.trim(); }
+                        asked.focus();
+                    }
+                }
+            });
+            qs('#sourceForm').addEventListener('keydown', function(e) {
+                var box = e.key === 'Enter' && e.target.closest('[data-studio-new]');
+                if (box) { e.preventDefault(); box.querySelector('[data-studio-create]').click(); }
+            });
+            qs('#sourceForm').addEventListener('click', function(e) {
+                var create = e.target.closest('[data-studio-create]');
+                if (create) {
+                    var target = qs('#' + create.getAttribute('data-studio-create'));
+                    var input = create.parentNode.querySelector('input');
+                    if (!input.value.trim()) { input.focus(); return; }
+                    var done = function(id) { loadStudioNames().then(function() { target.value = id; input.value = ''; studioShow(); markDirty(); target.focus(); }); };
+                    var known = (studioNames || []).filter(function(s) { return s.Name.toLowerCase() === input.value.trim().toLowerCase(); })[0];
+                    if (known) { done(known.Id); return; }
+                    ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('CustomMetadata/Studios'), data: JSON.stringify({ Studio: { Name: input.value.trim() } }), contentType: 'application/json', dataType: 'json' }).then(function(saved) {
+                        done(saved.Studio.Id);
+                    }, function(err) {
+                        Promise.resolve(err && err.text ? err.text() : '').then(function(text) { try { text = JSON.parse(text); } catch (notJson) { /* plain text */ }
+                            Dashboard.alert(text || 'Le studio n\'a pas pu être créé.'); });
+                    });
+                    return;
+                }
+                if (e.target.closest('#srcStudioOpen')) {
+                    var open = function() {
+                        try { sessionStorage.setItem('cm-open-studio', qs('#srcStudioId').value); } catch (err) { /* the gallery is shown */ }
+                        Dashboard.navigate('configurationpage?name=CustomMetadataStudios');
+                    };
+                    if (!dirty) { open(); return; }
+                    ask('Quitter sans enregistrer cette source ?\nCe que vous avez changé depuis le dernier enregistrement est perdu.', { ok: 'Quitter', danger: true }).then(function(agreed) { if (agreed) { open(); } });
+                }
+            });
 
             // Hides what concerns a content that is not ticked (menu, test types)
             function updateContentUi() {
@@ -3615,6 +3954,8 @@
                         title = plural(done, 'champ renseigné', 'champs renseignés') + ' sur ' + all.length + ' : un champ vide est ignoré.';
                     } else if (key === 'albums') {
                         text = localContent ? plural(countLocal(localContent).albums, 'album', 'albums') : '';
+                    } else if (key === 'studio') {
+                        text = { Is: 'Est un studio', None: 'Aucun' }[studioMode()] || 'Donné';
                     } else if (key === 'thumbs') {
                         var thumbsOn = (qs('#srcLandscapePortraitThumbs').checked ? 1 : 0) + (qs('#srcLandscapePosterCrop').checked ? 1 : 0);
                         text = thumbsOn === 2 ? 'Activé' : thumbsOn === 1 ? '1 sur 2' : 'Désactivé';

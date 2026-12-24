@@ -92,7 +92,15 @@ namespace Jellyfin.Plugin.CustomMetadata
                 sp.GetRequiredService<ILogger<CustomApiClient>>(),
                 sp.GetRequiredService<MetadataCacheService>(),
                 sp.GetRequiredService<LocalSourceStore>(),
-                sp.GetRequiredService<DumpStore>()));
+                sp.GetRequiredService<DumpStore>(),
+                sp.GetRequiredService<StudioStore>()));
+
+            // Studios: the directory (logos, codes of each source), also reachable as StudioStore.Current by the static helpers,
+            // and what it does to the library
+            serviceCollection.AddSingleton(sp => new StudioStore(sp.GetRequiredService<ILogger<StudioStore>>(), sp.GetRequiredService<LocalSourceStore>()));
+            serviceCollection.AddHostedService(sp => sp.GetRequiredService<StudioStore>());
+            serviceCollection.AddSingleton<StudioService>();
+            serviceCollection.AddHostedService(sp => sp.GetRequiredService<StudioService>());
 
             serviceCollection.AddSingleton(sp => new SourceResolver(
                 sp.GetRequiredService<ILogger<SourceResolver>>()));

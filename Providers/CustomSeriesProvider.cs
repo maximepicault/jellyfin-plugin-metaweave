@@ -167,6 +167,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                     series.AddGenre(genre);
                 }
 
+                series.Studios = KnownMetadata.Studios(metadata, idWithPrefix, info.Path, true);
+
                 // Store the custom ID for future reference (with prefix)
                 series.ProviderIds["custom"] = idWithPrefix;
 

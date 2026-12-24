@@ -33,11 +33,11 @@
         #CustomMetadataPeoplePage a.pp-link, #CustomMetadataPeoplePage .pp-linkbtn { color: var(--pp-link); text-decoration: none; background: none; border: 0; padding: 6px 0; font: inherit; font-weight: 600; cursor: pointer; }
         #CustomMetadataPeoplePage a.pp-link:hover, #CustomMetadataPeoplePage .pp-linkbtn:hover { text-decoration: underline; }
         /* Tab bar shared by the plugin's pages: keep it identical in config.html, missing.html, people.html and diagnostic.html */
-        #CustomMetadataPeoplePage .cmn-nav { position: relative; display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
+        #CustomMetadataPeoplePage .cmn-nav { position: relative; display: flex; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
         /* The one blue of a main action (white text on it: 5:1), and centred labels whatever the button's width */
         #CustomMetadataPeoplePage .button-submit { background: #00779f; color: #fff; }
         #CustomMetadataPeoplePage .emby-button.raised { justify-content: center; text-align: center; }
-        #CustomMetadataPeoplePage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 13px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
+        #CustomMetadataPeoplePage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 10px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
         #CustomMetadataPeoplePage .cmn-tab:hover { color: #fff; }
         #CustomMetadataPeoplePage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
         #CustomMetadataPeoplePage .cmn-tab[aria-current="page"] { color: #fff; border-bottom-color: #00a4dc; }
@@ -350,6 +350,7 @@
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDownloads">Téléchargements <span class="cmn-count" data-cmn-count="downloads"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople" aria-current="page">Personnes</a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataStudios">Studios <span class="cmn-count" data-cmn-count="studios"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros</a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags</a>
@@ -2747,6 +2748,7 @@
                     set('todo', s.Todo, s.TodoAlert ? 'alert' : 'warn', n(s.Todo, 'chose à faire', 'choses à faire'));
                     set('missing', s.MissingEpisodes, 'alert', n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants'));
                     set('downloads', s.Downloads || s.DownloadsFailed, s.Downloads ? '' : 'alert', s.Downloads ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec'));
+                    set('studios', s.StudiosWaiting, 'warn', n(s.StudiosWaiting, 'nom ou code de studio à relier', 'noms ou codes de studio à relier'));
                     set('diagnostic', s.NotEnriched, 'warn', n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
                     centre();
                 }, function() { /* counters are a comfort: the page works without them */ });

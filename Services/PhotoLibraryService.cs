@@ -140,6 +140,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
 
             var found = entry?.Data ?? new CustomMetadataResponse();
+            // Its place in the album's list is the only identity it has
+            found = await _api.WithStudiosAsync(found, null, album.Value.Source, cancellationToken);
             found.InheritedTags = albumTags;
             return new PhotoMatch(found, null);
         }

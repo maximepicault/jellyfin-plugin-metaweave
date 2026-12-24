@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Studios</title>
+</head>
+<body>
+<div id="CustomMetadataStudiosPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select">
+    <!-- Styles INSIDE the page: jellyfin-web keeps only this div, a <style> in the <head> would be ignored. Everything is prefixed with the page id.
+         Same layout and gestures as people.html: the gallery on the left, the sheet of the chosen one on the right half (one OR the other when narrow). -->
+    <style>
+        #CustomMetadataStudiosPage {
+            --st-surface: rgba(255, 255, 255, 0.04);
+            --st-border: rgba(255, 255, 255, 0.12);
+            --st-muted: rgba(255, 255, 255, 0.65);
+            --st-accent: #00a4dc;
+            --st-link: #33b6e6;
+        }
+        #CustomMetadataStudiosPage [data-role="content"] { overflow: visible; }
+        #CustomMetadataStudiosPage [hidden] { display: none !important; }
+        #CustomMetadataStudiosPage .cmd-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.6); }
+        #CustomMetadataStudiosPage .cmd-box { width: 100%; max-width: 480px; box-sizing: border-box; padding: 22px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; background: #202020; color: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
+        #CustomMetadataStudiosPage .cmd-box h3 { margin: 0 0 8px; font-size: 18px; font-weight: 700; line-height: 1.3; }
+        #CustomMetadataStudiosPage .cmd-box p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, 0.8); }
+        #CustomMetadataStudiosPage .cmd-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+        #CustomMetadataStudiosPage .cmd-actions button { min-height: 44px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+        #CustomMetadataStudiosPage .cmd-actions button:focus-visible { outline: 2px solid #00a4dc; outline-offset: 2px; }
+        #CustomMetadataStudiosPage .cmd-actions [data-cmd="ok"] { border-color: #00779f; background: #00779f; }
+        #CustomMetadataStudiosPage .cmd-actions [data-cmd="ok"].cmd-danger { border-color: #c0392b; background: #c0392b; }
+        #CustomMetadataStudiosPage .cmn-nav { position: relative; display: flex; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
+        #CustomMetadataStudiosPage .button-submit { background: #00779f; color: #fff; }
+        #CustomMetadataStudiosPage .emby-button.raised { justify-content: center; text-align: center; }
+        #CustomMetadataStudiosPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 10px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
+        #CustomMetadataStudiosPage .cmn-tab:hover { color: #fff; }
+        #CustomMetadataStudiosPage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
+        #CustomMetadataStudiosPage .cmn-tab[aria-current="page"] { color: #fff; border-bottom-color: #00a4dc; }
+        #CustomMetadataStudiosPage .cmn-count { min-width: 20px; box-sizing: border-box; padding: 2px 7px; border-radius: 10px; background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
+        #CustomMetadataStudiosPage .cmn-count:empty { display: none; }
+        #CustomMetadataStudiosPage .cmn-count.cmn-alert { background: #c0392b; }
+        #CustomMetadataStudiosPage .cmn-count.cmn-warn { background: #a8620f; }
+        #CustomMetadataStudiosPage .st-wrap { container: st-wrap / inline-size; }
+        #CustomMetadataStudiosPage .st-link { color: var(--st-link); text-decoration: none; background: none; border: 0; padding: 6px 0; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+        #CustomMetadataStudiosPage .st-link:hover { text-decoration: underline; }
+        #CustomMetadataStudiosPage .st-link:focus-visible, #CustomMetadataStudiosPage .st-tile:focus-visible, #CustomMetadataStudiosPage .st-pill:focus-visible, #CustomMetadataStudiosPage .st-sw:focus-visible { outline: 2px solid var(--st-accent); outline-offset: 2px; }
+        #CustomMetadataStudiosPage h2, #CustomMetadataStudiosPage .st-card h3 { margin: 0; }
+        #CustomMetadataStudiosPage h2 { font-weight: 400; }
+        #CustomMetadataStudiosPage .st-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 44px; margin: 0 0 12px; }
+        #CustomMetadataStudiosPage .st-wrap .emby-button { margin: 0; }
+        #CustomMetadataStudiosPage .st-hint { margin: 0; font-size: 13px; line-height: 1.45; color: var(--st-muted); }
+        #CustomMetadataStudiosPage .st-say { position: sticky; bottom: 14px; z-index: 6; width: fit-content; max-width: min(100%, 560px); box-sizing: border-box; margin-top: 16px; padding: 11px 15px; border-radius: 8px; background: #1f5a3a; line-height: 1.5; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }
+        #CustomMetadataStudiosPage .st-say.bad { background: #6d4210; }
+        #CustomMetadataStudiosPage .st-msg { border: 1px solid rgba(240, 160, 64, 0.4); background: rgba(240, 160, 64, 0.12); padding: 10px 14px; border-radius: 8px; line-height: 1.5; }
+        #CustomMetadataStudiosPage .st-dir { display: grid; grid-template-columns: minmax(0, 1fr) min(50%, 860px); gap: 20px; align-items: start; scroll-margin-top: 72px; }
+        #CustomMetadataStudiosPage .st-dir.st-none { grid-template-columns: minmax(0, 1fr); }
+        #CustomMetadataStudiosPage .st-find { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; }
+        #CustomMetadataStudiosPage .st-search { flex: 1 1 240px; max-width: 420px; min-width: 0; min-height: 42px; box-sizing: border-box; padding: 0 12px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; border: 1px solid transparent; border-radius: 6px; }
+        #CustomMetadataStudiosPage .st-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+        #CustomMetadataStudiosPage .st-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px solid var(--st-border); border-radius: 18px; background: var(--st-surface); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+        #CustomMetadataStudiosPage .st-pill[aria-pressed="true"], #CustomMetadataStudiosPage .st-pill[aria-selected="true"] { color: #fff; border-color: var(--st-accent); background: rgba(0, 164, 220, 0.16); }
+        /* Tiles: 16:9, as Jellyfin's « Studios » screen */
+        #CustomMetadataStudiosPage .st-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(166px, 1fr)); gap: 8px; }
+        #CustomMetadataStudiosPage .st-tile { display: block; min-width: 0; padding: 8px 8px 11px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        #CustomMetadataStudiosPage .st-tile:hover { background: rgba(255, 255, 255, 0.06); }
+        #CustomMetadataStudiosPage .st-tile[aria-current="true"] { background: rgba(0, 164, 220, 0.16); }
+        #CustomMetadataStudiosPage .st-tile .st-logo { margin-bottom: 9px; }
+        #CustomMetadataStudiosPage .st-tile[aria-current="true"] .st-logo { box-shadow: 0 0 0 3px var(--st-accent); }
+        #CustomMetadataStudiosPage .st-tile b { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+        #CustomMetadataStudiosPage .st-tile small { font-size: 12.5px; color: var(--st-muted); }
+        #CustomMetadataStudiosPage .st-logo { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; box-sizing: border-box; overflow: hidden; border-radius: 7px; background: var(--st-surface); }
+        #CustomMetadataStudiosPage .st-logo img { width: 100%; height: 100%; object-fit: cover; }
+        #CustomMetadataStudiosPage .st-logo.st-plain { padding: 10%; border: 1px solid var(--st-border); background: #101010; }
+        #CustomMetadataStudiosPage .st-logo.st-plain img { object-fit: contain; }
+        #CustomMetadataStudiosPage .st-logo.st-noimg { padding: 0; border: 2px dashed rgba(255, 255, 255, 0.28); background: none; color: var(--st-muted); font-size: 26px; font-weight: 700; }
+        /* The sheet: its two buttons stay in sight, whatever its length */
+        #CustomMetadataStudiosPage .st-card { position: sticky; top: 84px; container-type: inline-size; scroll-margin-top: 72px; display: flex; flex-direction: column; gap: 18px; min-width: 0; max-height: calc(100vh - 200px); box-sizing: border-box; padding: 22px 22px 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; border: 1px solid var(--st-border); border-radius: 10px; background: #1a1a1a; }
+        #CustomMetadataStudiosPage #stHead { display: flex; flex-direction: column; gap: 18px; }
+        #CustomMetadataStudiosPage .st-who { display: flex; align-items: center; gap: 16px; min-width: 0; }
+        #CustomMetadataStudiosPage .st-who > div { min-width: 0; }
+        #CustomMetadataStudiosPage .st-who .st-logo { flex: none; width: 128px; }
+        #CustomMetadataStudiosPage .st-who h3 { font-size: 20px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+        #CustomMetadataStudiosPage .st-who p { margin: 4px 0 0; font-size: 13px; color: var(--st-muted); }
+        #CustomMetadataStudiosPage .st-card h4 { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--st-muted); }
+        #CustomMetadataStudiosPage .st-pane { display: flex; flex-direction: column; gap: 18px; }
+        #CustomMetadataStudiosPage .st-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+        #CustomMetadataStudiosPage .st-two .st-span { grid-column: 1 / -1; }
+        #CustomMetadataStudiosPage .st-card .inputContainer { margin: 0; }
+        #CustomMetadataStudiosPage .st-card .emby-input { min-height: 42px; padding: 0 11px; border-color: transparent; }
+        #CustomMetadataStudiosPage .st-card .emby-input:focus { border-color: var(--st-accent); }
+        #CustomMetadataStudiosPage .st-card .inputLabel { display: block; margin-bottom: 6px; }
+        #CustomMetadataStudiosPage .st-card textarea, #CustomMetadataStudiosPage .st-field { display: block; width: 100%; min-height: 42px; box-sizing: border-box; padding: 0 11px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; border: 1px solid transparent; border-radius: 5px; }
+        #CustomMetadataStudiosPage .st-card textarea { min-height: 96px; padding: 10px 12px; line-height: 1.45; resize: vertical; }
+        #CustomMetadataStudiosPage .st-card textarea:focus, #CustomMetadataStudiosPage .st-field:focus, #CustomMetadataStudiosPage .st-search:focus { outline: none; border-color: var(--st-accent); }
+        #CustomMetadataStudiosPage select.st-field option { color: #000; }
+        #CustomMetadataStudiosPage .st-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+        #CustomMetadataStudiosPage .st-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+        #CustomMetadataStudiosPage .st-ask .st-field { flex: 1 1 220px; width: auto; min-width: 0; }
+        #CustomMetadataStudiosPage .st-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 9px; }
+        #CustomMetadataStudiosPage .st-chip { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 0 4px 0 12px; border-radius: 17px; background: rgba(255, 255, 255, 0.11); overflow-wrap: anywhere; }
+        #CustomMetadataStudiosPage .st-chip button { min-width: 32px; min-height: 34px; border: 0; background: none; color: rgba(255, 255, 255, 0.7); font: inherit; cursor: pointer; }
+        #CustomMetadataStudiosPage .st-chip button:hover { color: #fff; }
+        #CustomMetadataStudiosPage .st-shapes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; max-width: 560px; }
+        #CustomMetadataStudiosPage .st-shapes figure { margin: 0; font-size: 13px; font-weight: 600; }
+        #CustomMetadataStudiosPage .st-shapes .st-logo { margin-bottom: 8px; }
+        #CustomMetadataStudiosPage .st-sws { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+        #CustomMetadataStudiosPage .st-sw { width: 40px; height: 40px; padding: 0; border: 2px solid rgba(255, 255, 255, 0.25); border-radius: 50%; cursor: pointer; }
+        #CustomMetadataStudiosPage .st-sw[aria-pressed="true"] { outline: 3px solid var(--st-accent); outline-offset: 2px; }
+        #CustomMetadataStudiosPage .st-other { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
+        #CustomMetadataStudiosPage .st-other input { width: 40px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; }
+        #CustomMetadataStudiosPage .st-other input::-webkit-color-swatch-wrapper { padding: 0; }
+        #CustomMetadataStudiosPage .st-other input::-webkit-color-swatch { border: 2px solid rgba(255, 255, 255, 0.25); border-radius: 50%; }
+        #CustomMetadataStudiosPage .st-other input::-moz-color-swatch { border: 2px solid rgba(255, 255, 255, 0.25); border-radius: 50%; }
+        #CustomMetadataStudiosPage .st-back-img { max-width: 360px; }
+        #CustomMetadataStudiosPage .st-back-img .st-logo { margin-bottom: 8px; }
+        /* What a source sends → the studio */
+        #CustomMetadataStudiosPage .st-rows { display: flex; flex-direction: column; margin: 6px 0; }
+        #CustomMetadataStudiosPage .st-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 6px 14px; align-items: center; padding: 9px 0; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+        #CustomMetadataStudiosPage .st-row:first-child { border-top: 0; }
+        #CustomMetadataStudiosPage .st-row small { display: block; font-size: 12.5px; color: var(--st-muted); }
+        #CustomMetadataStudiosPage code { padding: 2px 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.11); font: 600 13px/1.5 monospace; overflow-wrap: anywhere; }
+        #CustomMetadataStudiosPage .st-wait { container-type: inline-size; max-width: 860px; box-sizing: border-box; padding: 14px 16px; border: 1px solid #c67a1f; border-radius: 10px; background: rgba(168, 98, 15, 0.12); }
+        #CustomMetadataStudiosPage .st-wait h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+        #CustomMetadataStudiosPage .st-wait .st-row { grid-template-columns: minmax(0, 1fr) auto; }
+        #CustomMetadataStudiosPage .st-wait .st-row small { margin-top: 4px; }
+        #CustomMetadataStudiosPage .st-wait select { width: auto; max-width: 210px; }
+        #CustomMetadataStudiosPage .st-danger { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 14px 16px; border: 1px solid rgba(255, 107, 91, 0.45); border-radius: 8px; background: rgba(255, 107, 91, 0.06); }
+        #CustomMetadataStudiosPage .st-danger > div { flex: 1; min-width: 220px; font-size: 13px; line-height: 1.45; }
+        #CustomMetadataStudiosPage .st-danger strong { display: block; color: #ff9a8c; font-size: 14px; }
+        #CustomMetadataStudiosPage .st-danger .emby-button { background: transparent; border: 1px solid #c0392b; color: #ff9a8c; }
+        #CustomMetadataStudiosPage .st-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 -22px; padding: 14px 22px; border-top: 1px solid var(--st-border); background: #1a1a1a; }
+        #CustomMetadataStudiosPage .st-dirty { flex-basis: 100%; font-size: 13px; color: #f0c080; }
+        #CustomMetadataStudiosPage .st-back { display: none; align-self: flex-start; }
+        #CustomMetadataStudiosPage .st-empty { grid-column: 1 / -1; padding: 22px; line-height: 1.6; color: var(--st-muted); text-align: center; }
+        @container (max-width: 640px) { #CustomMetadataStudiosPage .st-wait .st-row { grid-template-columns: minmax(0, 1fr); } }
+        @container (max-width: 560px) { #CustomMetadataStudiosPage .st-card .st-row { grid-template-columns: minmax(0, 1fr) auto; } #CustomMetadataStudiosPage .st-card .st-row > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; } }
+        @container (max-width: 460px) { #CustomMetadataStudiosPage .st-two { grid-template-columns: minmax(0, 1fr); } #CustomMetadataStudiosPage .st-who .st-logo { width: 96px; } }
+        /* Narrow: the logos OR the sheet, never one under the other */
+        @container st-wrap (max-width: 860px) {
+            #CustomMetadataStudiosPage .st-back { display: block; }
+            #CustomMetadataStudiosPage .st-dir { grid-template-columns: minmax(0, 1fr); }
+            #CustomMetadataStudiosPage .st-dir:not(.st-seen) .st-card, #CustomMetadataStudiosPage .st-dir.st-seen .st-gallery { display: none; }
+            #CustomMetadataStudiosPage .st-card { position: static; max-height: none; overflow: visible; }
+        }
+        @container st-wrap (max-width: 500px) { #CustomMetadataStudiosPage .st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; } #CustomMetadataStudiosPage .st-search { max-width: none; flex-basis: 100%; } #CustomMetadataStudiosPage .st-card { padding: 16px 16px 0; } #CustomMetadataStudiosPage .st-foot { margin: 0 -16px; padding: 12px 16px; } #CustomMetadataStudiosPage .st-foot .emby-button { flex: 1 1 auto; } #CustomMetadataStudiosPage .st-dir.st-seen + .st-say { bottom: 84px; } }
+    </style>
+
+    <div data-role="content">
+        <div class="content-primary">
+            <div class="st-wrap">
+                <nav class="cmn-nav" aria-label="Pages du plugin">
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTodo">À faire <span class="cmn-count" data-cmn-count="todo"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Sources et réglages</a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDownloads">Téléchargements <span class="cmn-count" data-cmn-count="downloads"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes</a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataStudios" aria-current="page">Studios <span class="cmn-count" data-cmn-count="studios"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros</a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags</a>
+                </nav>
+                <div class="st-top"><h2>Studios</h2><button is="emby-button" type="button" class="raised button-submit" id="stAdd"><span>Ajouter un studio</span></button></div>
+                <div class="st-dir" id="stDir">
+                    <div class="st-gallery">
+                        <div class="st-find">
+                            <input class="st-search" type="search" id="stSearch" placeholder="Rechercher un studio ou un code" aria-label="Rechercher un studio ou un code" />
+                            <div class="st-pills" id="stFilter" role="group" aria-label="Studios affichés"></div>
+                        </div>
+                        <div id="stItems"></div>
+                    </div>
+                    <section class="st-card" id="stCard" aria-label="Fiche du studio" hidden></section>
+                </div>
+                <div class="st-say" id="stSay" role="status" hidden></div>
+                <input type="file" id="stFile" accept="image/png,image/svg+xml,image/webp,image/jpeg,image/gif,.svg" hidden />
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        (function() {
+            var page = document.querySelector('#CustomMetadataStudiosPage');
+            var qs = function(selector) { return page.querySelector(selector); };
+            var studios = [];       // [{ Entry, Items, Outdated, Prefixes, JellyfinId, JellyfinImage }]
+            var waiting = [];       // values of the sources that lead to no known studio
+            var sources = [];       // [{ Prefix, Name, Mode, StudioId, StudioFallbackId, HasSheet }]
+            var filter = 'all';     // 'all', 'nologo', 'wait'
+            var tab = 'info';       // kept from one studio to the next (adding logos in a row)
+            var card = null;        // the studio shown, as the server gave it (null: none, or a new one)
+            var edit = null;        // its entry being edited
+            var linking = false;    // a new studio made from « À relier »: saving updates its elements
+            var dirty = false;
+            var fileFor = '';       // what the chosen file is for: 'Logo' or 'Backdrop'
+            var SWATCHES = ['#12324a', '#e9e4d8', '#20164a', '#7a1f22', '#101010', '#ffffff'];
+
+            // ---- In-page confirmation (same code in config.html, people.html and missing.html) ----
+            // ask(message, options) shows the box and resolves to true / false. The first line of the message is the title.
+            var cmdOpen = false;
+            function ask(message, options) {
+                options = options || {};
+                return new Promise(function(resolve) {
+                    var root = document.querySelector('#CustomMetadataStudiosPage');
+                    var previous = document.activeElement;
+                    var parts = String(message).split('\n');
+                    var back = document.createElement('div');
+                    back.className = 'cmd-backdrop';
+                    var box = document.createElement('div');
+                    box.className = 'cmd-box';
+                    box.setAttribute('role', 'alertdialog');
+                    box.setAttribute('aria-modal', 'true');
+                    box.setAttribute('aria-labelledby', 'cmdTitle');
+                    var title = document.createElement('h3');
+                    title.id = 'cmdTitle';
+                    title.textContent = parts[0];
+                    box.appendChild(title);
+                    parts.slice(1).forEach(function(text) { if (text.trim()) { var p = document.createElement('p'); p.textContent = text; box.appendChild(p); } });
+                    var actions = document.createElement('div');
+                    actions.className = 'cmd-actions';
+                    var cancel = document.createElement('button');
+                    cancel.type = 'button'; cancel.setAttribute('data-cmd', 'cancel'); cancel.textContent = options.cancel || 'Annuler';
+                    var ok = document.createElement('button');
+                    ok.type = 'button'; ok.setAttribute('data-cmd', 'ok'); ok.textContent = options.ok || 'Continuer';
+                    if (options.danger) { ok.className = 'cmd-danger'; }
+                    actions.appendChild(cancel); actions.appendChild(ok);
+                    box.appendChild(actions); back.appendChild(box); root.appendChild(back);
+                    cmdOpen = true;
+                    var done = function(answer) {
+                        back.removeEventListener('keydown', onKey);
+                        root.removeChild(back);
+                        cmdOpen = false;
+                        if (previous && previous.focus && document.contains(previous)) { previous.focus(); }
+                        resolve(answer);
+                    };
+                    var onKey = function(e) {
+                        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
+                        // Two buttons only: Tab goes from one to the other and stays in the box
+                        if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === ok ? cancel : ok).focus(); }
+                    };
+                    back.addEventListener('keydown', onKey);
+                    back.addEventListener('click', function(e) {
+                        var button = e.target.closest('[data-cmd]');
+                        if (button) { done(button.getAttribute('data-cmd') === 'ok'); } else if (e.target === back) { done(false); }
+                    });
+                    // A destructive action starts on "Annuler": Enter must not delete by reflex
+                    (options.danger ? cancel : ok).focus();
+                });
+            }
+
+
+            function plural(n, one, many) { return n.toLocaleString('fr-FR') + ' ' + (n > 1 ? many : one); }
+            function escapeHtml(text) {
+                return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+            function normalizeName(text) {
+                return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+            }
+            // Every typed word must be found somewhere in the text
+            function matchesWords(query, text) {
+                var haystack = normalizeName(text);
+                return normalizeName(query).split(' ').filter(Boolean).every(function(word) { return haystack.indexOf(word) >= 0; });
+            }
+            function same(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
+            function copy(value) { return JSON.parse(JSON.stringify(value)); }
+            function source(prefix) { return sources.filter(function(s) { return same(s.Prefix, prefix); })[0] || null; }
+            function sourceName(prefix) { var s = source(prefix); return s ? s.Name : prefix; }
+            function keyOf(s) { return s.Entry.Id || 'name:' + s.Entry.Name; }
+            function byKey(key) { return studios.filter(function(s) { return keyOf(s) === key; })[0] || null; }
+
+            // What was just done, for a moment; what went wrong stays
+            var sayTimer = null;
+            function say(text, bad, going) {
+                var el = qs('#stSay');
+                clearTimeout(sayTimer);
+                sayTimer = null;
+                if (text && !bad && !going) { sayTimer = setTimeout(function() { say(''); }, 9000); }
+                el.hidden = !text;
+                el.textContent = text || '';
+                el.classList.toggle('bad', !!bad);
+            }
+            // The text of a refusal, or null when the server did not explain
+            function sentence(text) {
+                try { text = JSON.parse(text); } catch (notJson) { /* plain text */ }   // the server sends a JSON string
+                return typeof text === 'string' && text && text.length < 400 && text.charAt(0) !== '<' ? text : null;
+            }
+            function reasonOf(err) {
+                return Promise.resolve(err && err.text ? err.text() : null).then(sentence, function() { return null; });
+            }
+            function post(url, body) {
+                return ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('CustomMetadata/Studios' + url), data: JSON.stringify(body), contentType: 'application/json', dataType: 'json' });
+            }
+
+            // ---- Pictures ----
+            function fileOf(url) { return String(url).slice(String(url).lastIndexOf('/') + 1); }
+            function imageUrl(url) { return ApiClient.getUrl('CustomMetadata/Studios/Image/' + fileOf(url)); }
+            function tileUrl(entry) { return ApiClient.getUrl('CustomMetadata/Studios/Image/' + fileOf(entry.Logo) + '/Tile', entry.Background ? { background: entry.Background.slice(1) } : {}); }
+            function initials(name) {
+                var words = String(name || '?').trim().split(/\s+/);
+                var telling = words.filter(function(w) { return w.length > 2; });
+                return (telling.length ? telling : words).slice(0, 2).map(function(w) { return w.charAt(0).toUpperCase(); }).join('') || '?';
+            }
+            function picture(src, name, plain) {
+                var letters = escapeHtml(initials(name));
+                return '<span class="st-logo' + (plain ? ' st-plain' : '') + (src ? '' : ' st-noimg') + '" data-initial="' + letters + '">' + (src ? '<img alt="" loading="lazy" decoding="async" src="' + escapeHtml(src) + '" />' : letters) + '</span>';
+            }
+            // Its logo here, else the picture Jellyfin already has
+            function tile(entry, known) {
+                return picture(entry.Logo ? tileUrl(entry) : known && known.JellyfinImage ? ApiClient.getUrl('Items/' + known.JellyfinId + '/Images/' + known.JellyfinImage, { fillWidth: 480 }) : '', entry.Name);
+            }
+            page.addEventListener('error', function(e) {
+                if (e.target.tagName !== 'IMG' || !e.target.closest('.st-logo')) { return; }
+                var holder = e.target.parentNode;
+                holder.classList.add('st-noimg');
+                holder.textContent = holder.getAttribute('data-initial');
+            }, true);
+
+            // ---- Gallery ----
+            function hasLogo(s) { return !!(s.Entry.Logo || s.JellyfinImage); }
+            function renderFilters() {
+                var count = { all: studios.length, nologo: studios.filter(function(s) { return !hasLogo(s); }).length, wait: waiting.length };
+                if (!count[filter]) { filter = 'all'; }
+                qs('#stFilter').innerHTML = [['all', 'Tous'], ['nologo', 'Sans logo'], ['wait', 'À relier']].filter(function(f) { return f[0] === 'all' || count[f[0]]; }).map(function(f) {
+                    return '<button type="button" class="st-pill" data-st-filter="' + f[0] + '" aria-pressed="' + (f[0] === filter) + '">' + f[1] + ' <span class="cmn-count' + (f[0] === 'wait' ? ' cmn-warn' : '') + '">' + count[f[0]] + '</span></button>';
+                }).join('');
+                qs('#stFilter').hidden = !studios.length && !waiting.length;
+            }
+
+            function options(first) {
+                return '<option value="">' + first + '</option>' + studios.map(function(s) { return '<option value="' + escapeHtml(keyOf(s)) + '">' + escapeHtml(s.Entry.Name) + '</option>'; }).join('') + '<option value="+">＋ Nouveau studio</option>';
+            }
+
+            function renderList() {
+                renderFilters();
+                var query = qs('#stSearch').value;
+                if (filter === 'wait') {
+                    qs('#stItems').innerHTML = '<div class="st-wait"><h3>À relier</h3><p class="st-hint">Reçus de vos sources, mais d\'aucun studio connu. En attendant, Jellyfin affiche le nom ou le code tel quel.</p><div class="st-rows">'
+                        + (waiting.map(function(w, i) {
+                            if (!matchesWords(query, w.Value + ' ' + sourceName(w.Prefix))) { return ''; }
+                            return '<div class="st-row"><span><code>' + escapeHtml(w.Value) + '</code><small>' + escapeHtml(sourceName(w.Prefix)) + ' · ' + plural(w.Items, 'élément', 'éléments') + '</small></span><span class="st-btns">'
+                                + (w.SuggestedName ? '<button is="emby-button" type="button" class="raised button-submit" data-st-accept="' + i + '"><span>C\'est ' + escapeHtml(w.SuggestedName) + '</span></button>' : '')
+                                + '<select class="st-field" data-st-pick="' + i + '" aria-label="Studio de ' + escapeHtml(w.Value) + '">' + options(w.SuggestedName ? 'Un autre…' : 'Choisir un studio…') + '</select></span></div>';
+                        }).join('') || '<p class="st-hint">Rien ne correspond à cette recherche.</p>') + '</div></div>';
+                    return;
+                }
+                var shown = studios.filter(function(s) {
+                    // the open studio stays in place while its logo is being added
+                    if (filter === 'nologo' && hasLogo(s) && s !== card) { return false; }
+                    return matchesWords(query, [s.Entry.Name].concat(s.Entry.Aliases, s.Entry.Links.map(function(l) { return l.Value; })).join(' '));
+                });
+                qs('#stItems').innerHTML = !studios.length
+                    ? '<div class="st-empty">Aucun studio pour l\'instant.<br>Ils arrivent avec les éléments de vos sources (réglage « Studio » de chaque source). Vous pouvez aussi en ajouter un ici.</div>'
+                    : !shown.length ? '<div class="st-empty">Aucun studio ne correspond. Effacez la recherche ou ajoutez ce studio.</div>'
+                    : '<div class="st-tiles">' + shown.map(function(s) {
+                        return '<button type="button" class="st-tile" data-st="' + escapeHtml(keyOf(s)) + '"' + (s === card ? ' aria-current="true"' : '') + '>' + tile(s.Entry, s)
+                            + '<b>' + escapeHtml(s.Entry.Name) + '</b><small>' + (s.Items ? plural(s.Items, 'élément', 'éléments') : 'aucun élément') + (hasLogo(s) ? '' : ' · sans logo') + '</small></button>';
+                    }).join('') + '</div>';
+            }
+
+            // ---- Sheet ----
+            // The code by which a source can give the sheet of this studio
+            function sheetLink() { return (edit.Links || []).filter(function(l) { var s = source(l.Prefix); return s && s.HasSheet && String(l.Value || '').trim(); })[0] || null; }
+            function input(label, field, value, extra, cls) {
+                return '<div class="inputContainer' + (cls || '') + '"><label class="inputLabel" for="st' + field + '">' + label + '</label><input is="emby-input" type="text" id="st' + field + '" data-st-f="' + field + '" value="' + escapeHtml(value || '') + '" ' + (extra || '') + ' /></div>';
+            }
+
+            function infoPane() {
+                return '<div class="st-pane"><div class="st-two">' + input('Nom', 'Name', edit.Name, 'autocomplete="off"', ' st-span') + input('Site web', 'Website', edit.Website, 'placeholder="https://…" inputmode="url"', ' st-span')
+                    + '<div class="inputContainer st-span"><label class="inputLabel" for="stOverview">Description</label><textarea id="stOverview" data-st-f="Overview" rows="4">' + escapeHtml(edit.Overview || '') + '</textarea></div>'
+                    + input('Pays', 'Country', edit.Country) + input('Création', 'Year', edit.Year || '', 'placeholder="AAAA" inputmode="numeric" maxlength="4"') + '</div>'
+                    + (sheetLink() ? '<div class="st-btns"><button type="button" class="st-link" data-st-act="fill">Compléter depuis la source</button><span class="st-hint">Ne remplit que les champs vides.</span></div>' : '')
+                    + '<div><h4>Autres noms</h4><p class="st-hint">Une source qui envoie l\'un de ces noms donne ce studio : pas de doublon dans Jellyfin.</p><div class="st-chips">'
+                    + edit.Aliases.map(function(a, i) { return '<span class="st-chip">' + escapeHtml(a) + '<button type="button" data-st-unalias="' + i + '" aria-label="Retirer ' + escapeHtml(a) + '">✕</button></span>'; }).join('')
+                    + '<button type="button" class="st-link" data-st-act="alias">+ Ajouter un nom</button></div><div class="st-ask" id="stAliasAsk" hidden><input class="st-field" type="text" id="stAlias" aria-label="Autre nom" placeholder="Autre nom" autocomplete="off" /><button is="emby-button" type="button" class="raised" data-st-act="alias-ok"><span>Ajouter</span></button></div></div>'
+                    + (edit.Id ? '<div class="st-danger"><div><strong>Supprimer cette fiche</strong>Vos éléments gardent le nom. Le logo, le texte et les codes de la fiche sont perdus.</div><button is="emby-button" type="button" class="raised" data-st-act="delete"><span>Supprimer…</span></button></div>' : '')
+                    + '</div>';
+            }
+
+            function logoPane() {
+                var custom = edit.Background && SWATCHES.indexOf(edit.Background) < 0;
+                return '<div class="st-pane"><div><div class="st-btns"><button is="emby-button" type="button" class="raised' + (edit.Logo ? '' : ' button-submit') + '" data-st-act="logo"><span>' + (edit.Logo ? 'Changer…' : 'Choisir un logo') + '</span></button>'
+                    + '<button type="button" class="st-link" data-st-act="paste">Coller une adresse</button>'
+                    + (sheetLink() ? '<button type="button" class="st-link" data-st-act="take">Prendre celui de la source</button>' : '')
+                    + (edit.Logo ? '<button type="button" class="st-link" data-st-act="nologo">Retirer</button>' : '') + '</div>'
+                    + '<div class="st-ask" id="stPasteAsk" hidden><input class="st-field" type="url" id="stPaste" aria-label="Adresse du logo" placeholder="https://…" autocomplete="off" /><button is="emby-button" type="button" class="raised" data-st-act="paste-ok"><span>Télécharger</span></button></div></div>'
+                    + '<p class="st-hint">Un seul fichier à fournir (PNG ou SVG, fond transparent de préférence) : le plugin en tire la vignette 16:9 que Jellyfin affiche.</p>'
+                    + '<div class="st-shapes"><figure>' + tile(edit, card) + 'Vignette dans Jellyfin</figure>' + (edit.Logo ? '<figure>' + picture(imageUrl(edit.Logo), edit.Name, true) + 'Logo seul, pour les thèmes</figure>' : '') + '</div>'
+                    + (edit.Logo ? '<div><h4>Fond de la vignette</h4><div class="st-sws"><button type="button" class="st-pill" data-st-bg="" aria-pressed="' + !edit.Background + '">Automatique</button>'
+                        + SWATCHES.map(function(c) { return '<button type="button" class="st-sw" data-st-bg="' + c + '" style="background: ' + c + ';" aria-label="Fond ' + c + '" aria-pressed="' + (c === edit.Background) + '"></button>'; }).join('')
+                        + '<label class="st-other"><input type="color" id="stColor" value="' + (custom ? edit.Background : '#3a4046') + '" />' + (custom ? 'Autre : ' + edit.Background : 'Autre couleur') + '</label></div></div>' : '')
+                    + '<div class="st-back-img"><h4>Image de fond de sa page</h4>' + (edit.Backdrop ? picture(imageUrl(edit.Backdrop), edit.Name) : '')
+                    + '<div class="st-btns"><button type="button" class="st-link" data-st-act="backdrop">' + (edit.Backdrop ? 'Changer l\'image' : 'Choisir une image') + '</button>' + (edit.Backdrop ? '<button type="button" class="st-link" data-st-act="nobackdrop">Retirer</button>' : '') + '</div></div></div>';
+            }
+
+            function codesPane() {
+                var whole = edit.Id ? sources.filter(function(s) { return s.StudioId === edit.Id || s.StudioFallbackId === edit.Id; }) : [];
+                return '<div class="st-pane"><div><p class="st-hint">Ce que vos sources envoient pour ce studio : un code, un identifiant ou un nom.</p><div class="st-rows">'
+                    + whole.map(function(s) {
+                        return '<div class="st-row"><span>' + escapeHtml(s.Name) + '<small>' + escapeHtml(s.Prefix) + '</small></span><span><b>' + (s.StudioId === edit.Id ? 'Toute la source' : 'Éléments sans studio') + '</b><small>'
+                            + (s.StudioId === edit.Id ? 'Cette source est un studio' : 'Réglage « Si un élément n\'en a pas »') + '</small></span><button type="button" class="st-link" data-st-source="' + escapeHtml(s.Prefix) + '">Changer</button></div>';
+                    }).join('')
+                    + edit.Links.map(function(l, i) {
+                        return '<div class="st-row"><select class="st-field" data-st-prefix="' + i + '" aria-label="Source">' + (source(l.Prefix) ? '' : '<option selected value="' + escapeHtml(l.Prefix) + '">' + escapeHtml(l.Prefix) + ' (supprimée)</option>')
+                            + sources.map(function(s) { return '<option value="' + escapeHtml(s.Prefix) + '"' + (same(s.Prefix, l.Prefix) ? ' selected' : '') + '>' + escapeHtml(s.Name + ' (' + s.Prefix + ')') + '</option>'; }).join('') + '</select>'
+                            + '<input class="st-field" type="text" data-st-value="' + i + '" aria-label="Code ou nom" placeholder="Code ou nom" value="' + escapeHtml(l.Value) + '" autocomplete="off" />'
+                            + '<button type="button" class="st-link" data-st-unlink="' + i + '" aria-label="Retirer le code ' + escapeHtml(l.Value) + '">Retirer</button></div>';
+                    }).join('') + '</div>'
+                    + (whole.length || edit.Links.length ? '' : '<p class="st-hint" style="margin-bottom: 8px;">Aucun code. Une source qui envoie le nom du studio, ou l\'un de ses autres noms, est reconnue sans rien ajouter ici.</p>')
+                    + (sources.length ? '<button type="button" class="st-link" data-st-act="link">+ Relier un code</button>' : '<p class="st-hint">Ajoutez d\'abord une source.</p>') + '</div></div>';
+            }
+
+            function headHtml() {
+                var from = card ? card.Prefixes.map(sourceName) : [];
+                var where = card && card.JellyfinId && card.Items ? ' · <a class="st-link" style="display: inline-block; padding: 0; white-space: nowrap;" href="#/details?id=' + card.JellyfinId + '&serverId=' + ApiClient.serverId() + '">Voir sa page</a>' : '';
+                return '<div class="st-who">' + tile(edit, card) + '<div><h3>' + escapeHtml(edit.Name || 'Nouveau studio') + '</h3><p>'
+                    + (card ? (card.Items ? plural(card.Items, 'élément', 'éléments') : 'Aucun élément') + ' · ' + escapeHtml(from.join(', ') || 'relié à aucune source') + where : 'Sa fiche est créée à l\'enregistrement.') + '</p></div></div>'
+                    + (card && card.Outdated ? '<div class="st-msg">' + plural(card.Outdated, 'élément porte', 'éléments portent') + ' encore un ancien nom ou un code. « Enregistrer et appliquer » ' + (card.Outdated > 1 ? 'les' : 'le') + ' met à jour.</div>' : '');
+            }
+
+            function renderCard() {
+                var box = qs('#stCard');
+                box.hidden = !edit;
+                qs('#stDir').classList.toggle('st-none', !edit);
+                if (!edit) { qs('#stDir').classList.remove('st-seen'); box.innerHTML = ''; return; }
+                box.innerHTML = '<button type="button" class="st-link st-back" data-st-act="back">← Tous les studios</button><div id="stHead">' + headHtml() + '</div>'
+                    + '<div class="st-pills" role="tablist" aria-label="Fiche du studio">' + [['info', 'Fiche'], ['logo', 'Logo'], ['codes', 'Sources et codes']].map(function(t) {
+                        return '<button type="button" class="st-pill" role="tab" data-st-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>';
+                    }).join('') + '</div>' + (tab === 'logo' ? logoPane() : tab === 'codes' ? codesPane() : infoPane())
+                    + '<div class="st-msg" id="stCardSay" role="alert" hidden></div>'
+                    + '<div class="st-foot"><span class="st-dirty" id="stDirty"' + (dirty ? '' : ' hidden') + '>Modifications non enregistrées</span>'
+                    + '<button is="emby-button" type="button" class="raised button-submit" data-st-act="save"><span>Enregistrer</span></button><button is="emby-button" type="button" class="raised" data-st-act="apply"><span>Enregistrer et appliquer</span></button></div>';
+            }
+            function cardSay(text) { var el = qs('#stCardSay'); if (el) { el.hidden = !text; el.textContent = text || ''; if (text) { el.scrollIntoView({ block: 'nearest' }); } } }
+            function changed(redraw) {
+                dirty = true;
+                if (redraw) { renderCard(); return; }
+                var el = qs('#stDirty');
+                if (el) { el.hidden = false; }
+            }
+
+            function isNarrow() { return getComputedStyle(qs('#stCard')).position === 'static'; }
+            // entry: what the form shows; from: its card (null for a new one)
+            function open(from, entry) {
+                card = from;
+                edit = copy(entry || from.Entry);
+                edit.Aliases = edit.Aliases || [];
+                edit.Links = edit.Links || [];
+                linking = false;
+                dirty = false;
+                renderList();
+                renderCard();
+                qs('#stCard').scrollTop = 0;
+                qs('#stDir').classList.add('st-seen');
+                if (isNarrow()) { qs('#stDir').scrollIntoView({ block: 'start' }); }
+            }
+            function close() {
+                var key = card && keyOf(card);
+                qs('#stDir').classList.remove('st-seen');
+                if (isNarrow() && !key) { edit = null; renderCard(); }
+                var item = key && [].slice.call(page.querySelectorAll('[data-st]')).filter(function(b) { return b.getAttribute('data-st') === key; })[0];
+                if (item) { item.scrollIntoView({ block: 'center' }); item.focus({ preventScroll: true }); }
+            }
+            // Runs then() at once, or once the changes of the open sheet are given up
+            function leaving(then) {
+                if (!dirty) { then(); return; }
+                ask('Abandonner les modifications ?\nCe que vous avez changé dans la fiche « ' + (edit.Name || 'Nouveau studio') + ' » n\'est pas enregistré.', { ok: 'Abandonner', danger: true }).then(function(agreed) {
+                    if (!agreed) { return; }
+                    dirty = false;
+                    then();
+                });
+            }
+
+            // ---- Saving ----
+            var LISTS = { Aliases: normalizeName, Links: function(l) { return String(l.Prefix).toLowerCase() + '\u0000' + String(l.Value).trim(); } };
+            // Fills what is empty in {into} and adds the names and codes of {from}
+            function complete(into, from) {
+                ['Overview', 'Website', 'Country', 'Year', 'Backdrop'].forEach(function(f) { if (!into[f] && from[f]) { into[f] = from[f]; } });
+                if (!into.Logo && from.Logo) { into.Logo = from.Logo; into.Background = from.Background; }
+                Object.keys(LISTS).forEach(function(list) {
+                    (from[list] || []).forEach(function(value) { if (!into[list].some(function(x) { return LISTS[list](x) === LISTS[list](value); })) { into[list].push(value); } });
+                });
+            }
+
+            function save(apply, merged) {
+                if (!edit.Name || !edit.Name.trim()) {
+                    tab = 'info';
+                    renderCard();
+                    cardSay('Donnez un nom au studio.');
+                    qs('#stName').focus();
+                    return;
+                }
+                edit.Links = edit.Links.filter(function(l) { return String(l.Value || '').trim(); });
+                edit.Year = parseInt(edit.Year, 10) || 0;
+                apply = apply || linking;
+                [].forEach.call(page.querySelectorAll('.st-foot button'), function(b) { b.disabled = true; });
+                post('', { Studio: edit, PreviousName: card && !card.Entry.Id ? card.Entry.Name : null, Apply: apply }).then(function(saved) {
+                    dirty = false;
+                    say(apply ? '' : '« ' + saved.Studio.Name + ' » est enregistré.' + (card && card.Items ? ' Ses éléments prendront ces changements avec « Enregistrer et appliquer », ou à leur prochaine actualisation.' : ''));
+                    return load(saved.Studio.Id).then(function() { if (apply) { follow(saved.Status, '« ' + saved.Studio.Name + ' » est enregistré'); } });
+                }, function(err) {
+                    [].forEach.call(page.querySelectorAll('.st-foot button'), function(b) { b.disabled = false; });
+                    return reasonOf(err).then(function(reason) {
+                        // A name of this sheet belongs to another one: the two are the same studio
+                        var mine = [edit.Name].concat(edit.Aliases).map(normalizeName);
+                        var twin = merged ? null : studios.filter(function(s) { return s.Entry.Id && s.Entry.Id !== edit.Id && [s.Entry.Name].concat(s.Entry.Aliases).some(function(n) { return mine.indexOf(normalizeName(n)) >= 0; }); })[0];
+                        if (!twin || !reason || reason.indexOf('désigne déjà') < 0) { cardSay(reason || 'L\'enregistrement a échoué. Rien n\'a été modifié.'); return; }
+                        ask('Réunir « ' + edit.Name + ' » et « ' + twin.Entry.Name + ' » ?\n' + reason + '.\nIl ne reste qu\'une fiche, « ' + edit.Name + ' », avec les noms et les codes des deux.', { ok: 'Réunir' }).then(function(agreed) {
+                            if (!agreed) { cardSay(reason + '.'); return; }
+                            var other = copy(twin.Entry);
+                            other.Aliases = [other.Name].concat(other.Aliases || []);
+                            other.Links = other.Links || [];
+                            complete(edit, other);
+                            if (!edit.Id) { edit.Id = twin.Entry.Id; save(true, true); return; }
+                            post('/Merge', { Id: edit.Id, OtherId: twin.Entry.Id }).then(function() { save(true, true); }, function(failed) { reasonOf(failed).then(function(why) { cardSay(why || 'Les deux fiches n\'ont pas pu être réunies.'); }); });
+                        });
+                    });
+                });
+            }
+
+            // The elements are rewritten in the background: said here, whatever is open meanwhile
+            var following = 0;
+            function follow(status, done) {
+                var mine = ++following;
+                (function look(st) {
+                    if (mine !== following) { return; }
+                    if (st.Running) {
+                        say(done + '. Mise à jour de ses éléments : ' + st.Done.toLocaleString('fr-FR') + ' / ' + st.Total.toLocaleString('fr-FR'), false, true);
+                        setTimeout(function() { ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Studios/Status')).then(look, function() { say('Le suivi n\'a plus de réponse du serveur. La mise à jour continue en arrière-plan.', true); }); }, 700);
+                        return;
+                    }
+                    say(done + '. ' + (st.Changed ? plural(st.Changed, 'élément mis à jour', 'éléments mis à jour') : 'Ses éléments étaient déjà à jour') + (st.Failed ? ', ' + st.Failed + ' en échec' : '') + '.', !!st.Failed);
+                    loadNavStatus();
+                    load(card ? keyOf(card) : null, true);
+                })(status);
+            }
+
+            function link(w, studio, name) {
+                say('« ' + w.Value + ' » : liaison en cours…', false, true);
+                post('/Link', { Prefix: w.Prefix, Value: w.Value, IsCode: w.IsCode, StudioId: studio, StudioName: name }).then(function(saved) {
+                    load(card ? keyOf(card) : null, true).then(function() { follow(saved.Status, '« ' + w.Value + ' » est relié à « ' + saved.Studio.Name + ' »'); });
+                }, function(err) { reasonOf(err).then(function(reason) { say(reason || 'La liaison a échoué.', true); }); });
+            }
+
+            // ---- Pictures: file, address, source ----
+            // An SVG becomes a PNG here: neither Jellyfin nor the server draws it
+            function svgToPng(text) {
+                return new Promise(function(resolve, reject) {
+                    var svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+                    if (!svg || svg.nodeName.toLowerCase() !== 'svg') { reject(new Error('Ce fichier SVG est illisible.')); return; }
+                    var box = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+                    var width = parseFloat(svg.getAttribute('width')) || 0, height = parseFloat(svg.getAttribute('height')) || 0;
+                    if (/%/.test((svg.getAttribute('width') || '') + (svg.getAttribute('height') || ''))) { width = height = 0; }
+                    if (box.length === 4 && box[2] > 0 && box[3] > 0) { if (!width || !height) { width = box[2]; height = box[3]; } } else if (width && height) { svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height); }
+                    if (!width || !height) { width = 300; height = 150; }
+                    var scale = Math.min(1600 / width, 1600 / height);
+                    svg.setAttribute('width', Math.round(width * scale));
+                    svg.setAttribute('height', Math.round(height * scale));
+                    var url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+                    var img = new Image();
+                    img.onload = function() {
+                        var canvas = document.createElement('canvas');
+                        canvas.width = Math.max(1, Math.round(width * scale));
+                        canvas.height = Math.max(1, Math.round(height * scale));
+                        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                        URL.revokeObjectURL(url);
+                        canvas.toBlob(function(blob) { if (blob) { resolve(blob); } else { reject(new Error('Ce fichier SVG n\'a pas pu être dessiné.')); } }, 'image/png');
+                    };
+                    img.onerror = function() { URL.revokeObjectURL(url); reject(new Error('Ce fichier SVG n\'a pas pu être dessiné.')); };
+                    img.src = url;
+                });
+            }
+            function upload(blob) {
+                if (blob.size > 8 * 1024 * 1024) { return Promise.reject(new Error('Image trop lourde : 8 Mo au maximum.')); }
+                return fetch(ApiClient.getUrl('CustomMetadata/Studios/Image'), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', Authorization: 'MediaBrowser Token="' + ApiClient.accessToken() + '"' }, body: blob }).then(function(r) {
+                    return r.ok ? r.json() : r.text().then(function(t) { throw new Error(sentence(t) || 'Image refusée.'); });
+                }).then(function(r) { return r.Url; });
+            }
+            // Work on a picture of the sheet {mine}: it may have been left for another one before the answer
+            function putPicture(mine, field, work) {
+                cardSay('');
+                return work.then(function(url) {
+                    if (edit !== mine || !url) { return; }
+                    mine[field] = url;
+                    changed(true);
+                }, function(err) { return (err && err.message ? Promise.resolve(err.message) : reasonOf(err)).then(function(reason) { if (edit === mine) { cardSay(reason || 'L\'image n\'a pas pu être lue.'); } }); });
+            }
+            function fetched(r) { return r.Url ? r.Url : r.Svg ? svgToPng(r.Svg).then(upload) : Promise.reject(new Error(r.Error || 'Aucune image trouvée.')); }
+
+            qs('#stFile').addEventListener('change', function() {
+                var file = this.files && this.files[0];
+                this.value = '';
+                if (!file || !edit) { return; }
+                var svg = /svg/i.test(file.type) || /\.svg$/i.test(file.name);
+                putPicture(edit, fileFor, svg ? file.text().then(svgToPng).then(upload) : upload(file));
+            });
+
+            // ---- Events ----
+            qs('#stSearch').addEventListener('input', renderList);
+            page.addEventListener('input', function(e) {
+                var t = e.target;
+                if (!edit) { return; }
+                if (t.hasAttribute('data-st-f')) {
+                    edit[t.getAttribute('data-st-f')] = t.value;
+                    if (t.getAttribute('data-st-f') === 'Name') { qs('.st-who h3').textContent = t.value || 'Nouveau studio'; }
+                    changed();
+                } else if (t.hasAttribute('data-st-value')) { edit.Links[parseInt(t.getAttribute('data-st-value'), 10)].Value = t.value; changed(); }
+            });
+            page.addEventListener('change', function(e) {
+                var t = e.target;
+                if (t.hasAttribute('data-st-pick')) {
+                    var w = waiting[parseInt(t.getAttribute('data-st-pick'), 10)], value = t.value;
+                    if (value === '+') {
+                        t.value = '';
+                        leaving(function() {
+                            tab = 'info';
+                            open(null, { Name: w.IsCode ? '' : w.Value, Aliases: [], Links: w.IsCode ? [{ Prefix: w.Prefix, Value: w.Value }] : [] });
+                            linking = true;
+                            changed();
+                            qs('#stName').focus();
+                        });
+                    } else if (value) { var chosen = byKey(value); link(w, chosen.Entry.Id, chosen.Entry.Name); }
+                } else if (edit && t.hasAttribute('data-st-prefix')) { edit.Links[parseInt(t.getAttribute('data-st-prefix'), 10)].Prefix = t.value; changed(); } else if (edit && t.id === 'stColor') { edit.Background = t.value; changed(true); }
+            });
+            page.addEventListener('keydown', function(e) {
+                if (e.key !== 'Enter') { return; }
+                var ok = { stAlias: 'alias-ok', stPaste: 'paste-ok' }[e.target.id];
+                if (ok) { e.preventDefault(); act(ok); }
+            });
+
+            function reveal(id) { qs(id).hidden = false; qs(id + ' input').focus(); }
+            function act(name) {
+                if (name === 'back') { leaving(close); }
+                else if (name === 'save') { save(false); }
+                else if (name === 'apply') { save(true); }
+                else if (name === 'alias') { reveal('#stAliasAsk'); }
+                else if (name === 'alias-ok') {
+                    var alias = qs('#stAlias').value.trim();
+                    if (!alias) { qs('#stAlias').focus(); return; }
+                    if (![edit.Name].concat(edit.Aliases).some(function(n) { return normalizeName(n) === normalizeName(alias); })) { edit.Aliases.push(alias); }
+                    changed(true);
+                    reveal('#stAliasAsk');
+                } else if (name === 'logo' || name === 'backdrop') { fileFor = name === 'logo' ? 'Logo' : 'Backdrop'; qs('#stFile').click(); }
+                else if (name === 'nologo') { edit.Logo = null; edit.Background = null; changed(true); }
+                else if (name === 'nobackdrop') { edit.Backdrop = null; changed(true); }
+                else if (name === 'paste') { reveal('#stPasteAsk'); }
+                else if (name === 'paste-ok') {
+                    var url = qs('#stPaste').value.trim();
+                    if (!url) { qs('#stPaste').focus(); return; }
+                    putPicture(edit, 'Logo', post('/Image/Fetch', { Url: url }).then(fetched));
+                } else if (name === 'take') { putPicture(edit, 'Logo', post('/Fetch', sheetLink()).then(fetched)); }
+                else if (name === 'fill') {
+                    var mine = edit;
+                    post('/Fetch', sheetLink()).then(function(r) {
+                        return (mine.Logo || (!r.Url && !r.Svg) ? Promise.resolve(null) : fetched(r).then(null, function() { return null; })).then(function(logo) {
+                            if (edit !== mine) { return; }
+                            var before = JSON.stringify(mine);
+                            complete(mine, { Overview: r.Data.Overview, Website: r.Data.Website, Country: r.Data.Country, Year: r.Data.Year, Logo: logo, Background: null });
+                            if (JSON.stringify(mine) === before) { cardSay('La source n\'a rien de plus que cette fiche.'); } else { changed(true); }
+                        });
+                    }, function(err) { reasonOf(err).then(function(reason) { cardSay(reason || 'La source n\'a pas répondu.'); }); });
+                } else if (name === 'link') {
+                    edit.Links.push({ Prefix: sources[0].Prefix, Value: '' });
+                    changed(true);
+                    var inputs = page.querySelectorAll('[data-st-value]');
+                    inputs[inputs.length - 1].focus();
+                } else if (name === 'delete') {
+                    ask('Supprimer la fiche « ' + card.Entry.Name + ' » ?\nVos éléments gardent ce nom. Le logo, le texte et les codes de la fiche sont perdus.', { ok: 'Supprimer', danger: true }).then(function(agreed) {
+                        if (!agreed) { return; }
+                        ApiClient.ajax({ type: 'DELETE', url: ApiClient.getUrl('CustomMetadata/Studios/' + encodeURIComponent(edit.Id)) }).then(function() {
+                            say('La fiche « ' + card.Entry.Name + ' » est supprimée.');
+                            dirty = false;
+                            load(null);
+                        }, function(err) { reasonOf(err).then(function(reason) { cardSay(reason || 'La suppression a échoué.'); }); });
+                    });
+                }
+            }
+
+            page.addEventListener('click', function(e) {
+                var t = e.target.closest('button');
+                if (!t || t.closest('.cmd-backdrop')) { return; }
+                var get = function(name) { return t.getAttribute('data-st-' + name); };
+                if (t.id === 'stAdd') { leaving(function() { tab = 'info'; open(null, { Name: '', Aliases: [], Links: [] }); qs('#stName').focus(); }); }
+                else if (t.hasAttribute('data-st')) {
+                    var asked = byKey(t.getAttribute('data-st'));
+                    if (sayTimer) { say(''); }   // it spoke of the previous studio
+                    if (asked === card) { qs('#stDir').classList.add('st-seen'); } else if (asked) { leaving(function() { open(asked); }); }
+                } else if (get('filter')) { filter = get('filter'); renderList(); }
+                else if (get('tab')) { tab = get('tab'); renderCard(); qs('[data-st-tab="' + tab + '"]').focus({ preventScroll: true }); }
+                else if (get('accept') !== null) { var w = waiting[parseInt(get('accept'), 10)]; link(w, w.SuggestedId, w.SuggestedName); }
+                else if (get('unalias') !== null) { edit.Aliases.splice(parseInt(get('unalias'), 10), 1); changed(true); }
+                else if (get('unlink') !== null) { edit.Links.splice(parseInt(get('unlink'), 10), 1); changed(true); }
+                else if (get('bg') !== null) { edit.Background = get('bg') || null; changed(true); }
+                else if (get('source')) {
+                    leaving(function() {
+                        try { sessionStorage.setItem('cm-open-source', JSON.stringify({ prefix: get('source'), section: 'studio' })); } catch (err) { /* the list of sources is shown */ }
+                        Dashboard.navigate('configurationpage?name=Custom%20Metadata%20Provider');
+                    });
+                } else if (get('act')) { act(get('act')); }
+            });
+            if (window.cmStudiosGuard) { window.removeEventListener('beforeunload', window.cmStudiosGuard); }
+            window.cmStudiosGuard = function(e) { if (dirty && document.contains(page)) { e.preventDefault(); e.returnValue = ''; } };
+            window.addEventListener('beforeunload', window.cmStudiosGuard);
+
+            // ---- Loading ----
+            // key: the studio to leave open; quiet: the sheet being edited is not touched
+            function load(key, quiet) {
+                if (!quiet) { Dashboard.showLoadingMsg(); }
+                return ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Studios')).then(function(data) {
+                    Dashboard.hideLoadingMsg();
+                    studios = (data.Studios || []).map(function(s) { s.Entry.Aliases = s.Entry.Aliases || []; s.Entry.Links = s.Entry.Links || []; return s; });
+                    waiting = data.Waiting || [];
+                    sources = data.Sources || [];
+                    var found = key ? byKey(key) : null;
+                    // The form stays as it is: it may be changed, or wait for a picture
+                    if (quiet && edit && (dirty || (found && JSON.stringify(found.Entry) === JSON.stringify(edit)))) {
+                        card = found || card;
+                        renderList();
+                        qs('#stHead').innerHTML = headHtml();
+                        return data;
+                    }
+                    if (found) {
+                        var seen = qs('#stDir').classList.contains('st-seen') || !quiet;
+                        var top = qs('#stCard').scrollTop;
+                        card = found; edit = copy(found.Entry); linking = false;
+                        renderList(); renderCard();
+                        qs('#stCard').scrollTop = top;
+                        qs('#stDir').classList.toggle('st-seen', seen);
+                    } else { card = null; edit = null; linking = false; renderList(); renderCard(); }
+                    return data;
+                }, function(err) {
+                    Dashboard.hideLoadingMsg();
+                    return reasonOf(err).then(function(reason) {
+                        if (quiet) { say(reason || 'Le serveur n\'a pas répondu : cette page n\'est plus à jour.', true); return; }
+                        qs('#stAdd').hidden = true;
+                        qs('.st-find').hidden = true;
+                        qs('#stItems').innerHTML = '<div class="st-empty">Les studios n\'ont pas pu être chargés.' + (reason ? ' ' + escapeHtml(reason) : '') + '</div>';
+                    });
+                });
+            }
+
+            // Counters of the shared tab bar (same code in the pages). A figure is shown only when it asks for something:
+            // red = to be dealt with, orange = worth a look, grey = work in progress. Totals stay in their own page.
+            function loadNavStatus() {
+                // On a phone the bar scrolls sideways: centre the current tab (again once the counters have their width)
+                var centre = function() {
+                    var current = document.querySelector('#CustomMetadataStudiosPage .cmn-tab[aria-current="page"]');
+                    if (current) { current.parentNode.scrollLeft = current.offsetLeft - (current.parentNode.clientWidth - current.offsetWidth) / 2; }
+                };
+                centre();
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Status')).then(function(s) {
+                    var set = function(name, value, tone, title) {
+                        var el = document.querySelector('#CustomMetadataStudiosPage [data-cmn-count="' + name + '"]');
+                        if (!el) { return; }
+                        el.textContent = value ? String(value) : '';
+                        el.className = 'cmn-count' + (tone ? ' cmn-' + tone : '');
+                        el.title = value ? title : '';
+                    };
+                    var n = function(count, one, many) { return count + ' ' + (count > 1 ? many : one); };
+                    set('todo', s.Todo, s.TodoAlert ? 'alert' : 'warn', n(s.Todo, 'chose à faire', 'choses à faire'));
+                    set('missing', s.MissingEpisodes, 'alert', n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants'));
+                    set('downloads', s.Downloads || s.DownloadsFailed, s.Downloads ? '' : 'alert', s.Downloads ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec'));
+                    set('studios', s.StudiosWaiting, 'warn', n(s.StudiosWaiting, 'nom ou code de studio à relier', 'noms ou codes de studio à relier'));
+                    set('diagnostic', s.NotEnriched, 'warn', n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
+                    centre();
+                }, function() { /* counters are a comfort: the page works without them */ });
+            }
+
+
+            page.addEventListener('pageshow', function() {
+                var wanted = null;
+                try {
+                    wanted = sessionStorage.getItem('cm-open-studio');
+                    filter = sessionStorage.getItem('cm-studios-filter') || 'all';
+                    sessionStorage.removeItem('cm-open-studio'); sessionStorage.removeItem('cm-studios-filter');
+                } catch (err) { /* private mode: the gallery */ }
+                tab = 'info'; card = null; edit = null; dirty = false;
+                qs('#stSearch').value = '';
+                qs('#stAdd').hidden = false;
+                qs('.st-find').hidden = false;
+                say('');
+                loadNavStatus();
+                load(wanted).then(function(data) { if (data && data.Status && data.Status.Running) { follow(data.Status, 'Un studio est en cours d\'application'); } });
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

@@ -112,6 +112,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             response.Tags = Decode(response.Tags);
             response.Genres = Decode(response.Genres);
             response.Studios = Decode(response.Studios);
+            response.StudioCodes = Decode(response.StudioCodes);
             if (response.Cast != null)
             {
                 foreach (var member in response.Cast)

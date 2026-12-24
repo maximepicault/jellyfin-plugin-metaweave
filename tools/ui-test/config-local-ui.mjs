@@ -27,6 +27,7 @@ window.ApiClient = {
   getJSON: function (url) {
     if (/CustomMetadata\\/Refresh\\/Status/.test(url)) { __mock.calls.push('REFRESH-STATUS'); return Promise.resolve({ Running: false, Prefix: __mock.refresh.Prefix, Total: 3, Done: 3, Failed: 0, Series: 1, Seasons: 1, Episodes: 1, LocalFilesKept: __mock.kept || 0 }); }
     if (/CustomMetadata\\/Taxonomy\\/Names/.test(url)) { return Promise.resolve({ genre: ['Documentaire', 'Voyage', 'Aventure'], tag: ['Technologie'] }); }
+    if (/CustomMetadata\\/Studios\\/Names/.test(url)) { return Promise.resolve([{ Id: 's1', Name: 'Studio Un' }, { Id: 's2', Name: 'Studio Deux' }]); }
     if (/CustomMetadata\\/Sources\\/Health/.test(url)) { return Promise.resolve([]); }
     if (/CustomMetadata\\/Status/.test(url)) { return Promise.resolve({ Sources: __mock.config.Sources.length, MissingEpisodes: 3, SourceErrors: 0, People: __mock.people.length, NotEnriched: null, TaggedSeries: __mock.tagged || 0 }); }
     if (/Library\\/VirtualFolders/.test(url)) { return Promise.resolve(clone(__mock.libraries || [])); }
@@ -125,7 +126,7 @@ try {
   // 2. Local source: the editor only shows Général / Contenu / Miniatures
   await click('#typeChooser [data-new-type="local"]'); await wait(300);
   const nav = await ev(`Array.from(document.querySelectorAll('${P} .cm-nav-item')).filter(function(b){return b.offsetParent!==null;}).map(function(b){return b.getAttribute('data-go');}).join(',')`);
-  check('local editor: visible sections = general,content,thumbs', nav === 'general,content,thumbs', nav);
+  check('local editor: visible sections = general,studio,content,thumbs', nav === 'general,studio,content,thumbs', nav);
   check('local editor: base URL and API key hidden', !(await vis('#srcBaseUrl')) && !(await vis('#srcApiKey')));
   check('local editor: test panel hidden', !(await vis('.cm-test')));
   check('local editor: base URL not required', (await ev(`document.querySelector('#srcBaseUrl').required`)) === false);
@@ -630,7 +631,7 @@ try {
   // 9. API source: the editor is unchanged
   await ev(`document.querySelectorAll("#sourcesList article.cm-card")[1-1].querySelector(".raised").click(); true`); await wait(300);
   const shown_ = (selector) => ev(`Array.from(document.querySelectorAll('${P} ${selector}')).filter(function(b){return b.offsetParent!==null;}).map(function(b){return b.getAttribute('data-go');}).join(',')`);
-  check('API source: one menu entry for its videos', (await shown_('.cm-nav-item')) === 'general,group-video,network,thumbs', await shown_('.cm-nav-item'));
+  check('API source: one menu entry for its videos', (await shown_('.cm-nav-item')) === 'general,studio,group-video,network,thumbs', await shown_('.cm-nav-item'));
   check('API source: no sub-tab on « Général »', (await shown_('.cm-subitem')) === '');
   await click(`${P} [data-go="group-video"]`); await wait(200);
   check('API source: the five video sections are its sub-tabs', (await shown_('.cm-subitem')) === 'endpoints,video,season,series,episodes', await shown_('.cm-subitem'));

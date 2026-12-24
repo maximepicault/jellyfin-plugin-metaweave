@@ -44,7 +44,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private static readonly string[] Files =
         {
             "people.json", "person-networks.json", "episode-cast.json", "album-cast.json",
-            "intros.json", "taxonomy.json", "term-images.json", "missing-ignored.json"
+            "intros.json", "taxonomy.json", "term-images.json", "missing-ignored.json", "studios.json"
         };
 
         private static readonly string[] Folders = { "local-sources", "network-icons", "intro-clips", WatchHistoryService.FolderName, WatchMarksService.FolderName, WatchLinksService.FolderName };

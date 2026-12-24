@@ -438,7 +438,7 @@ try {
     await card.locator('button:has-text("Modifier")').click();
     await page.waitForSelector(`${C} #editorView`, { state: 'visible' });
     const nav = await page.$$eval(`${C} .cm-nav-item`, els => els.filter(e => e.offsetParent !== null).map(e => e.firstChild.textContent.trim()));
-    check('editor: the sections of a dump (Général, Catalogue, Vidéo / épisode, Réseau, Miniatures et posters)', nav.join('|') === 'Général|Catalogue|Vidéo / épisode|Réseau|Miniatures et posters', nav.join('|'));
+    check('editor: the sections of a dump (Général, Catalogue, Studio, Vidéo / épisode, Réseau, Miniatures et posters)', nav.join('|') === 'Général|Catalogue|Studio|Vidéo / épisode|Réseau|Miniatures et posters', nav.join('|'));
     check('editor: the URL field is labelled for a dump', (await page.locator(`${C} #lblBaseUrl`).innerText()) === 'URL du dump *');
     await page.screenshot({ path: path.join(outDir, 'D2-editor-general-1440.png') });
     await page.click(`${C} .cm-nav-item[data-go="dump"]`);
@@ -456,9 +456,9 @@ try {
     await page.click(`${C} #btnTestDump`);
     await page.waitForFunction(sel => /trop bas/.test(document.querySelector(sel).innerText), `${C} #dumpTestResult`, { timeout: 20000 });
     check('test panel: a score under the minimum is shown "trop bas" with advice', /sous le minimum/.test(await page.locator(`${C} #dumpTestResult`).innerText()));
-    // the video mapping holds the studio and the HTML switch
+    // the studio is in the « Studio » section, the HTML switch in the video mapping
     await page.click(`${C} .cm-nav-item[data-go="video"]`);
-    check('editor: video mapping shows studio and the HTML overview switch', (await page.inputValue(`${C} #srcVideoStudio`)) === 'brand' && await page.isChecked(`${C} #srcVideoOverviewHtml`));
+    check('editor: the studio field and the HTML overview switch are filled', (await page.inputValue(`${C} #srcVideoStudio`)) === 'brand' && await page.isChecked(`${C} #srcVideoOverviewHtml`));
     // saving keeps the dump settings
     await page.click(`${C} .cm-nav-item[data-go="dump"]`);
     await page.fill(`${C} #srcDumpCache`, '45');

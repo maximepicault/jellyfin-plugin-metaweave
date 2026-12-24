@@ -103,10 +103,15 @@ try {
   // 1. edit a source through the UI
   await click(`${C} .cm-card button.raised`); await wait(600);
   await set('srcName', 'Démo API modifiée'); await set('srcVideoImagesArray', 'media.images');
+  await set('srcVideoStudio', 'brand.name'); await set('srcVideoStudioCode', 'brand.id'); await set('srcSeriesStudioCode', 'maker.id'); await set('srcStudioEndpoint', '/brands/{id}'); await set('srcStudioSheetLogo', 'logo.url');
   await click(`${C} #btnSaveQuit`); await wait(2500);
   let c = await getCfg();
   ok('name saved', c.Sources[0].Name === 'Démo API modifiée', c.Sources[0].Name);
   ok('ImagesArray saved', c.Sources[0].VideoFieldMappings.ImagesArray === 'media.images', c.Sources[0].VideoFieldMappings.ImagesArray);
+  const edited = c.Sources[0];
+  ok('studio fields saved', edited.VideoFieldMappings.Studio === 'brand.name' && edited.VideoFieldMappings.StudioCode === 'brand.id' && edited.SeriesFieldMappings.StudioCode === 'maker.id'
+    && edited.StudioEndpoint === '/brands/{id}' && edited.StudioMappings.Logo === 'logo.url', JSON.stringify([edited.VideoFieldMappings.Studio, edited.VideoFieldMappings.StudioCode, edited.SeriesFieldMappings.StudioCode, edited.StudioEndpoint, edited.StudioMappings]));
+  ok('the way the studio is found is unchanged', (edited.StudioMode || '') === (original.Sources[0].StudioMode || ''), edited.StudioMode);
   ok('Cast kept', c.Sources[0].VideoFieldMappings.Cast === 'castX', c.Sources[0].VideoFieldMappings.Cast);
   ok('ProductionYear kept', c.Sources[0].VideoFieldMappings.ProductionYear === 'yearX');
   ok('BannerUrl (series) kept', c.Sources[0].SeriesFieldMappings.BannerUrl === 'bannerX');

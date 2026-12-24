@@ -166,6 +166,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                     season.Tags = seasonTags;
                 }
 
+                season.Studios = KnownMetadata.Studios(metadata, idWithPrefix, info.Path, true);
+
                 // Store the source ID in the ProviderIds (with prefix)
                 season.ProviderIds["custom"] = idWithPrefix;
 

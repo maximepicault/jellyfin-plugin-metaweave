@@ -181,7 +181,7 @@ try {
         const visibleNav = () => page.$$eval(`${root} .cm-nav-item`, all => all.filter(e => e.offsetParent).map(e => e.getAttribute('data-go')));
 
         await openSource('Albums API (test)');
-        check('page: an albums-only API source shows only the albums entry', (await visibleNav()).join() === 'general,group-albums,network', await visibleNav());
+        check('page: an albums-only API source shows only the albums entry', (await visibleNav()).join() === 'general,studio,group-albums,network', await visibleNav());
         await page.locator(`${root} #srcContentVideo`).check();
         check('page: ticking videos brings their entry back', (await visibleNav()).includes('group-video'), await visibleNav());
         await shot('A1-general-1440');

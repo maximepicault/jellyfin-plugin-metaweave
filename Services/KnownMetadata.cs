@@ -49,11 +49,28 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 IndexNumber = partial?.IndexNumber ?? (item is MediaBrowser.Controller.Entities.TV.Episode ? item.IndexNumber : null),
                 Tags = Union(partial?.Tags, item.Tags),
                 Genres = Union(partial?.Genres, item.Genres),
-                Studios = Union(partial?.Studios, item.Studios),
+                Studios = StudioStore.Current?.Settle(SourceRefreshService.TagsOf(item), Union(partial?.Studios, item.Studios), false).ToList() ?? Union(partial?.Studios, item.Studios),
                 Cast = partial?.Cast,
                 InheritedTags = partial?.InheritedTags,
                 Chapters = partial?.Chapters
             };
+        }
+
+        /// <summary>
+        /// The studios to write on an element. A source set to « no studio » leaves those Jellyfin has: a refresh that replaces the
+        /// metadata would erase them if the provider said nothing.
+        /// </summary>
+        public static string[] Studios(CustomMetadataResponse metadata, string idWithPrefix, string path, bool isFolder)
+        {
+            if (metadata.Studios?.Count > 0)
+            {
+                return metadata.Studios.ToArray();
+            }
+
+            var dash = idWithPrefix?.IndexOf('-') ?? -1;
+            return dash > 0 && StudioStore.RuleOf(idWithPrefix.Substring(0, dash))?.StudioMode == StudioStore.ModeNone
+                ? Find(BaseItem.LibraryManager, path, isFolder, idWithPrefix)?.Studios ?? Array.Empty<string>()
+                : Array.Empty<string>();
         }
 
         /// <summary>The people of the item that the result does not name yet, added to it</summary>

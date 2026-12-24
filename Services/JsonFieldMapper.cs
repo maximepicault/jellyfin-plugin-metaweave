@@ -99,6 +99,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 IndexNumber = GetIntValue(root, config.IndexNumber)
             };
 
+            response.StudioCodes = GetCodes(root, config.StudioCode);
+            // One code goes with one name: a comma in that name does not separate two studios
+            if (response.StudioCodes.Count == 1 && response.Studios.Count > 1 && GetStringValue(root, config.Studio) is string studio && !string.IsNullOrWhiteSpace(studio))
+            {
+                response.Studios = new List<string> { studio };
+            }
+
             // HTML entities ("&amp;") → text, before detecting a list-overview
             HtmlText.DecodeInPlace(response);
             if (config.OverviewIsHtml)
@@ -128,6 +135,46 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             _logger.LogInformation("  - IndexNumber: {IndexNumber}", response.IndexNumber?.ToString() ?? "(empty)");
 
             return response;
+        }
+
+        /// <summary>Codes or identifiers at a path: a text, a number, a list of them, or "list[].field"</summary>
+        private static List<string> GetCodes(JsonElement root, string path)
+        {
+            foreach (var alternative in string.IsNullOrWhiteSpace(path) ? Array.Empty<string>() : JsonPathExtractor.Alternatives(path))
+            {
+                var parts = alternative.Split(new[] { "[]" }, 2, StringSplitOptions.None);
+                var field = parts.Length > 1 ? parts[1].TrimStart('.') : string.Empty;
+                var codes = JsonPathExtractor.TryGetArray(root, parts[0].TrimEnd('.'), out var entries)
+                    ? entries.Select(e => e.ValueKind == JsonValueKind.Object ? JsonPathExtractor.GetString(e, field.Length > 0 ? field : "id") : Scalar(e))
+                    : new[] { JsonPathExtractor.TryNavigate(root, alternative, out var value) ? Scalar(value) : null };
+                var found = codes.Select(c => c?.Trim()).Where(c => !string.IsNullOrEmpty(c)).ToList();
+                if (found.Count > 0)
+                {
+                    return found;
+                }
+            }
+
+            return new List<string>();
+
+            static string Scalar(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString() : value.ValueKind == JsonValueKind.Number ? value.GetRawText() : null;
+        }
+
+        /// <summary>The sheet of one studio (null when it has no name)</summary>
+        public StudioData MapToStudio(JsonDocument jsonDoc, StudioMapping mapping)
+        {
+            mapping ??= new StudioMapping();
+            string Read(string path) => string.IsNullOrWhiteSpace(path) ? null : HtmlText.Decode(GetStringValue(jsonDoc.RootElement, path))?.Trim();
+            var name = Read(mapping.Name);
+            var year = System.Text.RegularExpressions.Regex.Match(Read(mapping.Year) ?? string.Empty, @"\b(1[5-9]|20)\d\d\b");
+            return string.IsNullOrEmpty(name) ? null : new StudioData
+            {
+                Name = name,
+                Logo = Read(mapping.Logo),
+                Overview = HtmlText.ToPlainText(Read(mapping.Overview)),
+                Website = Read(mapping.Website),
+                Country = Read(mapping.Country),
+                Year = year.Success ? int.Parse(year.Value, System.Globalization.CultureInfo.InvariantCulture) : 0
+            };
         }
 
         /// <summary>

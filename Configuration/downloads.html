@@ -10,8 +10,8 @@
         #CustomMetadataDownloadsPage { --dl-border: rgba(255, 255, 255, 0.14); --dl-surface: rgba(255, 255, 255, 0.04); --dl-muted: rgba(255, 255, 255, 0.7); --dl-warn: #ffd27f; --dl-accent: #00a4dc; --dl-ok: #3fbf7f; }
         #CustomMetadataDownloadsPage [data-role="content"] { overflow: visible; }
         #CustomMetadataDownloadsPage .dl-wrap { container-type: inline-size; max-width: 1340px; }
-        #CustomMetadataDownloadsPage .cmn-nav { position: relative; display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
-        #CustomMetadataDownloadsPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 13px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
+        #CustomMetadataDownloadsPage .cmn-nav { position: relative; display: flex; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
+        #CustomMetadataDownloadsPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 10px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
         #CustomMetadataDownloadsPage .cmn-tab:hover { color: #fff; }
         #CustomMetadataDownloadsPage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
         #CustomMetadataDownloadsPage .cmn-tab[aria-current="page"] { color: #fff; border-bottom-color: #00a4dc; }
@@ -75,6 +75,7 @@
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDownloads" aria-current="page">Téléchargements <span class="cmn-count" data-cmn-count="downloads"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes</a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataStudios">Studios <span class="cmn-count" data-cmn-count="studios"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros</a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags</a>
@@ -120,6 +121,7 @@
                     set('todo', s.Todo, s.TodoAlert ? 'alert' : 'warn', n(s.Todo, 'chose à faire', 'choses à faire'));
                     set('missing', s.MissingEpisodes, 'alert', n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants'));
                     set('downloads', s.Downloads || s.DownloadsFailed, s.Downloads ? '' : 'alert', s.Downloads ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec'));
+                    set('studios', s.StudiosWaiting, 'warn', n(s.StudiosWaiting, 'nom ou code de studio à relier', 'noms ou codes de studio à relier'));
                     set('diagnostic', s.NotEnriched, 'warn', n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
                     centre();
                 }, function() { /* counters are a comfort: the page works without them */ });

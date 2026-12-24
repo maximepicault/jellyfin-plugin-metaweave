@@ -11,7 +11,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
     /// <summary>One thing that waits for the administrator. The page « À faire » writes the sentence and the button from these figures.</summary>
     public class TodoLine
     {
-        /// <summary>"sourceDown", "missing", "missingErrors", "downloads", "notEnriched", "quality" or "duplicates"</summary>
+        /// <summary>"sourceDown", "missing", "missingErrors", "downloads", "notEnriched", "quality", "studios" or "duplicates"</summary>
         public string Kind { get; set; }
 
         /// <summary>"alert" (something is broken or absent) or "warn" (worth a look)</summary>
@@ -68,12 +68,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly DiagnosticService _diagnostic;
         private readonly QualityService _quality;
         private readonly PeopleStore _people;
+        private readonly StudioService _studios;
         private readonly SourceRefreshService _refresh;
         private readonly AutoRefreshService _autoRefresh;
         private readonly ILogger<TodoService> _logger;
         private int _reading;
 
-        public TodoService(MissingEpisodeService missing, VideoDownloadService downloads, DiagnosticService diagnostic, QualityService quality, PeopleStore people,
+        public TodoService(MissingEpisodeService missing, VideoDownloadService downloads, DiagnosticService diagnostic, QualityService quality, PeopleStore people, StudioService studios,
             SourceRefreshService refresh, AutoRefreshService autoRefresh, ILogger<TodoService> logger)
         {
             _missing = missing;
@@ -81,6 +82,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             _diagnostic = diagnostic;
             _quality = quality;
             _people = people;
+            _studios = studios;
             _refresh = refresh;
             _autoRefresh = autoRefresh;
             _logger = logger;
@@ -110,7 +112,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         {
             if (_quality.Read && _diagnostic.GetLast() != null)
             {
-                return Lines(_diagnostic.GetLast(), _quality.Get(null, 0, 1, false));
+                return Lines(_diagnostic.GetLast(), _quality.Get(null, 0, 1, false), true);
             }
 
             if (Interlocked.Exchange(ref _reading, 1) == 0)
@@ -135,7 +137,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return null;
         }
 
-        private List<TodoLine> Lines(DiagnosticList names, QualityPage quality)
+        private List<TodoLine> Lines(DiagnosticList names, QualityPage quality, bool counter = false)
         {
             var lines = new List<TodoLine>();
             var sources = (Plugin.Instance?.Configuration?.Sources ?? new List<SourceConfiguration>()).Where(s => s.Enabled).ToList();
@@ -178,6 +180,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             if (gaps > 0)
             {
                 lines.Add(new TodoLine { Kind = "quality", Level = "warn", Count = gaps, Counts = quality.Counts });
+            }
+
+            var studios = _studios.Waiting(counter);
+            if (studios.Count > 0)
+            {
+                lines.Add(new TodoLine { Kind = "studios", Level = "warn", Count = studios.Count, Names = Few(studios.Select(s => s.Value)) });
             }
 
             // Same rule as the mark « en double » of the people page

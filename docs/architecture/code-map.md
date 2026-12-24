@@ -33,6 +33,7 @@
 | `EpisodePhotoImageProvider` | `IRemoteImageProvider` | Offers an episode’s photos in the interactive image search only |
 | `IntroSegmentProvider` | `IMediaSegmentProvider` (registered in DI, not found by reflection) | « Intro » segments of episodes (`intro.md`) |
 | `CustomExternalId` | `IExternalId` | Shows `ProviderIds["custom"]` in the metadata editor; `Key` is always `"custom"` |
+| `StudioUrlProvider` | `IExternalUrlProvider` | « Site officiel » link of a studio (`studios.md`) |
 | `ImageFolderIgnoreRule` | `IResolverIgnoreRule` | Keeps image sub-folders (`Primary/`, `Backdrop/`…) of a tagged series/season out of the library, and numbered photo folders when the photo gallery is on |
 | `PreviewMediaSourceProvider` | `IMediaSourceProvider` | Makes a virtual episode playable through its preview trailer (`PreviewMapper`) |
 | `PersonNetworkSlot00…` (`PersonNetworkUrlProviders.cs`) | `IExternalUrlProvider` | Fixed pool of link slots on Jellyfin's person page, filled at runtime from `PersonNetworkStore` |
@@ -58,6 +59,8 @@
 | `CustomApiClient` (owns its `JsonFieldMapper` and `ResilientHttp`) | cache, `LocalSourceStore`, `DumpStore` | every provider and most services |
 | `SourceResolver` | — | providers, `MissingEpisodeService`, `SourceRefreshService`, `CastApplyService`, `EpisodePositionService` |
 | `TaxonomyStore` (hosted, D012) | — | static `TaxonomyStore.Tags/Genres` called by series/season/episode providers and `MissingEpisodeService` |
+| `StudioStore` (hosted) | `LocalSourceStore` | `CustomApiClient` (`Resolve`), `PhotoLibraryService`, `SourceRefreshService`, `BackupService`, Studios controller (`studios.md`) |
+| `StudioService` (hosted) | `ILibraryManager`, `IProviderManager`, Jellyfin's database, `StudioStore`, `LocalSourceStore` | Studios and Diagnostic controllers, `TodoService`; hooks `ItemAdded/ItemUpdated/ItemRemoved` |
 | `TermImageStore` | — | Taxonomy, LibraryIndex and Discover controllers, `BackupService` (`theme-index.md`) |
 | `TaxonomyService` (hosted) | `ILibraryManager`, `TaxonomyStore` | Taxonomy controller; hooks `ItemAdded/ItemUpdated` |
 | `CastOverlayStore` | — | providers, `CastInheritance`, `CastApplyService`, `MissingEpisodeService` |
@@ -92,10 +95,11 @@ The parsers and mappers of the pipeline are named in §3. The others:
 | Helper | What it does | Used by |
 |---|---|---|
 | `ChapterParser` | time codes of chapters (`episode-media.md`) | `JsonFieldMapper`, `LocalSourceStore`, `ChapterService` |
-| `KnownMetadata` | gives back what the library knows when a source did not answer (`maintenance.md`) | series, season and episode providers, `SourceRefreshService` |
+| `KnownMetadata` | gives back what the library knows when a source did not answer (`maintenance.md`); keeps the studios of a source set to « Pas de studio » (`studios.md`) | series, season, episode and movie providers, `SourceRefreshService` |
 | `SeasonNumbers` | season number of episodes in a tagged season folder (`missing-episodes.md`) | `CustomEpisodeProvider`, `MissingEpisodeService` |
 | `DumpSearch` | Jellyfin's « Identify » screen, fed by the dumps | episode and movie providers |
 | `PersonPhotoUrl` | completes a person's photo path with the image server's address (`people-cast.md`) | `CustomApiClient` |
+| `StudioTile` | 16:9 picture of a studio from its logo (`studios.md`) | `StudioService`, Studios controller |
 | `ExifOrientation` | bakes the EXIF rotation into the pixels (`local-sources.md`, `episode-photos.md`) | image provider and downloads, photo services |
 | `EpisodePhotoFolders` | numbered photo folders of an episode; the only place that turns a client's file name into a path (`episode-photos.md`) | photo services and controller, `ImageFolderIgnoreRule` |
 | `JsonPickSample` | short copy of an answer for the click-to-fill tree (`ui-pages.md`) | `CustomApiClient` |
@@ -143,6 +147,7 @@ Each provider keeps its own small wrapper around `TagParser` (`ExtractSeriesIdFr
 | Missing-episode analysis (`MissingEpisodeService.AnalyzeAsync`) | daily task, `POST MissingEpisodes/Analyze` (queues the task), end of downloads | static `_runLock` | `missing-episodes.md` |
 | Targeted refresh (`SourceRefreshService.Start` / `StartDump`; a dump is written directly, D016) | `POST Refresh` | static `RunLock`, one run at a time | `local-sources.md`, `dump-sources.md` |
 | Cast propagation (`CastApplyService`) | `POST People/Apply`; `SyncUntaggedAsync` from the daily task | static `RunLock` | `people-cast.md` |
+| Studios apply (`StudioService`) | `POST Studios/Apply`, `Link`, `Merge` or a save with « appliquer »; every `ItemAdded/ItemUpdated` of an element of a source | one run at a time, new work joins it | `studios.md` |
 | Taxonomy apply (`TaxonomyService`) | `POST Taxonomy/Apply`; every `ItemAdded/ItemUpdated` of a managed item | static `RunLock` | `taxonomy.md` |
 | Video downloads (`VideoDownloadService`) | queued by the analysis | `MaxParallelDownloads`; queue then `QueueLibraryScan` then `MissingEpisodesTask` | `missing-episodes.md` |
 | Intro analysis and series search (`IntroService.Enqueue`) | `POST Intros/{id}/Analyze|Search`, change or removal of an intro; Jellyfin's Media Segment Scan detects through the provider | queued, one ffmpeg detection at a time (semaphore) | `intro.md` |
@@ -171,6 +176,8 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `intros.json`, `intro-clips/` | `IntroStore` |
 | `cuts.json`, `cut-queue.json`; beside a cut video `*.intro-original` (and `*.intro-cut` while writing) | `CutStore`, `CutService` |
 | `taxonomy.json`, `taxonomy-seen.json` | `TaxonomyStore` |
+| `studios.json`, `studios-seen.json`; pictures under data id `studio-images` | `StudioStore` |
+| `studios-written.json` | `StudioService` (what was written on Jellyfin's studios) |
 | `term-images.json` | `TermImageStore` (pictures chosen for genres and tags) |
 | `diagnostic.json` | `DiagnosticService` |
 | `source-health.json` | `SourceHealth` (last answer and last failure of each source, `maintenance.md`) |
@@ -210,6 +217,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | `MissingEpisodes`, `/Analyze`, `/Ignore` | `MissingEpisodesController` → `MissingEpisodeService`, task manager | `missing.html`, `config.html` |
 | `Dump/Test`, `Reload`, `Sources`, `Coverage`, `Series`, `Export`, `Image` | `DumpController` → `DumpStore`, `DumpCoverageService` | `config.html`, `missing.html` (Catalogues) |
 | `People`, `Networks/*`, `EpisodeCast`, `Merge`, `Apply`, `Children`, `Library`, `Albums`, `Albums/{id}/Files`, `Fetch`, `Photo/{file}` | `PeopleController` → `PeopleStore`, `PersonNetworkStore`, `CastOverlayStore`, `CastCatalog`, `AlbumCatalog`, `CastApplyService` | `people.html`, `config.html` |
+| `Studios` (GET, POST), `/Names`, `/Link`, `/Merge`, `/{id}` (DELETE), `/Fetch`, `/Image`, `/Image/Fetch`, `/Image/{file}` and `/Image/{file}/Tile` (public), `/Apply`, `/Status` | `StudiosController` → `StudioStore`, `StudioService` | `studios.html`, `config.html` (« Studio » section) |
 | `AlbumCast/Item/{id}`, `People`, `Items` (any signed-in user, over what that user sees) | `AlbumCastController` → `AlbumCastStore` | theme photo screens |
 | `Intros` (GET, POST), `/Status`, `/Cut`, `/{id}` (PUT, DELETE), `/{id}/File|Cut|Clip|Episodes|Analyze|Search`, `/Series/{id}/Episodes`, `/Scope/{id}/Episodes`, `/Episodes/{episodeId}/{id}` | `IntroController` → `IntroService`, `IntroStore` | `intros.html` (intro count: `Status`) |
 | `Intros/FileCut` (GET, POST), `/Plan`, `/Cancel`, `/Queue/{id}` (DELETE), `/{id}/Restore|Validate`, `/Failures/{episodeId}/Dismiss`, `/Files`, `/Files/{id}/Restore|Delete` | `IntroCutController` → `CutService`, `CutStore` | `intros.html` |
@@ -225,6 +233,7 @@ Plugin config itself goes through Jellyfin's own `Plugins/{id}/Configuration` (`
 | `Custom Metadata` (menu) | `config.html` (~4.6k lines, never read whole) | styles inside the page div; one `<script>`: setup/library check (`checkLibraryProviders`, `renderSetupGuide`), list/editor views (`showTab`, `readSourceFromForm`, `persistSources`), test + click-to-fill (`renderTestResult`, `buildPickRows`, `pathFor`), in-page confirm (`ask`, `needConfirm`), targeted refresh (`pollRefresh`), dump form (`fillDumpFields`, `readDumpSettings`), people source form (`fillPersonFields`), local editor (`renderLocalTree`, `renderLocalDetail`, `galleryBlock`, `detectGalleryType`, `uploadGallery`, `importFolderImages`), episode cast (`castBlock`), post-save notice |
 | `CustomMetadataMissingEpisodes` (menu) | `missing.html` | series/season cards, list view, ignore; Catalogues view of dumps (`#dumpView`, own script) |
 | `CustomMetadataPeople` (menu) | `people.html` | directory, photo cropper (`openCropper`), networks tab, distribution tab |
+| `CustomMetadataStudios` | `studios.html` | gallery, sheet (`renderCard`), « À relier », `studios.md` |
 | `CustomMetadataIntros` | `intros.html` | tabs Intros / Séries, detail rows, add panel (`openAdd`), series picker (`openPicker`), episode player (`createPlayer`), `intro.md` |
 | `CustomMetadataTodo` | `todo.html` | what waits for the user, sources, last runs |
 | `CustomMetadataDiagnostic` | `diagnostic.html` | six-step replay, library check |
@@ -260,6 +269,7 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Local sources and images | `local-override-real.mjs` (incl. targeted refresh, CORS), `local-gallery-real.mjs`, `local-image-orientation-real.mjs`, `local-image-cleanup-real.mjs`, `local-gallery-shots.mjs`, `local-folder-images-real.mjs`, `refresh-persist-real.mjs` (D006), `poster-crop-real.mjs`, `poster-crop-local-real.mjs`, `poster-shots.mjs` |
 | Missing episodes | `missing-number-real.mjs` (D009), `episode-number-real.mjs`, `download-real.mjs`, `download-parallel-real.mjs`, `downloads-real.mjs`, `local-preview-video-real.mjs`, `chapters-real.mjs` |
 | People and cast | `config-people-real.mjs` (`--quick`: cropper), `config-people-episodes-real.mjs` |
+| Studios | `studios-real.mjs` `<url> <out_dir>` |
 | Dump | `dump-real.mjs` |
 | Something goes wrong (source, dump or video host down, disk not mounted, damaged file, odd dates and addresses, redirects, list longer than the page limit, secrets in the log) | `robustness-real.mjs` `<url> [work_dir]` (D059, D060); `CM_ONLY=redirects,log` runs only those steps |
 | Backup, source health, scheduled refresh, notifications, incomplete elements | `maintenance-real.mjs` |
