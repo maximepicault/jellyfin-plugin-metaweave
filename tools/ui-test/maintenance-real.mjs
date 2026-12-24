@@ -51,7 +51,7 @@ async function apiPart() {
   check('health: a source that answered', ok && ok.FailuresInARow === 0 && !!ok.LastSuccess, JSON.stringify(ok));
   // the demo source itself breaks down: what the library already knows must survive a refresh
   const described = async () => (await get(`/Items?userId=${login.User.Id}&Recursive=true&IncludeItemTypes=Series,Season,Episode&IsMissing=false&Fields=Overview,Path`)).Items
-    .filter(i => /\{dm-/.test(i.Path || '')).map(i => [i.Id, i.Name, i.Overview, i.PremiereDate, i.IndexNumber].join('|')).sort().join('\n');
+    .filter(i => /\{dm-/.test(i.Path || '')).map(i => [i.Id, i.Name, (i.Overview || '').replace(/\s+/g, ' '), i.PremiereDate, i.IndexNumber].join('|')).sort().join('\n');
   const known = await described();
   const refreshed = async () => { await post('/CustomMetadata/Refresh', { Prefix: 'dm' }); await until(async () => !(await get('/CustomMetadata/Refresh/Status')).Running, 60000); };
   const watched = await config();
