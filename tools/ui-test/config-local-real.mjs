@@ -41,7 +41,7 @@ try {
   await send('Page.navigate', { url: `${J}/web/#/configurationpage?name=Custom%20Metadata%20Provider` });
   await until(`!!document.querySelector('${C} .cm-card')`, 30000); await wait(1200);
   await shot('R1-sources-local-1440');
-  await click(`${C} .cm-add`); await wait(400);
+  await click(`${C} #btnAddSource`); await wait(400);
   await shot('R2-chooser-1440');
   await click(`${C} #btnCancelChooser`);
   // opens the local source (2nd « Locale » card)
@@ -77,7 +77,7 @@ try {
   await shot('R8-cast-1440');
   // Source type choice and editor of a people source
   await evalJs(`window.__cmdAnswer='ok'; if(!window.__cmdAuto){window.__cmdAuto=new MutationObserver(function(){var b=document.querySelector('.cmd-backdrop [data-cmd='+window.__cmdAnswer+']'); if(b){b.click();}}); window.__cmdAuto.observe(document.documentElement,{childList:true,subtree:true});} document.querySelector('${C} #btnBackToList').click(); true`); await wait(500);
-  await click(`${C} .cm-toolbar .button-submit`); await wait(400);
+  await click(`${C} #btnAddSource`); await wait(400);
   await shot('R9-chooser-3-types-1440');
   await click(`${C} [data-new-type="people"]`); await wait(700);
   await shot('R10-people-source-editor-1440');

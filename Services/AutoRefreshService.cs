@@ -11,7 +11,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 {
     /// <summary>
     /// Refreshes by itself, every N days (SourceConfiguration.AutoRefreshDays), the library items of a source: corrected titles,
-    /// late synopses and ratings arrive without a click. Same work as "Actualiser les éléments", metadata only: the images
+    /// late synopses and ratings arrive without a click. Same work as "Actualiser" on a source, metadata only: the images
     /// chosen by hand are never replaced. One prefix after the other; a source that is down is left for the next night.
     /// </summary>
     public class AutoRefreshService

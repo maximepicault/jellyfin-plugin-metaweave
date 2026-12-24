@@ -178,8 +178,9 @@ async function uiPart() {
     await shot('M1-sources');
 
     // unsaved settings
-    await page.click('#tabSettings');
+    await page.click('#tabSettings'); await page.click('[data-set-go="cache"]');
     check('settings: nothing to save at first', await page.textContent('#settingsDirtyText') === '');
+    if (await page.isDisabled('#txtCacheTTL')) { await page.click('#chkEnableCache'); }   // greyed while the cache is off
     await page.fill('#txtCacheTTL', '37');
     check('settings: a change is told', await page.textContent('#settingsDirtyText') === 'Modifications non enregistrées');
     await page.click(`${C} .cmn-tab:has-text("Personnes")`);
@@ -191,16 +192,17 @@ async function uiPart() {
     await page.waitForFunction(() => location.hash.includes('CustomMetadataPeople'));
     check('settings: leaving anyway follows the link', true);
     await open('Custom%20Metadata%20Provider');
-    await page.waitForSelector(`${C} .cm-card`); await page.click('#tabSettings');
+    await page.waitForSelector(`${C} .cm-card`); await page.click('#tabSettings'); await page.click('[data-set-go="notify"]');
     await page.selectOption('#selNotificationType', 'json'); await page.fill('#txtNotificationUrl', inboxUrl + '/page');
     await page.click('#btnNotifyTest');
     await page.waitForFunction(() => document.querySelector('#notifySay').getAttribute('data-tone') === 'ok');
     check('notifications: the test button sends', received.some(m => m.url === '/page'));
     await page.locator('#selNotificationType').scrollIntoViewIfNeeded(); await shot('M3-notifications');
-    await page.click('#settingsSaveBar button'); await until(async () => (await config()).NotificationType === 'json', 8000);
-    check('notifications: stored', (await config()).NotificationUrl === inboxUrl + '/page' && await page.textContent('#settingsDirtyText') === '');
+    await page.click('#settingsSaveBar button[type=submit]'); await until(async () => (await config()).NotificationType === 'json', 8000);
+    check('notifications: stored', (await config()).NotificationUrl === inboxUrl + '/page' && /enregistrés$/.test(await page.textContent('#settingsDirtyText')));
 
     // backup and restore from the page
+    await page.click('[data-set-go="backup"]');
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btnBackup')]);
     const file = path.join(outDir, 'from-page.zip'); await download.saveAs(file);
     check('backup: downloaded from the page', /^custom-metadata-\d{4}-\d\d-\d\d\.zip$/.test(download.suggestedFilename()) && fs.statSync(file).size > 500, download.suggestedFilename());

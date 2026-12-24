@@ -118,7 +118,7 @@ try {
   check('setup guide: the steps already done are ticked', (await ev(`document.querySelectorAll('#setupGuide li[data-done="true"]').length`)) === 4, await ev(`document.querySelector('#setupGuide .cm-guide-head span').textContent`));
   check('list: 1 API source', (await ev(`document.querySelectorAll('${P} #sourcesList .cm-card').length`)) === 1);
   check('list: no type choice at the start', !(await vis('#typeChooserWrap')));
-  await click(`${P} .cm-toolbar .button-submit`); await wait(200);
+  await click(`${P} #btnAddSource`); await wait(200);
   check('"Ajouter une source" offers API / Locale / Dump / Personnes', (await vis('#typeChooser')) && (await ev(`document.querySelectorAll('#typeChooser [data-new-type]').length`)) === 4);
   await shot('L1-chooser-1440');
 
@@ -150,7 +150,7 @@ try {
   check('sub-tabs: an episode has Informations / Images / Distribution', (await ev(`Array.from(document.querySelectorAll('[data-ltab-btn]')).map(function(b){return b.getAttribute('data-ltab-btn');}).join()`)) === 'info,images,cast');
   check('sub-tabs: the title field is hidden while Images is open', !(await vis('#lf-Title')));
   await ltab('info');
-  check('suggestions: the terms of the "Genres et tags" screen are offered under Genres and Tags', (await ev(`Array.from(document.querySelectorAll('[data-chip="Genres"]')).map(function(b){return b.getAttribute('data-term');}).join()`)) === 'Aventure,Documentaire,Voyage' && (await ev(`Array.from(document.querySelectorAll('[data-chip="Tags"]')).map(function(b){return b.getAttribute('data-term');}).join()`)) === 'Technologie', await ev(`'genres=' + document.querySelectorAll('[data-chip="Genres"]').length + ' tags=' + document.querySelectorAll('[data-chip="Tags"]').length + ' lfGenres=' + !!document.querySelector('#lf-Genres') + ' sel=' + document.querySelector('#localDetail h4')?.textContent`));
+  check('suggestions: the terms of the "Genres et tags" screen are offered under Genres and Tags, in the order the server ranks them', (await ev(`Array.from(document.querySelectorAll('[data-chip="Genres"]')).map(function(b){return b.getAttribute('data-term');}).join()`)) === 'Documentaire,Voyage,Aventure' && (await ev(`Array.from(document.querySelectorAll('[data-chip="Tags"]')).map(function(b){return b.getAttribute('data-term');}).join()`)) === 'Technologie', await ev(`'genres=' + document.querySelectorAll('[data-chip="Genres"]').length + ' tags=' + document.querySelectorAll('[data-chip="Tags"]').length + ' lfGenres=' + !!document.querySelector('#lf-Genres') + ' sel=' + document.querySelector('#localDetail h4')?.textContent`));
   await click('[data-chip="Genres"][data-term="Voyage"]'); await wait(150);
   check('suggestions: a click adds the term to the field and the chip goes away', (await ev(`document.querySelector('[data-terms="Genres"] .cm-pills').textContent`)).includes('Voyage') && (await ev(`document.querySelectorAll('[data-chip="Genres"][data-term="Voyage"]').length`)) === 0 && (await ev(`document.querySelector('#dirtyState').textContent`)).includes('non enregistrées'));
   // paste "x, y / z" into Tags: three pills at once; copy with nothing selected gives the list back
@@ -550,7 +550,7 @@ try {
   check('deletion: source removed and content deleted', end.sources === 1 && end.local === 0 && end.calls.some(c => c.startsWith('DELETE ')), JSON.stringify(end));
 
   // 8b. People source: third type, dedicated editor
-  await click(`${P} .cm-toolbar .button-submit`); await wait(200);
+  await click(`${P} #btnAddSource`); await wait(200);
   check('type choice: 4 options', (await ev(`document.querySelectorAll('#typeChooser [data-new-type]').length`)) === 4);
   await click('#typeChooser [data-new-type="people"]'); await wait(300);
   const pnav = await ev(`Array.from(document.querySelectorAll('${P} .cm-nav-item')).filter(function(b){return b.offsetParent!==null;}).map(function(b){return b.getAttribute('data-go');}).join(',')`);

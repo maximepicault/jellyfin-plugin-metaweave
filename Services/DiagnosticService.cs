@@ -258,8 +258,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             Finish(item == null ? "Tout est prêt : l'élément sera enrichi dès qu'il sera dans la médiathèque."
                     : (neverEnriched ? "Rien ne bloque, mais cet élément n'a pas encore été enrichi." : "Rien ne bloque pour cet élément."),
                 item == null ? "Le nom, la source et sa réponse sont bons."
-                    : (neverEnriched ? "Lancez « Actualiser les éléments » sur l'onglet Sources, ou un scan de la médiathèque."
-                        : "Si ce que vous voyez dans Jellyfin est ancien, actualisez-le avec « Actualiser les éléments » sur l'onglet Sources."));
+                    : (neverEnriched ? "Lancez « Actualiser » sur cette source (page « Sources et réglages »), ou un scan de la médiathèque."
+                        : "Si ce que vous voyez dans Jellyfin est ancien, actualisez-le avec « Actualiser » sur cette source (page « Sources et réglages »)."));
             return result;
         }
 

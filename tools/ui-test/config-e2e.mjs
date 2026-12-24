@@ -119,8 +119,11 @@ try {
   c = await getCfg(); ok('re-enabled from the card', c.Sources[0].Enabled === true);
 
   // 3. new source: default values pre-filled, required fields
-  await click(`${C} .cm-add`); await wait(300);
+  await click(`${C} #btnAddSource`); await wait(300);
+  await set('newSourceName', 'Nouvelle'); await set('newSourcePrefix', '{nv-…}');
   await click(`${C} [data-new-type="api"]`); await wait(500);   // the source type is chosen first
+  ok('new source: the name and the prefix follow', await evalJs(`document.querySelector('${C} #srcName').value + '|' + document.querySelector('${C} #srcPrefix').value`) === 'Nouvelle|nv');
+  await set('srcName', '');
   ok('mappings pre-filled', await evalJs(`document.querySelector('${C} #srcVideoTitle').value`) === 'title');
   await click(`${C} #btnSaveQuit`); await wait(600);
   ok('name missing: stay on the editor', await evalJs(`!document.querySelector('${C} #editorView').hidden`));
@@ -143,7 +146,8 @@ try {
   // 5. global settings: saved with their own button, without touching the sources
   await open(); await click(`${C} [data-tab=settings]`); await wait(300);
   await evalJs(`(function(){var e=document.querySelector('${C} #chkEnableCasting'); e.checked=false; e.dispatchEvent(new Event('change',{bubbles:true})); return true;})()`);
-  await click(`${C} #paneSettings button[type=submit]`); await wait(2500);
+  ok('settings: a change shows the save bar', await evalJs(`document.querySelector('${C} #settingsSaveBar').offsetParent !== null`));
+  await click(`${C} #settingsSaveBar button[type=submit]`); await wait(2500);
   c = await getCfg(); ok('setting saved', c.EnableCasting === false && c.Sources.length === own);
 
   await setCfg(original);  // put the original configuration back

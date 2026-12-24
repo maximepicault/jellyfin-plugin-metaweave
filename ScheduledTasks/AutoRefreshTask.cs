@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.CustomMetadata.ScheduledTasks
 
         public string Key => "CustomMetadataAutoRefresh";
 
-        public string Description => "Reprend les métadonnées des éléments de chaque source dont l'« Actualisation automatique » est réglée (Configuration → Sources → Modifier). Les images ne sont pas remplacées.";
+        public string Description => "Reprend les métadonnées des éléments de chaque source dont l'« Actualisation automatique » est réglée (Sources et réglages → Sources → Modifier). Les images ne sont pas remplacées.";
 
         public string Category => "Custom Metadata Provider";
 

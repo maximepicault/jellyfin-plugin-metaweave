@@ -1116,7 +1116,7 @@
 
                 var html = '';
                 if (missing.length === 0) {
-                    return { head: head, body: '<div class="fieldDescription">' + (season.Error ? 'La liste des épisodes de cette source n\'a pas pu être lue. Vérifiez la source avec « Tester la source » dans la configuration du plugin.' : '✓ Aucun épisode manquant dans cette source.') + '</div>' + ignoredHtml };
+                    return { head: head, body: '<div class="fieldDescription">' + (season.Error ? 'La liste des épisodes de cette source n\'a pas pu être lue. Vérifiez la source avec « Tester » (Sources et réglages).' : '✓ Aucun épisode manquant dans cette source.') + '</div>' + ignoredHtml };
                 }
                 if (shown.length === 0) {
                     return { head: head, body: '<div class="fieldDescription">Aucun épisode ne correspond à « ' + escapeHtml(filters.episode.trim()) + ' ».</div>' };

@@ -193,7 +193,7 @@
 
             function emptyHtml() {
                 if (state && !state.EnabledSources) {
-                    return '<div class="dl-empty">Le téléchargement automatique n\'est activé sur aucune source.<br>Dans la configuration d\'une source, ouvrez <b>Épisodes manquants</b>, renseignez « Vidéo complète (URL) » et activez « Télécharger automatiquement les vidéos des épisodes manquants ».<br><a href="#/configurationpage?name=Custom%20Metadata%20Provider">Ouvrir la configuration</a></div>';
+                    return '<div class="dl-empty">Le téléchargement automatique n\'est activé sur aucune source.<br>Modifiez une source, ouvrez <b>Épisodes manquants</b>, renseignez « Vidéo complète (URL) » et activez « Télécharger automatiquement les vidéos des épisodes manquants ».<br><a href="#/configurationpage?name=Custom%20Metadata%20Provider">Ouvrir les sources</a></div>';
                 }
                 return '<div class="dl-empty">Aucun téléchargement pour le moment.<br>Ils démarrent à chaque analyse des épisodes manquants, pour chaque épisode qui a un lien vidéo.<br><button type="button" class="dl-btn" data-act="analyze">Lancer l\'analyse maintenant</button></div>';
             }

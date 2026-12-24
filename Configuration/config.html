@@ -59,7 +59,12 @@
         #CustomMetadataConfigPage .cm-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
         #CustomMetadataConfigPage .cm-row-title { font-weight: 600; }
         #CustomMetadataConfigPage .cm-row-hint { font-size: 13px; line-height: 1.45; color: var(--cm-muted); }
-        #CustomMetadataConfigPage .cm-row .inputContainer { margin: 0; width: 220px; flex-shrink: 0; }
+        #CustomMetadataConfigPage .cm-row .inputContainer, #CustomMetadataConfigPage .cm-row .selectContainer { margin: 0; width: 220px; flex-shrink: 0; }
+        /* no label above the field in a row: centre the arrow on the field alone */
+        #CustomMetadataConfigPage .cm-row .selectLabel:empty, #CustomMetadataConfigPage .cm-row .inputLabel:empty { display: none; }
+        #CustomMetadataConfigPage .cm-row .selectArrowContainer { top: 0; bottom: 0; margin: 0; display: flex; align-items: center; }
+        #CustomMetadataConfigPage .cm-row .selectArrow { margin: 0; }
+        #CustomMetadataConfigPage .checkboxContainer:has(+ .cm-hint) { margin-bottom: 0; }
 
         /* Page header */
         /* Tab bar shared by the plugin's pages: keep it identical in config.html, missing.html, people.html and diagnostic.html */
@@ -91,7 +96,6 @@
 
         /* Onglets */
         #CustomMetadataConfigPage .cm-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 22px; }
-        #CustomMetadataConfigPage .cm-tab-short { display: none; }
         #CustomMetadataConfigPage .cm-tab {
             height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px;
             background: none; border: 1px solid var(--cm-border); border-radius: 20px;
@@ -102,61 +106,91 @@
 
         /* Sources : cartes */
         #CustomMetadataConfigPage .cm-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 18px; }
-        #CustomMetadataConfigPage .cm-toolbar p { margin: 0; color: var(--cm-muted); }
         #CustomMetadataConfigPage .cm-toolbar .emby-button { margin: 0 0 0 auto; }
-        #CustomMetadataConfigPage .cm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 20px; }
-        #CustomMetadataConfigPage .cm-card { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1px solid var(--cm-border); border-radius: 10px; background: var(--cm-surface); }
-        #CustomMetadataConfigPage .cm-group-in { display: flex; flex-direction: column; gap: 14px; }
-        #CustomMetadataConfigPage .cm-group { grid-column: 1 / -1; padding: 14px; border: 1px solid var(--cm-border); border-radius: 12px; background: rgba(255, 255, 255, 0.02); }
-        #CustomMetadataConfigPage .cm-group-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 16px; }
-        #CustomMetadataConfigPage .cm-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 2px 4px; }
-        #CustomMetadataConfigPage .cm-lanes { order: 3; flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px; }
-        #CustomMetadataConfigPage .cm-lane { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--cm-border); border-radius: 8px; }
-        #CustomMetadataConfigPage .cm-lane-title { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255, 255, 255, 0.55); }
-        #CustomMetadataConfigPage .cm-lane-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-        /* A choice of « Actualiser » is a button: its checkbox covers it, invisible. Chosen = filled in the accent colour with
-           a tick; left out = grey and hollow. The mark keeps its place, so the button keeps its size. */
-        #CustomMetadataConfigPage .cm-group-head label.cm-rf { position: relative; display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px 0 10px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 99px; background: transparent; color: rgba(255, 255, 255, 0.6); font-size: 13px; cursor: pointer; }
+        #CustomMetadataConfigPage .cm-srcs { display: flex; flex-direction: column; gap: 18px; }
+        #CustomMetadataConfigPage .cm-srcs.cm-folded { gap: 0; overflow: hidden; border: 1px solid var(--cm-border); border-radius: 10px; background: var(--cm-surface); }
+        #CustomMetadataConfigPage .cm-group { container-type: inline-size; overflow: hidden; border: 1px solid var(--cm-border); border-radius: 10px; background: var(--cm-surface); }
+        #CustomMetadataConfigPage .cm-folded .cm-group { position: relative; border: 0; border-radius: 0; background: none; }
+        #CustomMetadataConfigPage .cm-folded .cm-group + .cm-group { border-top: 1px solid rgba(255, 255, 255, 0.09); }
+        #CustomMetadataConfigPage .cm-folded .cm-group.cm-open { box-shadow: inset 3px 0 var(--cm-accent); }
+        #CustomMetadataConfigPage .cm-group h3, #CustomMetadataConfigPage .cm-group h4 { margin: 0; font-weight: 700; }
+        #CustomMetadataConfigPage .cm-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 13px; padding: 12px 18px 14px; background: rgba(255, 255, 255, 0.05); }
+        #CustomMetadataConfigPage .cm-group-head h3 { font-size: 19px; overflow-wrap: anywhere; }
+        #CustomMetadataConfigPage .cm-group-sep { flex: 1; }
+        #CustomMetadataConfigPage .cm-fold-btn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 13px; width: 100%; min-height: 54px; box-sizing: border-box; padding: 8px 18px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        #CustomMetadataConfigPage .cm-fold-btn:hover { background: rgba(255, 255, 255, 0.05); }
+        #CustomMetadataConfigPage .cm-fold-btn:focus-visible { outline: 2px solid var(--cm-accent); outline-offset: -2px; }
+        #CustomMetadataConfigPage .cm-fold-btn strong { font-size: 16px; overflow-wrap: anywhere; }
+        #CustomMetadataConfigPage .cm-open .cm-fold-btn { background: rgba(255, 255, 255, 0.05); }
+        #CustomMetadataConfigPage .cm-open .cm-fold-btn strong { font-size: 19px; }
+        #CustomMetadataConfigPage .cm-open .cm-group-head { padding-top: 0; }
+        #CustomMetadataConfigPage .cm-chev { flex: none; width: 8px; height: 8px; margin: 0 4px 0 2px; border: solid rgba(255, 255, 255, 0.7); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+        #CustomMetadataConfigPage .cm-open .cm-chev { transform: rotate(45deg); }
+        #CustomMetadataConfigPage .cm-icon { flex: none; width: 20px; height: 20px; fill: var(--cm-link); }
+        #CustomMetadataConfigPage .cm-fold-kinds { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; font-weight: 400; color: var(--cm-muted); }
+        #CustomMetadataConfigPage .cm-fold-kinds > span { display: inline-flex; align-items: center; gap: 6px; }
+        #CustomMetadataConfigPage .cm-fold-kinds .cm-icon { width: 16px; height: 16px; }
+        #CustomMetadataConfigPage .cm-fold-kinds .cm-bad { color: #ffc46b; }
+        #CustomMetadataConfigPage .cm-fold-kinds .cm-bad .cm-icon { fill: #e09a3c; }
+        #CustomMetadataConfigPage .cm-fold-state { font-size: 13px; font-weight: 400; color: var(--cm-muted); }
+        #CustomMetadataConfigPage .cm-fold-state.cm-bad { color: #ffc46b; }
+        #CustomMetadataConfigPage .cm-lanes { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        #CustomMetadataConfigPage .cm-lanes-title { font-size: 13px; color: var(--cm-muted); }
+        #CustomMetadataConfigPage .cm-lanes [data-refresh] { margin: 0 0 0 auto; }
+        #CustomMetadataConfigPage .cm-lanes [data-refresh][disabled] { opacity: .45; cursor: not-allowed; }
+        /* A choice of « Actualiser » is a button: its checkbox covers it, invisible. Chosen = filled in the accent colour with a tick; left out = grey and hollow. The mark keeps its place, so the button keeps its size. */
+        #CustomMetadataConfigPage .cm-group-head label.cm-rf { position: relative; display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px 0 10px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 99px; background: transparent; color: rgba(255, 255, 255, 0.7); font-size: 13px; cursor: pointer; }
         #CustomMetadataConfigPage .cm-group-head label.cm-rf:hover { background: rgba(255, 255, 255, 0.07); }
-        #CustomMetadataConfigPage .cm-group-head label.cm-rf:has(input:checked) { border-color: var(--cm-accent); background: rgba(0, 164, 220, 0.3); color: #fff; }
+        #CustomMetadataConfigPage .cm-group-head label.cm-rf:has(input:checked) { border-color: var(--cm-accent); background: rgba(0, 164, 220, 0.16); color: #fff; }
         #CustomMetadataConfigPage .cm-rf input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
         #CustomMetadataConfigPage .cm-rf span::before { content: '○'; display: inline-block; width: 18px; margin-right: 4px; text-align: center; }
         #CustomMetadataConfigPage .cm-rf:has(input:checked) span::before { content: '✓'; }
         #CustomMetadataConfigPage .cm-rf:has(input:focus-visible) { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
-        #CustomMetadataConfigPage .cm-group-status { order: 4; }
         #CustomMetadataConfigPage .cm-libpick label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
-        @media (max-width: 600px) {
-            #CustomMetadataConfigPage .cm-group-sep { display: none; }
-            #CustomMetadataConfigPage .cm-lane { flex: 1 1 100%; }
-            #CustomMetadataConfigPage .cm-group-head [data-refresh] { order: 3; width: 100%; }
-            #CustomMetadataConfigPage .cm-lanes { order: 2; }
-        }
-        #CustomMetadataConfigPage .cm-group-kinds { font-size: 13px; color: var(--cm-muted); }
+        #CustomMetadataConfigPage .cm-group-status { flex: 1 1 100%; font-size: 13px; color: var(--cm-muted); }
+        #CustomMetadataConfigPage .cm-group-status:empty { display: none; }
+        #CustomMetadataConfigPage .cm-adder { padding: 16px 18px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+        #CustomMetadataConfigPage .cm-adder .cm-chooser { margin: 0; }
         /* Options of one action are plain checkboxes: switches are kept for what turns a source or a feature on */
         #CustomMetadataConfigPage input.cm-check { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border: 2px solid rgba(255, 255, 255, 0.45); border-radius: 4px; background: transparent; cursor: pointer; position: relative; }
         #CustomMetadataConfigPage input.cm-check:checked { background: var(--cm-accent-strong); border-color: var(--cm-accent-strong); }
         #CustomMetadataConfigPage input.cm-check:checked::before { content: ''; position: absolute; left: 4px; top: 0; width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
         #CustomMetadataConfigPage input.cm-check:focus-visible { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
-        /* The prefix is already in the group header */
-        #CustomMetadataConfigPage .cm-group .cm-card .cm-tag { display: none; }
-        #CustomMetadataConfigPage .cm-group-sep { flex: 1; }
-        #CustomMetadataConfigPage .cm-group-head [data-refresh] { margin: 0; }
-        #CustomMetadataConfigPage .cm-group-head [data-refresh][disabled] { opacity: .45; cursor: not-allowed; }
-        #CustomMetadataConfigPage .cm-group-status { flex-basis: 100%; font-size: 13px; color: var(--cm-muted); }
         #CustomMetadataConfigPage .cm-group-warn { display: block; margin-top: 4px; color: #e6b450; }
-        #CustomMetadataConfigPage .cm-card-head { display: flex; align-items: flex-start; gap: 12px; }
-        #CustomMetadataConfigPage .cm-card-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-        #CustomMetadataConfigPage .cm-card h3 { margin: 0; font-size: 18px; font-weight: 700; }
-        #CustomMetadataConfigPage .cm-url { font-family: monospace; font-size: 13px; color: var(--cm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        #CustomMetadataConfigPage .cm-tag { flex-shrink: 0; padding: 3px 10px; border-radius: 6px; background: var(--cm-surface-2); border: 1px solid var(--cm-border); font-size: 13px; }
-        #CustomMetadataConfigPage .cm-dots { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: rgba(255, 255, 255, 0.82); }
-        #CustomMetadataConfigPage .cm-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding-top: 14px; border-top: 1px solid var(--cm-border); }
-        #CustomMetadataConfigPage .cm-card-foot .emby-button { margin: 0; }
+        #CustomMetadataConfigPage .cm-tag { flex-shrink: 0; padding: 3px 9px; border-radius: 5px; background: rgba(255, 255, 255, 0.09); font-size: 13px; font-weight: 400; }
+        /* One connector of a source: what it is, what it says, what can be done */
+        #CustomMetadataConfigPage .cm-con { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; padding: 11px 18px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+        #CustomMetadataConfigPage .cm-con .cm-kind { padding: 0; border: 0; color: inherit; font-size: 15px; }
+        #CustomMetadataConfigPage .cm-con h4 { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+        #CustomMetadataConfigPage .cm-con-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        #CustomMetadataConfigPage .cm-con-text { font-size: 13px; line-height: 1.45; color: var(--cm-muted); overflow-wrap: anywhere; }
+        #CustomMetadataConfigPage .cm-con-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+        #CustomMetadataConfigPage .cm-con-acts .emby-button { margin: 0; }
+        /* Search and filters above the list, once it is folded */
+        #CustomMetadataConfigPage .cm-find { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; }
+        #CustomMetadataConfigPage .cm-find input { flex: 1 1 260px; max-width: 460px; min-height: 42px; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; }
+        #CustomMetadataConfigPage .cm-find input:focus { outline: none; border-color: var(--cm-accent); }
+        #CustomMetadataConfigPage .cm-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+        #CustomMetadataConfigPage .cm-filter button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px solid var(--cm-border); border-radius: 18px; background: var(--cm-surface); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+        #CustomMetadataConfigPage .cm-filter button[aria-pressed="true"] { border-color: var(--cm-accent); background: rgba(0, 164, 220, 0.16); color: #fff; }
+        #CustomMetadataConfigPage .cm-filter button:focus-visible { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
+        @container (min-width: 900px) {
+            #CustomMetadataConfigPage .cm-group:not(.cm-open) > h3 > .cm-fold-btn { display: grid; grid-template-columns: 18px minmax(150px, 260px) 90px 330px minmax(0, 1fr); }
+            #CustomMetadataConfigPage .cm-group:not(.cm-open) .cm-tag { justify-self: start; }
+            #CustomMetadataConfigPage .cm-group:not(.cm-open) .cm-fold-state { justify-self: end; text-align: right; }
+            /* same column for the same connector: the list reads downwards */
+            #CustomMetadataConfigPage .cm-fold-kinds { display: grid; grid-template-columns: repeat(3, 110px); gap: 0; }
+            #CustomMetadataConfigPage .cm-k-Local { grid-column: 2; }
+            #CustomMetadataConfigPage .cm-k-People { grid-column: 3; }
+        }
+        @container (max-width: 700px) {
+            #CustomMetadataConfigPage .cm-con { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+            #CustomMetadataConfigPage .cm-con-acts input { margin-left: auto; }
+            #CustomMetadataConfigPage .cm-lanes [data-refresh] { flex: 1 1 100%; min-height: 44px; }
+            #CustomMetadataConfigPage .cm-fold-btn strong { max-width: calc(100% - 32px); }
+            #CustomMetadataConfigPage .cm-fold-kinds, #CustomMetadataConfigPage .cm-fold-state { flex: 1 1 100%; padding-left: 27px; box-sizing: border-box; }
+        }
         #CustomMetadataConfigPage .cm-inline-switch { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
-        #CustomMetadataConfigPage .cm-card.cm-off .cm-inline-switch { color: var(--cm-muted); }
-        #CustomMetadataConfigPage .cm-add { min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 2px dashed rgba(255, 255, 255, 0.2); border-radius: 10px; background: none; color: var(--cm-muted); font: inherit; cursor: pointer; }
-        #CustomMetadataConfigPage .cm-add:hover, #CustomMetadataConfigPage .cm-add:focus-visible { border-color: var(--cm-accent); color: #fff; outline: none; }
-        #CustomMetadataConfigPage .cm-add strong { font-size: 16px; color: inherit; }
         #CustomMetadataConfigPage .cm-empty { padding: 22px; border: 1px dashed rgba(255, 255, 255, 0.2); border-radius: 10px; line-height: 1.5; color: var(--cm-muted); }
 
         /* The one blue of a main action (white text on it: 5:1), and centred labels whatever the button's width */
@@ -171,21 +205,50 @@
         #CustomMetadataConfigPage .cm-health[data-health="warn"]::before { background: var(--cm-warn); }
         #CustomMetadataConfigPage .cm-health[data-health="down"]::before { background: var(--cm-danger); }
         #CustomMetadataConfigPage .cm-health[data-health="down"] { color: var(--cm-danger); }
-        #CustomMetadataConfigPage .cm-caps { color: var(--cm-muted); font-size: 13px; }
-
-        /* A prefix with a single source: its card first, then its refresh choices (side by side when there is room) */
-        #CustomMetadataConfigPage .cm-solo .cm-group-cards { order: -1; }
-        #CustomMetadataConfigPage .cm-group { container-type: inline-size; }
-        @container (min-width: 900px) {
-            #CustomMetadataConfigPage .cm-solo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
-            #CustomMetadataConfigPage .cm-solo .cm-group-cards { grid-template-columns: minmax(0, 1fr); }
-        }
+        #CustomMetadataConfigPage .cm-health[data-health="warn"] { color: #ffc46b; }
 
         /* Settings changed and not saved: said where the button is, and kept in sight */
-        #CustomMetadataConfigPage .cm-setbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 0; }
+        #CustomMetadataConfigPage .cm-setbar { display: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 18px; margin-top: 18px; padding: 12px 16px; border: 1px solid var(--cm-border); border-radius: 10px; background: #20262a; }
         #CustomMetadataConfigPage .cm-setbar .emby-button { margin: 0; }
-        #CustomMetadataConfigPage .cm-setbar.cm-dirty { position: sticky; bottom: 8px; z-index: 5; padding: 12px 16px; border: 1px solid var(--cm-warn); border-radius: 10px; background: #2a2418; }
-        #CustomMetadataConfigPage .cm-setbar span[role="status"] { font-size: 14px; color: #f3c88a; }
+        #CustomMetadataConfigPage .cm-setbar.cm-dirty, #CustomMetadataConfigPage .cm-setbar.cm-saved { display: flex; }
+        #CustomMetadataConfigPage .cm-setbar.cm-dirty { position: sticky; bottom: 8px; z-index: 5; border-color: var(--cm-warn); background: #2a2418; }
+        #CustomMetadataConfigPage .cm-setbar.cm-saved button { display: none; }
+        #CustomMetadataConfigPage .cm-setbar.cm-saved span[role="status"] { color: #7fd3a8; }
+        #CustomMetadataConfigPage .cm-setbar span[role="status"] { flex: 1; font-size: 14px; color: #f3c88a; }
+
+        /* Settings: one section at a time, the menu on the left says the state of each */
+        #CustomMetadataConfigPage .cm-set-wrap { container-type: inline-size; max-width: 1080px; }
+        #CustomMetadataConfigPage .cm-set { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; align-items: start; }
+        #CustomMetadataConfigPage .cm-set .cm-rows { margin: 0; }
+        #CustomMetadataConfigPage .cm-set-back { display: none; }
+        #CustomMetadataConfigPage .cm-setrow { border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+        #CustomMetadataConfigPage .cm-setrow:last-child, #CustomMetadataConfigPage .cm-setrow .cm-row { border-bottom: 0; }
+        /* what only makes sense with the switch above it: set back, and grey while that switch is off */
+        #CustomMetadataConfigPage .cm-setrow[data-needs] { margin-left: 18px; border-left: 2px solid rgba(255, 255, 255, 0.16); }
+        #CustomMetadataConfigPage .cm-setrow[data-needs*=" "] { margin-left: 36px; }
+        #CustomMetadataConfigPage .cm-setrow.cm-idle .cm-row { cursor: default; }
+        #CustomMetadataConfigPage .cm-setrow.cm-idle .cm-row-title { color: rgba(255, 255, 255, 0.6); }
+        #CustomMetadataConfigPage .cm-more { padding: 0 18px 14px; margin-top: -8px; font-size: 14px; line-height: 1.55; color: var(--cm-muted); }
+        #CustomMetadataConfigPage .cm-more summary { display: inline-block; padding: 4px 0; color: var(--cm-link); font-weight: 600; cursor: pointer; list-style: none; }
+        #CustomMetadataConfigPage .cm-more summary::-webkit-details-marker { display: none; }
+        #CustomMetadataConfigPage .cm-more summary:hover { text-decoration: underline; }
+        #CustomMetadataConfigPage .cm-more summary:focus-visible { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
+        #CustomMetadataConfigPage .cm-more p { margin: 4px 0 0; }
+        #CustomMetadataConfigPage .cm-more code { overflow-wrap: anywhere; }
+        #CustomMetadataConfigPage .cm-legacy { padding: 18px; }
+        #CustomMetadataConfigPage .cm-legacy .inputContainer:last-child { margin-bottom: 0; }
+        @container (max-width: 700px) {
+            /* a phone shows the list of the sections, then the one that is chosen */
+            #CustomMetadataConfigPage .cm-set { grid-template-columns: minmax(0, 1fr); }
+            #CustomMetadataConfigPage .cm-set .cm-nav { position: static; gap: 0; border: 1px solid var(--cm-border); border-radius: 10px; overflow: hidden; background: var(--cm-surface); }
+            #CustomMetadataConfigPage .cm-set .cm-nav-item { min-height: 54px; border-left: 0; border-radius: 0; background: none; font-weight: 600; }
+            #CustomMetadataConfigPage .cm-set .cm-nav .cm-nav-item[aria-current="page"] { background: none; }   /* nothing is open yet in the list */
+            #CustomMetadataConfigPage .cm-set .cm-nav-item + .cm-nav-item { border-top: 1px solid rgba(255, 255, 255, 0.09); }
+            #CustomMetadataConfigPage .cm-set:not(.cm-set-open) .cm-set-body, #CustomMetadataConfigPage .cm-set.cm-set-open .cm-nav { display: none; }
+            #CustomMetadataConfigPage .cm-set-back { display: block; margin: -6px 0 6px; min-height: 40px; }
+            #CustomMetadataConfigPage .cm-setrow[data-needs] { margin-left: 8px; }
+            #CustomMetadataConfigPage .cm-setrow[data-needs*=" "] { margin-left: 16px; }
+        }
 
         /* Notifications and backup */
         #CustomMetadataConfigPage .cm-notify-fields { display: grid; gap: 14px; padding: 14px 16px; }
@@ -326,7 +389,7 @@
 
         /* Save bar (stays visible while scrolling) */
         #CustomMetadataConfigPage .cm-savebar {
-            position: sticky; bottom: 0; z-index: 5; margin: 28px -16px 0; padding: 12px 16px;
+            position: sticky; bottom: 0; z-index: 5; margin: 28px -0.93em 0; padding: 12px 0.93em;
             display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
             border-top: 1px solid var(--cm-border); background: #181818;
         }
@@ -341,20 +404,24 @@
             #CustomMetadataConfigPage .cm-head-actions { margin-left: 0; }
             #CustomMetadataConfigPage .cm-tabs { flex-wrap: nowrap; overflow-x: auto; }
             #CustomMetadataConfigPage .cm-tab { flex-shrink: 0; padding: 0 12px; }
-            #CustomMetadataConfigPage .cm-tab-long { display: none; }
-            #CustomMetadataConfigPage .cm-tab-short { display: inline; }
             #CustomMetadataConfigPage .cm-row { gap: 14px; padding: 14px; }
-            #CustomMetadataConfigPage .cm-row .inputContainer { width: 140px; }
-            #CustomMetadataConfigPage .cm-card-foot .emby-button { min-height: 44px; }
+            #CustomMetadataConfigPage .cm-row .inputContainer, #CustomMetadataConfigPage .cm-row .selectContainer { width: 140px; }
+            #CustomMetadataConfigPage .cm-con-acts .emby-button { min-height: 44px; }
             #CustomMetadataConfigPage .cm-savebar-actions { width: 100%; }
-            #CustomMetadataConfigPage .cm-savebar-actions .emby-button { flex: 1 1 0; min-height: 44px; }
-            #CustomMetadataConfigPage .cm-savebar-actions .emby-button { justify-content: center; }
+            #CustomMetadataConfigPage .cm-savebar-actions .emby-button { min-height: 44px; }
+            #CustomMetadataConfigPage .cm-savebar-actions .emby-button { flex: 1 1 auto; justify-content: center; padding: 0 10px; font-size: 14px; white-space: nowrap; }
         }
         /* Source type (creation) and banner after saving */
-        #CustomMetadataConfigPage .cm-chooser { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; margin: 0 0 22px; }
+        #CustomMetadataConfigPage .cm-chooser { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin: 0 0 22px; }
         #CustomMetadataConfigPage .cm-choice { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; padding: 18px; border: 1px solid var(--cm-border); border-radius: 10px; background: var(--cm-surface); color: inherit; font: inherit; cursor: pointer; }
         #CustomMetadataConfigPage .cm-choice:hover, #CustomMetadataConfigPage .cm-choice:focus-visible { border-color: var(--cm-accent); outline: none; }
-        #CustomMetadataConfigPage .cm-choice strong { font-size: 17px; }
+        #CustomMetadataConfigPage .cm-choice strong { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; }
+        #CustomMetadataConfigPage .cm-newsrc { margin: 0 0 22px; padding: 18px; border: 1px solid var(--cm-border); border-radius: 10px; background: var(--cm-surface); }
+        #CustomMetadataConfigPage .cm-newsrc h3 { margin: 0; font-size: 17px; }
+        #CustomMetadataConfigPage .cm-newsrc .cm-chooser { margin: 0; }
+        #CustomMetadataConfigPage .cm-newsrc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; max-width: 640px; }
+        #CustomMetadataConfigPage .cm-newsrc-fields .inputContainer { margin: 0; }
+        #CustomMetadataConfigPage .cm-newsrc-first { margin: 16px 0 10px; }
         #CustomMetadataConfigPage .cm-choice span { color: var(--cm-muted); line-height: 1.45; font-size: 14px; }
         #CustomMetadataConfigPage .cm-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 18px; padding: 12px 16px; border: 1px solid rgba(63, 178, 127, 0.5); border-radius: 8px; background: rgba(63, 178, 127, 0.1); line-height: 1.5; }
         #CustomMetadataConfigPage .cm-notice span { flex: 1 1 320px; }
@@ -544,7 +611,7 @@
         #CustomMetadataConfigPage .cm-ep-note { color: #ffd966; }
         #CustomMetadataConfigPage .cm-ep-cast { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
         #CustomMetadataConfigPage .cm-ep-person { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 2px; border: 1px solid var(--cm-border); border-radius: 18px; background: var(--cm-surface-2); font-size: 13px; }
-        #CustomMetadataConfigPage .cm-ep-face { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.12); color: var(--cm-muted); }
+        #CustomMetadataConfigPage .cm-ep-face { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; object-position: center top; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.12); color: var(--cm-muted); }
         /* Grid view: image on top, then title, date, what is missing and the stacked faces */
         #CustomMetadataConfigPage .cm-ep-cards.grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
         #CustomMetadataConfigPage .grid .cm-ep-card { flex-direction: column; gap: 8px; padding: 8px; }
@@ -624,8 +691,8 @@
         #CustomMetadataConfigPage .cm-cast-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
         #CustomMetadataConfigPage .cm-cast-head h4 { margin: 0; }
         #CustomMetadataConfigPage .cm-cast-row { display: grid; grid-template-columns: 40px minmax(0, 1.1fr) minmax(0, 1fr) 128px auto; gap: 8px; align-items: center; }
-        #CustomMetadataConfigPage .cm-cast-row .cm-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--cm-surface); object-fit: cover; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--cm-muted); overflow: hidden; }
-        #CustomMetadataConfigPage .cm-cast-row .cm-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        #CustomMetadataConfigPage .cm-cast-row .cm-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--cm-surface); object-fit: cover; object-position: center top; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--cm-muted); overflow: hidden; }
+        #CustomMetadataConfigPage .cm-cast-row .cm-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
         #CustomMetadataConfigPage .cm-cast-row input, #CustomMetadataConfigPage .cm-cast-row select, #CustomMetadataConfigPage .cm-cast-add input { min-height: 40px; box-sizing: border-box; width: 100%; padding: 0 10px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; border: 1px solid transparent; border-radius: 4px; }
         #CustomMetadataConfigPage .cm-cast-row select option { color: #000; }
         #CustomMetadataConfigPage .cm-cast-row .cm-cast-name { overflow-wrap: anywhere; font-weight: 600; }
@@ -640,7 +707,7 @@
         #CustomMetadataConfigPage .cm-ac-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
         #CustomMetadataConfigPage .cm-ac-opt:hover, #CustomMetadataConfigPage .cm-ac-opt.active { background: rgba(0, 164, 220, 0.22); }
         #CustomMetadataConfigPage .cm-ac-opt .cm-avatar { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--cm-surface); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--cm-muted); }
-        #CustomMetadataConfigPage .cm-ac-opt .cm-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        #CustomMetadataConfigPage .cm-ac-opt .cm-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
         #CustomMetadataConfigPage .cm-ac-text { min-width: 0; display: flex; flex-direction: column; }
         #CustomMetadataConfigPage .cm-ac-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #CustomMetadataConfigPage .cm-ac-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--cm-muted); }
@@ -697,22 +764,17 @@
                         <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags <span class="cmn-count" data-cmn-count="taxonomy"></span></a>
                     </nav>
                     <div class="cm-head">
-                        <h2 class="sectionTitle">Configuration</h2>
+                        <h2 class="sectionTitle">Sources et réglages</h2>
+                        <div class="cm-head-actions"><button is="emby-button" type="button" class="raised button-submit" id="btnAddSource" onclick="openAddSourceModal()"><span>Ajouter une source</span></button></div>
                     </div>
-                    <p class="cm-lead">Complète vos médias avec vos propres API. Un fichier ou un dossier qui porte un tag <code>{préfixe-ID}</code> est envoyé à la source qui a ce préfixe.</p>
 
                     <div class="cm-tabs" role="tablist" aria-label="Sections de la configuration">
                         <button type="button" class="cm-tab" role="tab" id="tabSources" data-tab="sources" aria-selected="true" aria-controls="paneSources">Sources <span class="cm-badge" id="tabSourcesCount">0</span></button>
                         <button type="button" class="cm-tab" role="tab" id="tabSettings" data-tab="settings" aria-selected="false" aria-controls="paneSettings">Réglages</button>
-                        <button type="button" class="cm-tab" role="tab" id="tabLegacy" data-tab="legacy" aria-selected="false" aria-controls="paneLegacy"><span class="cm-tab-long">Configuration héritée</span><span class="cm-tab-short">Héritage</span></button>
                     </div>
 
                     <!-- Sources -->
                     <div id="paneSources" role="tabpanel" aria-labelledby="tabSources" data-tabpane="sources">
-                        <div class="cm-toolbar">
-                            <p>Chaque modification d'une source est enregistrée dès que vous la validez.</p>
-                            <button is="emby-button" type="button" class="raised button-submit" onclick="openAddSourceModal()"><span>Ajouter une source</span></button>
-                        </div>
                         <div id="postSaveNotice" class="cm-notice" role="status" hidden>
                             <span id="postSaveText"></span>
                             <button type="button" class="cm-linkbtn" id="btnNoticeApply">Appliquer aux épisodes</button>
@@ -722,35 +784,60 @@
                         <section id="setupGuide" class="cm-guide" aria-labelledby="setupGuideTitle" hidden></section>
                         <div id="libraryWarn" class="cm-libwarn" role="status" hidden></div>
                         <div id="typeChooserWrap" hidden>
-                        <div class="cm-toolbar" style="margin-bottom: 12px;"><strong id="typeChooserTitle">Quel type de source ?</strong><button type="button" class="cm-linkbtn" id="btnCancelChooser" style="margin-left: auto;">Annuler</button></div>
-                        <div id="typeChooser" class="cm-chooser" role="group" aria-labelledby="typeChooserTitle">
-                            <button type="button" class="cm-choice" data-new-type="api"><strong>Source API</strong><span>Les métadonnées viennent d'une API REST : vous indiquez son URL et comment lire ses réponses.</span></button>
-                            <button type="button" class="cm-choice" data-new-type="local"><strong>Source locale</strong><span>Vous saisissez vous-même les séries, saisons et épisodes, y compris ceux que vous n'avez pas encore. Rien n'est perdu quand Jellyfin rafraîchit les métadonnées.</span></button>
-                            <button type="button" class="cm-choice" data-new-type="dump"><strong>Dump (catalogue)</strong><span>Un seul appel renvoie tout un catalogue d'épisodes : le plugin le garde en mémoire et y retrouve vos fichiers, avec ou sans tag dans leur nom.</span></button>
-                            <button type="button" class="cm-choice" data-new-type="people"><strong>Source de personnes</strong><span>Une API qui décrit des personnes (nom, photo, bio) : alimente l'annuaire du casting, dans l'écran Personnes.</span></button>
+                        <section class="cm-newsrc" aria-labelledby="typeChooserTitle">
+                        <div class="cm-toolbar" style="margin-bottom: 12px;"><h3 id="typeChooserTitle">Nouvelle source</h3><button type="button" class="cm-linkbtn" id="btnCancelChooser" style="margin-left: auto;">Annuler</button></div>
+                        <div class="cm-newsrc-fields">
+                            <div class="inputContainer"><label class="inputLabel" for="newSourceName">Nom</label><input is="emby-input" type="text" id="newSourceName" autocomplete="off" placeholder="Vidéos voyage" /></div>
+                            <div class="inputContainer"><label class="inputLabel" for="newSourcePrefix">Préfixe du tag</label><input is="emby-input" type="text" id="newSourcePrefix" autocomplete="off" placeholder="vv" /></div>
                         </div>
+                        <p class="cm-hint" id="newSourceHint" role="status">Les fichiers et dossiers dont le nom porte {préfixe-ID} lui appartiennent.</p>
+                        <p class="cm-newsrc-first"><strong>Premier connecteur</strong> <span class="cm-muted">vous pourrez en ajouter d'autres ensuite</span></p>
+                        <div id="typeChooser" class="cm-chooser" role="group" aria-label="Premier connecteur"></div>
+                        </section>
                         </div>
-                        <div id="sourcesList" class="cm-cards"></div>
+                        <div id="sourceFind" class="cm-find" hidden>
+                            <input type="search" id="sourceSearch" placeholder="Rechercher : nom, préfixe, adresse, connecteur" aria-label="Rechercher une source" />
+                            <div class="cm-filter" id="sourceFilter" role="group" aria-label="Sources affichées"></div>
+                        </div>
+                        <div id="sourcesList" class="cm-srcs"></div>
                     </div>
 
                     <!-- Settings -->
-                    <div id="paneSettings" role="tabpanel" aria-labelledby="tabSettings" data-tabpane="settings" class="cm-pane-narrow" hidden>
-                        <div class="cm-rows">
-                            <h3>Fonctionnalités</h3>
-                            <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Récupérer les métadonnées</span><span class="cm-row-hint">Titre, synopsis, date, note, tags et genres depuis l'API.</span></span><input type="checkbox" class="cm-switch" id="chkEnableMetadata" /></label>
-                            <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Récupérer les images</span><span class="cm-row-hint">Affiches, fonds, miniatures, logos et bannières.</span></span><input type="checkbox" class="cm-switch" id="chkEnableImages" /></label>
-                            <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Importer le casting</span><span class="cm-row-hint">Acteurs, réalisateurs, scénaristes… (champ « Cast » des mappings).</span></span><input type="checkbox" class="cm-switch" id="chkEnableCasting" /></label>
-                            <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Améliorations du thème Projection</span><span class="cm-row-hint">Ajoute les scripts du thème aux pages de Jellyfin : accueil, recherche, « Dans le même esprit » et bilan de l'année, aperçu des épisodes au survol, numéros « S1 · É3 », épisode précédent / suivant, progression des séries, listes par genre, étiquette, studio ou personne et écrans des bibliothèques Séries et Films avec tous les filtres. À utiliser avec le thème (CSS personnalisé <code>@import url("../CustomMetadata/Theme/projection.css");</code>). Rechargez la page (Ctrl+F5) après avoir changé ce réglage.</span></span><input type="checkbox" class="cm-switch" id="chkEnableThemeScript" /></label>
-                            <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Préparer les images des photothèques</span><span class="cm-row-hint">Chaque nuit, calcule à l'avance les vignettes et les grandes images des photothèques : elles s'affichent sans attente dès la première visite. Demande « Améliorations du thème Projection ». Pour 1 000 photos de 24 mégapixels : une dizaine de minutes la première fois sur 8 cœurs (plus sur un petit serveur) et de l'ordre de 0,2 à 0,4 Go dans le cache de Jellyfin. Lancer sans attendre : Tableau de bord → Tâches planifiées.</span></span><input type="checkbox" class="cm-switch" id="chkPrepareLibraryImages" /></label>
-                            <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Préparer aussi pour les grands écrans</span><span class="cm-row-hint">À cocher si vous regardez vos photos sur un écran de plus de 1920 × 1080 (1440p, 4K). Prend nettement plus de temps et de place.</span></span><input type="checkbox" class="cm-switch" id="chkPrepareWideScreenImages" /></label>
-                            <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Galerie photos des épisodes</span><span class="cm-row-hint">Ajoute un bouton « Photos » sur la page d'un épisode qui en a : les images de type « Photo » de sa source locale, puis celles du sous-dossier nommé d'après son numéro à côté de la vidéo (<code>03</code>, <code>03-04</code>…). Elles sont aussi proposées dans « Modifier les images » → Rechercher. Fonctionne avec ou sans le thème. Rechargez la page (Ctrl+F5) après avoir changé ce réglage.</span></span><input type="checkbox" class="cm-switch" id="chkEnableEpisodePhotos" /></label>
-                            <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Ajouter les épisodes manquants à la médiathèque</span><span class="cm-row-hint">Crée des épisodes virtuels (grisés) pour ceux que l'API liste mais qui n'ont pas de fichier. Visibles avec le réglage utilisateur « Afficher les épisodes manquants dans les saisons ». Analyse : tâche planifiée « Détecter les épisodes manquants » ou <a class="cm-link" href="#/configurationpage?name=CustomMetadataMissingEpisodes">écran Épisodes manquants</a>.</span></span><input type="checkbox" class="cm-switch" id="chkCreateVirtualEpisodes" /></label>
-                            <div class="cm-row cm-row-static"><label class="cm-row-text" for="txtMaxParallelDownloads"><span class="cm-row-title">Téléchargements simultanés</span><span class="cm-row-hint">Nombre de vidéos téléchargées en même temps par le téléchargement automatique des épisodes manquants (1 à 8). 1 = un à la fois. Plus de téléchargements parallèles vont plus vite, mais chargent la bande passante, le disque et le serveur d&#x27;origine : certains refusent plusieurs connexions.</span></label><div class="inputContainer"><input is="emby-input" type="number" id="txtMaxParallelDownloads" name="txtMaxParallelDownloads" min="1" max="8" aria-label="Téléchargements simultanés" /></div></div>
-                            <div class="cm-row cm-row-static"><label class="cm-row-text" for="txtDefaultSourceName"><span class="cm-row-title">Nom de source par défaut</span><span class="cm-row-hint">Utilisé quand l'API ne renvoie pas de titre et que le dossier ne contient que le tag {PRÉFIXE-ID}.</span></label><div class="inputContainer"><input is="emby-input" type="text" id="txtDefaultSourceName" name="txtDefaultSourceName" aria-label="Nom de source par défaut" /></div></div>
-                        </div>
-                        <div class="cm-rows">
-                            <h3>Notifications</h3>
-                            <div class="cm-row cm-row-static"><label class="cm-row-text" for="selNotificationType"><span class="cm-row-title">Prévenir par</span><span class="cm-row-hint">Un message quand il se passe quelque chose, sans avoir à ouvrir cette page.</span></label><div class="inputContainer"><select is="emby-select" id="selNotificationType" aria-label="Prévenir par"><option value="">Aucun message</option><option value="discord">Discord</option><option value="ntfy">ntfy</option><option value="json">Autre service (JSON)</option></select></div></div>
+                    <div id="paneSettings" role="tabpanel" aria-labelledby="tabSettings" data-tabpane="settings" hidden>
+                        <div class="cm-set-wrap"><div class="cm-set" id="settingsLayout">
+                        <nav class="cm-nav" aria-label="Sections des réglages">
+                            <button type="button" class="cm-nav-item" data-set-go="meta"><span>Métadonnées</span><span class="cm-count" data-set-state="meta"></span></button>
+                            <button type="button" class="cm-nav-item" data-set-go="missing"><span>Épisodes manquants</span><span class="cm-count" data-set-state="missing"></span></button>
+                            <button type="button" class="cm-nav-item" data-set-go="theme"><span>Thème et photos</span><span class="cm-count" data-set-state="theme"></span></button>
+                            <button type="button" class="cm-nav-item" data-set-go="notify"><span>Notifications</span><span class="cm-count" data-set-state="notify"></span></button>
+                            <button type="button" class="cm-nav-item" data-set-go="cache"><span>Cache</span><span class="cm-count" data-set-state="cache"></span></button>
+                            <button type="button" class="cm-nav-item" data-set-go="backup"><span>Sauvegarde</span><span class="cm-count" data-set-state="backup"></span></button>
+                            <button type="button" class="cm-nav-item" data-set-go="legacy"><span>Ancienne configuration</span><span class="cm-count" data-set-state="legacy"></span></button>
+                        </nav>
+                        <div class="cm-set-body">
+                        <button type="button" class="cm-linkbtn cm-set-back" data-set-back>‹ Tous les réglages</button>
+<section class="cm-rows" data-set-section="meta" aria-labelledby="set-meta">
+<h3 id="set-meta">Métadonnées</h3>
+<div class="cm-setrow"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Récupérer les métadonnées</span><span class="cm-row-hint">Titre, synopsis, date, note, tags et genres.</span></span><input type="checkbox" class="cm-switch" id="chkEnableMetadata" /></label></div>
+<div class="cm-setrow"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Récupérer les images</span><span class="cm-row-hint">Affiches, fonds, miniatures, logos et bannières.</span></span><input type="checkbox" class="cm-switch" id="chkEnableImages" /></label></div>
+<div class="cm-setrow"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Importer le casting</span><span class="cm-row-hint">Acteurs, réalisateurs, scénaristes… (champ « Cast » des mappings).</span></span><input type="checkbox" class="cm-switch" id="chkEnableCasting" /></label></div>
+<div class="cm-setrow"><div class="cm-row cm-row-static"><label class="cm-row-text" for="txtDefaultSourceName"><span class="cm-row-title">Nom de saison par défaut</span><span class="cm-row-hint">Quand l'API ne donne pas de titre et que le dossier ne porte que son tag.</span></label><div class="inputContainer"><input is="emby-input" type="text" id="txtDefaultSourceName" name="txtDefaultSourceName" aria-label="Nom de saison par défaut" /></div></div></div>
+</section>
+<section class="cm-rows" data-set-section="missing" aria-labelledby="set-missing">
+<h3 id="set-missing">Épisodes manquants</h3>
+<div class="cm-setrow"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Ajouter les épisodes manquants à la médiathèque</span><span class="cm-row-hint">Grisés, à leur place dans la saison, tant que le fichier n'est pas là.</span></span><input type="checkbox" class="cm-switch" id="chkCreateVirtualEpisodes" /></label><details class="cm-more"><summary>En savoir plus</summary><p>Chacun les voit si son réglage « Afficher les épisodes manquants dans les saisons » est coché. Ils sont mis à jour par la tâche planifiée « Détecter les épisodes manquants » ou depuis l'<a class="cm-link" href="#/configurationpage?name=CustomMetadataMissingEpisodes">écran Épisodes manquants</a>.</p></details></div>
+<div class="cm-setrow"><div class="cm-row cm-row-static"><label class="cm-row-text" for="txtMaxParallelDownloads"><span class="cm-row-title">Téléchargements simultanés</span><span class="cm-row-hint">Vidéos téléchargées en même temps, de 1 à 8.</span></label><div class="inputContainer"><input is="emby-input" type="number" min="1" max="8" id="txtMaxParallelDownloads" name="txtMaxParallelDownloads" aria-label="Téléchargements simultanés" /></div></div><details class="cm-more"><summary>En savoir plus</summary><p>1 = une à la fois. Plus de téléchargements vont plus vite, mais chargent la bande passante, le disque et le serveur d'origine : certains refusent plusieurs connexions.</p></details></div>
+</section>
+<section class="cm-rows" data-set-section="theme" aria-labelledby="set-theme">
+<h3 id="set-theme">Thème et photos</h3>
+<div class="cm-setrow"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Améliorations du thème Projection</span><span class="cm-row-hint">Accueil, recherche, aperçus au survol, listes filtrées et bilan de l'année.</span></span><input type="checkbox" class="cm-switch" id="chkEnableThemeScript" /></label><details class="cm-more"><summary>En savoir plus</summary><p>À utiliser avec le thème (CSS personnalisé <code>@import url("../CustomMetadata/Theme/projection.css");</code>). Ajoute aussi « Dans le même esprit », les numéros « S1 · É3 », l'épisode précédent / suivant, la progression des séries, et tous les filtres dans les bibliothèques et les listes par genre, étiquette, studio ou personne. Rechargez la page (Ctrl+F5) après avoir changé ce réglage.</p></details></div>
+<div class="cm-setrow" data-needs="chkEnableThemeScript"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Préparer les images des photothèques</span><span class="cm-row-hint">Chaque nuit : les photos s'affichent ensuite sans attente.</span></span><input type="checkbox" class="cm-switch" id="chkPrepareLibraryImages" /></label><details class="cm-more"><summary>En savoir plus</summary><p>Pour 1 000 photos de 24 mégapixels : une dizaine de minutes la première fois sur 8 cœurs (plus sur un petit serveur) et de l'ordre de 0,2 à 0,4 Go dans le cache de Jellyfin. Lancer sans attendre : Tableau de bord → Tâches planifiées.</p></details></div>
+<div class="cm-setrow" data-needs="chkEnableThemeScript chkPrepareLibraryImages"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Préparer aussi pour les grands écrans</span><span class="cm-row-hint">Utile au-delà de 1920 × 1080 (1440p, 4K). Prend nettement plus de temps et de place.</span></span><input type="checkbox" class="cm-switch" id="chkPrepareWideScreenImages" /></label></div>
+<div class="cm-setrow"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Galerie photos des épisodes</span><span class="cm-row-hint">Un bouton « Photos » sur la page d'un épisode qui en a. Fonctionne avec ou sans le thème.</span></span><input type="checkbox" class="cm-switch" id="chkEnableEpisodePhotos" /></label><details class="cm-more"><summary>En savoir plus</summary><p>Les images de type « Photo » de sa source locale, puis celles du sous-dossier nommé d'après son numéro à côté de la vidéo (<code>03</code>, <code>03-04</code>…). Elles sont aussi proposées dans « Modifier les images » → Rechercher. Rechargez la page (Ctrl+F5) après avoir changé ce réglage.</p></details></div>
+</section>
+<section class="cm-rows" data-set-section="notify" aria-labelledby="set-notify">
+<h3 id="set-notify">Notifications</h3>
+                            <div class="cm-row cm-row-static"><label class="cm-row-text" for="selNotificationType"><span class="cm-row-title">Prévenir par</span><span class="cm-row-hint">Un message quand il se passe quelque chose, sans avoir à ouvrir cette page.</span></label><div class="selectContainer"><select is="emby-select" id="selNotificationType" aria-label="Prévenir par"><option value="">Aucun message</option><option value="discord">Discord</option><option value="ntfy">ntfy</option><option value="json">Autre service (JSON)</option></select></div></div>
                             <div id="notifyFields" hidden>
                                 <div class="cm-notify-fields">
                                     <div class="inputContainer"><label class="inputLabel" for="txtNotificationUrl">Adresse</label><input is="emby-input" type="url" id="txtNotificationUrl" autocomplete="off" /><div class="cm-hint" id="notifyHint"></div></div>
@@ -761,15 +848,14 @@
                                 <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Source en panne</span><span class="cm-row-hint">Après cinq appels ratés de suite, puis quand elle répond de nouveau.</span></span><input type="checkbox" class="cm-switch" id="chkNotifySourceDown" /></label>
                                 <div class="cm-actions"><button is="emby-button" type="button" class="raised" id="btnNotifyTest"><span>Envoyer un test</span></button><span class="cm-say" id="notifySay" role="status"></span></div>
                             </div>
-                        </div>
-                        <div class="cm-rows">
-                            <h3>Cache</h3>
-                            <label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Activer le cache</span><span class="cm-row-hint">Évite de surcharger vos API. Recommandé.</span></span><input type="checkbox" class="cm-switch" id="chkEnableCache" /></label>
-                            <div class="cm-row cm-row-static"><label class="cm-row-text" for="txtCacheTTL"><span class="cm-row-title">Durée de conservation (heures)</span><span class="cm-row-hint">Durée pendant laquelle les données sont gardées. 24 h est un bon réglage.</span></label><div class="inputContainer"><input is="emby-input" type="number" id="txtCacheTTL" name="txtCacheTTL" min="1" max="720" aria-label="Durée de conservation en heures" /></div></div>
-                        </div>
-                        <div class="cm-setbar" id="settingsSaveBar"><button is="emby-button" type="submit" class="raised button-submit"><span>Enregistrer les réglages</span></button><span role="status" id="settingsDirtyText"></span></div>
-                        <div class="cm-rows" style="margin-top: 28px;">
-                            <h3>Sauvegarde</h3>
+                        </section>
+<section class="cm-rows" data-set-section="cache" aria-labelledby="set-cache">
+<h3 id="set-cache">Cache</h3>
+<div class="cm-setrow"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Activer le cache</span><span class="cm-row-hint">Évite de surcharger vos API. Recommandé.</span></span><input type="checkbox" class="cm-switch" id="chkEnableCache" /></label></div>
+<div class="cm-setrow" data-needs="chkEnableCache"><div class="cm-row cm-row-static"><label class="cm-row-text" for="txtCacheTTL"><span class="cm-row-title">Durée de conservation (heures)</span><span class="cm-row-hint">24 h est un bon réglage.</span></label><div class="inputContainer"><input is="emby-input" type="number" min="1" max="720" id="txtCacheTTL" name="txtCacheTTL" aria-label="Durée de conservation en heures" /></div></div></div>
+</section>
+<section class="cm-rows" data-set-section="backup" aria-labelledby="set-backup">
+<h3 id="set-backup">Sauvegarde</h3>
                             <div class="cm-row cm-row-static"><span class="cm-row-text"><span class="cm-row-title">Tout ce que vous avez saisi, dans un seul fichier</span><span class="cm-row-hint">Sources et réglages, contenu et images des sources locales, personnes, distributions, règles de genres et tags, intros, épisodes ignorés, bilans annuels. Le fichier contient vos <strong>clés API</strong> : gardez-le en lieu sûr.</span></span></div>
                             <div class="cm-actions">
                                 <button is="emby-button" type="button" class="raised" id="btnBackup"><span>Télécharger une sauvegarde</span></button>
@@ -781,14 +867,13 @@
                                 <button type="button" class="cm-linkbtn" id="btnUndoRestore" hidden>Annuler la restauration</button>
                                 <span class="cm-say" id="backupSay" role="status"></span>
                             </div>
-                        </div>
-                    </div>
-
-                    <!-- Legacy configuration -->
-                    <div id="paneLegacy" role="tabpanel" aria-labelledby="tabLegacy" data-tabpane="legacy" class="cm-pane-narrow" hidden>
+                        </section>
+<section class="cm-rows" data-set-section="legacy" aria-labelledby="set-legacy" id="paneLegacy">
+<h3 id="set-legacy">Ancienne configuration</h3>
+<div class="cm-legacy">
                         <div class="cm-callout">
                             <span aria-hidden="true">⚠</span>
-                            <span>Ancienne configuration à une seule source. Elle n'est utilisée que si <strong>aucune source</strong> n'est définie dans l'onglet Sources. Les films (provider Movie) l'utilisent encore.</span>
+                            <span>Du temps où le plugin n'avait qu'une source. Elle ne sert plus que pour les <strong>films</strong>, et quand aucune source n'est définie.</span>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel" for="txtPatternPrefix">Préfixe</label>
@@ -803,7 +888,12 @@
                             <label class="inputLabel" for="txtApiKey">Clé API</label>
                             <input is="emby-input" type="text" id="txtApiKey" name="txtApiKey" />
                         </div>
-                        <button is="emby-button" type="submit" class="raised button-submit"><span>Enregistrer les réglages</span></button>
+</div>
+</section>
+                        </div>
+                        </div>
+                        <div class="cm-setbar" id="settingsSaveBar"><span role="status" id="settingsDirtyText"></span><button type="button" class="cm-linkbtn" id="btnUndoSettings">Annuler</button><button is="emby-button" type="submit" class="raised button-submit"><span>Enregistrer les réglages</span></button></div>
+                        </div>
                     </div>
                 </form>
             </div>
@@ -815,9 +905,7 @@
                     <input type="hidden" id="editType" value="Api" />
 
                     <nav class="cm-crumbs" aria-label="Fil d'Ariane">
-                        <button type="button" class="cm-linkbtn" id="btnBackToList">← Configuration</button>
-                        <span class="cm-sep" aria-hidden="true">›</span>
-                        <button type="button" class="cm-linkbtn" id="btnBackToSources">Sources</button>
+                        <button type="button" class="cm-linkbtn" id="btnBackToList">← Sources</button>
                         <span class="cm-sep" aria-hidden="true">›</span>
                         <span aria-current="page" style="font-weight: 700;" id="editorCrumbName">Nouvelle source</span>
                     </nav>
@@ -1750,8 +1838,8 @@
                         var list = function(names) { return names.length > 1 ? names.slice(0, -1).join(', ') + ' et ' + names[names.length - 1] : names[0]; };
                         box.appendChild(add('strong', 'Médiathèque « ' + library.Name + ' » : le plugin n\'y est pas activé partout'));
                         var ul = document.createElement('ul');
-                        if (noMetadata.length) { ul.appendChild(add('li', '« Custom Metadata Provider » n\'est pas coché pour les ' + list(noMetadata) + ' : les titres, résumés et autres informations du plugin n\'y arrivent pas, ni lors d\'un scan ni avec « Actualiser les éléments ».')); }
-                        if (noImages.length) { ul.appendChild(add('li', '« Custom Image Provider » n\'est pas coché pour les ' + list(noImages) + ' : un scan n\'apporte aucune image du plugin aux nouveaux éléments. Seul « Actualiser les éléments » (avec « Remplacer les images ») les applique.')); }
+                        if (noMetadata.length) { ul.appendChild(add('li', '« Custom Metadata Provider » n\'est pas coché pour les ' + list(noMetadata) + ' : les titres, résumés et autres informations du plugin n\'y arrivent pas, ni lors d\'un scan ni avec « Actualiser ».')); }
+                        if (noImages.length) { ul.appendChild(add('li', '« Custom Image Provider » n\'est pas coché pour les ' + list(noImages) + ' : un scan n\'apporte aucune image du plugin aux nouveaux éléments. Seul « Actualiser » (avec « Remplacer les images ») les applique.')); }
                         box.appendChild(ul);
                         box.appendChild(add('p', 'Pour l\'activer : Tableau de bord → Médiathèques → « ' + library.Name + ' » → Gérer la médiathèque, puis cochez-le dans les récupérateurs de métadonnées et d\'images de chaque type.'));
                         box.hidden = false;
@@ -1764,6 +1852,35 @@
 
             // Load the configuration
             // Counters of the shared tab bar (same code in the four pages)
+            function loadNavStatus() {
+                // On a phone the bar scrolls sideways: centre the current tab (again once the counters have their width)
+                var centre = function() {
+                    var current = document.querySelector('#CustomMetadataConfigPage .cmn-tab[aria-current="page"]');
+                    if (current) { current.parentNode.scrollLeft = current.offsetLeft - (current.parentNode.clientWidth - current.offsetWidth) / 2; }
+                };
+                centre();
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Status')).then(function(s) {
+                    var set = function(name, value, tone, title) {
+                        var el = document.querySelector('#CustomMetadataConfigPage [data-cmn-count="' + name + '"]');
+                        if (!el) { return; }
+                        el.textContent = value == null ? '' : String(value);
+                        el.className = 'cmn-count' + (tone ? ' cmn-' + tone : '');
+                        el.title = title || '';
+                    };
+                    var n = function(count, one, many) { return count + ' ' + (count > 1 ? many : one); };
+                    set('sources', s.Sources, '', n(s.Sources, 'source', 'sources'));
+                    set('missing', s.MissingEpisodes, s.MissingEpisodes > 0 ? 'alert' : (s.SourceErrors > 0 ? 'warn' : ''),
+                        s.MissingEpisodes == null ? '' : n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants') + (s.SourceErrors > 0 ? ', ' + n(s.SourceErrors, 'source en erreur', 'sources en erreur') : ''));
+                    set('people', s.People, '', n(s.People, 'personne', 'personnes'));
+                    set('downloads', s.Downloads > 0 ? s.Downloads : (s.DownloadsFailed > 0 ? s.DownloadsFailed : null), s.Downloads > 0 ? '' : 'alert', s.Downloads > 0 ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : (s.DownloadsFailed > 0 ? n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec') : ''));
+                    lastStatus = s;
+                    renderSetupGuide();
+                    set('intros', s.Intros || null, '', s.Intros ? n(s.Intros, 'intro', 'intros') : '');
+                    set('diagnostic', s.NotEnriched, s.NotEnriched > 0 ? 'warn' : '', s.NotEnriched == null ? '' : n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
+                    set('taxonomy', s.TaxonomyRules, '', s.TaxonomyRules == null ? '' : n(s.TaxonomyRules, 'règle', 'règles'));
+                    centre();
+                }, function() { /* counters are a comfort: the page works without them */ });
+            }
             var lastStatus = null, libraryIssues = null;   // what the setup guide reads
 
             // Setup guide: each step is checked from what the plugin already knows, nothing to tick by hand
@@ -1809,35 +1926,6 @@
                 document.querySelector('#setupGuide').hidden = true;
             });
 
-            function loadNavStatus() {
-                // On a phone the bar scrolls sideways: centre the current tab (again once the counters have their width)
-                var centre = function() {
-                    var current = document.querySelector('#CustomMetadataConfigPage .cmn-tab[aria-current="page"]');
-                    if (current) { current.parentNode.scrollLeft = current.offsetLeft - (current.parentNode.clientWidth - current.offsetWidth) / 2; }
-                };
-                centre();
-                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Status')).then(function(s) {
-                    var set = function(name, value, tone, title) {
-                        var el = document.querySelector('#CustomMetadataConfigPage [data-cmn-count="' + name + '"]');
-                        if (!el) { return; }
-                        el.textContent = value == null ? '' : String(value);
-                        el.className = 'cmn-count' + (tone ? ' cmn-' + tone : '');
-                        el.title = title || '';
-                    };
-                    var n = function(count, one, many) { return count + ' ' + (count > 1 ? many : one); };
-                    set('sources', s.Sources, '', n(s.Sources, 'source', 'sources'));
-                    set('missing', s.MissingEpisodes, s.MissingEpisodes > 0 ? 'alert' : (s.SourceErrors > 0 ? 'warn' : ''),
-                        s.MissingEpisodes == null ? '' : n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants') + (s.SourceErrors > 0 ? ', ' + n(s.SourceErrors, 'source en erreur', 'sources en erreur') : ''));
-                    set('people', s.People, '', n(s.People, 'personne', 'personnes'));
-                    set('downloads', s.Downloads > 0 ? s.Downloads : (s.DownloadsFailed > 0 ? s.DownloadsFailed : null), s.Downloads > 0 ? '' : 'alert', s.Downloads > 0 ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : (s.DownloadsFailed > 0 ? n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec') : ''));
-                    lastStatus = s;
-                    renderSetupGuide();
-                    set('intros', s.Intros || null, '', s.Intros ? n(s.Intros, 'intro', 'intros') : '');
-                    set('diagnostic', s.NotEnriched, s.NotEnriched > 0 ? 'warn' : '', s.NotEnriched == null ? '' : n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
-                    set('taxonomy', s.TaxonomyRules, '', s.TaxonomyRules == null ? '' : n(s.TaxonomyRules, 'règle', 'règles'));
-                    centre();
-                }, function() { /* counters are a comfort: the page works without them */ });
-            }
 
             document.querySelector('#CustomMetadataConfigPage').addEventListener('pageshow', function() {
                 loadConfig();
@@ -1892,11 +1980,19 @@
                             pendingNode = wanted.node || null;
                             var found = -1;
                             (config.Sources || []).forEach(function(src, i) {
-                                var same = src.SourceType !== 'People' && String(src.Prefix || '').trim().toLowerCase() === String(wanted.prefix).toLowerCase();
+                                var same = (wanted.type ? (src.SourceType || 'Api') === wanted.type : src.SourceType !== 'People') && String(src.Prefix || '').trim().toLowerCase() === String(wanted.prefix).toLowerCase();
                                 var better = found >= 0 && (config.Sources[found].SourceType === 'Local') !== (src.SourceType === 'Local') && (src.SourceType === 'Local') === !!wanted.node;
                                 if (same && (found < 0 || better)) { found = i; }
                             });
                             if (found >= 0) { window.editSource(found, !!wanted.test && config.Sources[found].SourceType !== 'Local'); }
+                        }
+                        // « À faire » → « Faire une sauvegarde »
+                        var section = sessionStorage.getItem('cm-open-settings');
+                        sessionStorage.removeItem('cm-open-settings');
+                        if (section && qs('#paneSettings [data-set-section="' + section + '"]')) {
+                            showTab('settings');
+                            showSettingsSection(section);
+                            qs('#settingsLayout').classList.add('cm-set-open');
                         }
                     } catch (err) { /* no note: the list is shown */ }
                     
@@ -1933,7 +2029,7 @@
                 currentConfig.NotifySourceDown = document.querySelector('#chkNotifySourceDown').checked;
 
                 ApiClient.updatePluginConfiguration(pluginId, currentConfig).then(function() {
-                    settingsAreSaved();
+                    settingsAreSaved(true);
                     Dashboard.processPluginConfigurationUpdateResult();
                 }, function() {
                     Dashboard.hideLoadingMsg();
@@ -1943,118 +2039,255 @@
                 return false;
             });
 
-            // Show the list of sources
-            window.renderSourcesList = function(sources) {
+            // ---- List of the sources ----
+            // For the user a source is ONE prefix: its API (or dump), what is typed over it and its people are its connectors.
+            // The configuration keeps one entry per connector; the list puts them back together and never sorts them by type.
+            var KINDS = {
+                Api: { label: 'API', text: 'Une API appelée pour chaque série, saison ou vidéo.', icon: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z' },
+                Dump: { label: 'Dump', text: 'Un seul appel renvoie tout un catalogue : vos fichiers y sont retrouvés, avec ou sans tag.', icon: 'M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z' },
+                Local: { label: 'Locale', text: 'Ce que vous saisissez vous-même. Passe par-dessus l\'API ou le dump.', icon: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z' },
+                People: { label: 'Personnes', text: 'Une API qui remplit l\'annuaire du casting : nom, photo, biographie.', icon: 'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z' }
+            };
+            var KIND_ORDER = ['Api', 'Dump', 'Local', 'People'];
+            var FOLD_AFTER = 5;           // up to that many sources everything is open; beyond, one line per source
+            var srcOpen = null, srcAdding = null, srcFilter = 'all';
+            var healthList = [];
+            var refreshLeftOut = {};      // prefix → { type: true } unticked in « Actualiser »: a redraw must not tick it again
+            var localStatsText = {};      // LocalDataId → text of its content
+
+            function kindOf(source) { return KINDS[source.SourceType] ? source.SourceType : 'Api'; }
+            function kindIcon(kind) { return '<svg class="cm-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="' + KINDS[kind].icon + '"/></svg>'; }
+            function plainText(text) { return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+            function groupKey(source, index) { return String(source.Prefix || '').trim().toLowerCase() || ('#' + index); }
+
+            function sourceGroups(sources) {
+                var groups = [], byKey = {};
+                (sources || []).forEach(function(source, index) {
+                    var key = groupKey(source, index);
+                    if (!byKey[key]) { byKey[key] = { key: key, prefix: String(source.Prefix || '').trim(), items: [] }; groups.push(byKey[key]); }
+                    byKey[key].items.push({ source: source, index: index, kind: kindOf(source) });
+                });
+                groups.forEach(function(g) {
+                    g.items.sort(function(a, b) { return KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.index - b.index; });
+                    g.name = (g.items.filter(function(it) { return it.source.Name; })[0] || { source: {} }).source.Name || 'Sans nom';
+                    g.off = g.items.every(function(it) { return it.source.Enabled === false; });
+                });
+                return groups.sort(function(a, b) { return a.name.localeCompare(b.name, 'fr'); });
+            }
+
+            // What the last real calls of a connector said: 'off', 'none' (never called), 'ok', 'warn' or 'down'
+            function healthOf(item) {
+                var s = item.source;
+                if (s.Enabled === false) { return { state: 'off', text: 'Désactivée', short: '' }; }
+                if (item.kind === 'Local') { return null; }
+                if (!String(s.BaseUrl || '').trim()) { return { state: 'warn', text: 'Adresse à renseigner', short: 'adresse à renseigner' }; }
+                var h = healthList.filter(function(e) { return e.Prefix === s.Prefix && e.SourceType === s.SourceType && e.BaseUrl === s.BaseUrl; })[0];
+                if (!h) { return { state: 'none', text: 'Pas encore appelée', short: '' }; }
+                var ms = h.LastDurationMs >= 1000 ? (h.LastDurationMs / 1000).toFixed(1).replace('.', ',') + ' s' : h.LastDurationMs + ' ms';
+                var good = h.LastSuccess ? 'dernière réponse ' + healthAgo(h.LastSuccess) : 'n\'a encore jamais répondu';
+                if (!h.FailuresInARow) { return { state: 'ok', text: 'Répond en ' + ms + ' · ' + good, short: '' }; }
+                var down = h.FailuresInARow >= 5;
+                return {
+                    state: down ? 'down' : 'warn',
+                    text: (down ? 'Ne répond plus : ' + h.FailuresInARow + ' appels en échec de suite' : (h.FailuresInARow === 1 ? 'Dernier appel en échec' : h.FailuresInARow + ' appels en échec de suite')) + ' (' + (h.LastError || 'erreur inconnue') + ') · ' + good,
+                    short: down ? 'ne répond plus' : 'appel en échec'
+                };
+            }
+            function troubles(g) { return g.items.map(function(it) { return { item: it, health: healthOf(it) }; }).filter(function(t) { return t.health && (t.health.state === 'warn' || t.health.state === 'down'); }); }
+
+            function connectorText(item) {
+                var s = item.source;
+                if (item.kind === 'Local') { return '<span data-local-stats="' + escapeHtml(s.LocalDataId || '') + '">' + escapeHtml(localStatsText[s.LocalDataId] || 'Contenu saisi dans le plugin') + '</span>'; }
+                var parts = [];
+                if (item.kind === 'Dump') {
+                    var dd = Object.assign({}, DUMP_DEFAULTS, s.Dump || {});
+                    return escapeHtml(s.BaseUrl || '') + ' · <span class="cm-stats" data-dump-stats="' + escapeHtml(s.Prefix || '') + '">' + (dd.MatchWithoutTag ? 'Reconnaît aussi les fichiers sans tag' : 'Fichiers avec tag uniquement') + ' · cache ' + dd.CacheMinutes + ' min</span>';
+                }
+                if (item.kind === 'People') {
+                    var pm = s.PersonMappings || {};
+                    parts = [['Nom', pm.Name], ['Photo', pm.Photo], ['Biographie', pm.Bio]];
+                } else {
+                    parts = (s.ContentVideo !== false ? [['Vidéos', s.VideoEndpoint], ['Saisons', s.SourceEndpoint], ['Séries', s.SeriesEndpoint], ['Épisodes manquants', s.EpisodeListEndpoint]] : [])
+                        .concat(s.ContentAlbums ? [['Albums', s.AlbumEndpoint || '/albums/{id}']] : []);
+                }
+                parts = parts.filter(function(p) { return p[1]; }).map(function(p) { return p[0]; });
+                return escapeHtml([s.BaseUrl || ''].concat(parts.length ? parts : [item.kind === 'People' ? 'Aucun champ renseigné' : 'Aucun endpoint renseigné']).filter(Boolean).join(' · '));
+            }
+
+            function connectorHtml(item, g) {
+                var s = item.source, on = s.Enabled !== false, health = healthOf(item), label = KINDS[item.kind].label;
+                return '<article class="cm-card cm-con' + (on ? '' : ' cm-off') + '">'
+                    + '<h4>' + kindIcon(item.kind) + '<span class="cm-kind">' + label + '</span><span class="cm-sr"> de ' + escapeHtml(s.Name || g.name) + '</span></h4>'
+                    + '<div class="cm-con-info">'
+                    + (health ? '<span class="cm-health" data-health-for="' + item.index + '" data-health="' + health.state + '">' + escapeHtml(health.text) + '</span>' : '')
+                    + '<span class="cm-con-text">' + (s.Name && s.Name !== g.name ? '« ' + escapeHtml(s.Name) + ' » · ' : '') + connectorText(item) + '</span></div>'
+                    + '<div class="cm-con-acts">'
+                    + (item.kind === 'Dump' ? '<a class="cm-linkbtn" href="#/configurationpage?name=CustomMetadataMissingEpisodes" data-open-coverage="' + escapeHtml(s.Prefix || '') + '">Couverture</a>' : '')
+                    + (item.kind === 'People' ? '<a class="cm-linkbtn" href="#/configurationpage?name=CustomMetadataPeople">Annuaire</a>' : '')
+                    + (item.kind === 'Local' ? '' : '<button type="button" class="cm-linkbtn" onclick="editSource(' + item.index + ', true)">Tester</button>')
+                    + '<button is="emby-button" type="button" class="raised" onclick="editSource(' + item.index + ')"><span>Modifier</span></button>'
+                    + '<input type="checkbox" class="cm-switch" data-toggle="' + item.index + '" aria-label="Activer ' + escapeHtml(g.name) + ', ' + label + '"' + (on ? ' checked' : '') + ' /></div></article>';
+            }
+
+            // What « Actualiser » takes back: always in sight while the source is open
+            function refreshHtml(g) {
+                var enriching = g.items.filter(function(it) { return it.kind !== 'People'; });
+                if (!g.prefix || !enriching.length || g.off) { return ''; }
+                var leftOut = refreshLeftOut[g.prefix] || {};
+                var pill = function(rf, label, aria, title) {
+                    return '<label class="cm-rf"' + (title ? ' title="' + title + '"' : '') + '><input type="checkbox" data-rf="' + rf + '"' + (leftOut[rf] ? '' : ' checked') + ' aria-label="' + aria + '" /><span>' + label + '</span></label>';
+                };
+                // A dump holds standalone episodes: no series or season to refresh
+                var dumpOnly = enriching.every(function(it) { return it.kind === 'Dump'; });
+                var pills = '';
+                if (dumpOnly) {
+                    pills += '<span class="cm-libpick-slot" data-libpick="' + escapeHtml(g.prefix) + '"></span>' + pill('episode', 'Épisodes', 'Actualiser les épisodes') + pill('movie', 'Films', 'Actualiser les films');
+                } else if (enriching.some(function(it) { return it.source.ContentVideo !== false; })) {
+                    pills += pill('series', 'Séries', 'Actualiser les séries') + pill('season', 'Saisons', 'Actualiser les saisons') + pill('episode', 'Épisodes', 'Actualiser les épisodes');
+                }
+                if (enriching.some(function(it) { return it.kind !== 'Dump' && it.source.ContentAlbums; })) {
+                    pills += pill('album', 'Albums', 'Actualiser les albums') + pill('photo', 'Photos et vidéos', 'Actualiser les photos et les vidéos');
+                }
+                return '<div class="cm-lanes" role="group" aria-label="Ce que « Actualiser » reprend"><span class="cm-lanes-title">Actualiser :</span>' + pills
+                    + pill('images', 'Remplacer les images', 'Remplacer aussi les images', 'Décochez pour ne remplacer que les métadonnées')
+                    + '<button is="emby-button" type="button" class="raised" data-refresh="' + escapeHtml(g.prefix) + '" title="Actualise uniquement les éléments de la médiathèque qui portent ce préfixe (l\'API d\'abord, puis la source locale par-dessus), sans scanner la médiathèque"><span>Actualiser</span></button></div>';
+            }
+
+            function kindChoices(kinds, attribute) {
+                return kinds.map(function(kind) { return '<button type="button" class="cm-choice" ' + attribute + '="' + kind.toLowerCase() + '"><strong>' + kindIcon(kind) + KINDS[kind].label + '</strong><span>' + KINDS[kind].text + '</span></button>'; }).join('');
+            }
+            // An API and a dump cannot share a prefix: only the first one would be read
+            function missingKinds(g) {
+                var has = g.items.map(function(it) { return it.kind; });
+                return KIND_ORDER.filter(function(kind) { return has.indexOf(kind) < 0 && !(kind === 'Api' && has.indexOf('Dump') >= 0) && !(kind === 'Dump' && has.indexOf('Api') >= 0); });
+            }
+
+            function groupHtml(g, folded) {
+                var open = !folded || srcOpen === g.key;
+                var title = '<strong>' + escapeHtml(g.name) + '</strong>', tag = '<span class="cm-tag">{' + escapeHtml(g.prefix || '?') + '-…}</span>';
+                var html = '<section class="cm-group' + (folded && open ? ' cm-open' : '') + '" data-source-key="' + escapeHtml(g.key) + '">';
+                if (folded) {
+                    var bad = troubles(g);
+                    html += '<h3><button type="button" class="cm-fold-btn" data-source-open="' + escapeHtml(g.key) + '" aria-expanded="' + open + '"><i class="cm-chev" aria-hidden="true"></i>' + title + tag;
+                    if (!open) {
+                        var badIndexes = bad.map(function(t) { return t.item.index; });
+                        html += '<span class="cm-fold-kinds">' + g.items.map(function(it) { return '<span class="cm-k-' + it.kind + (badIndexes.indexOf(it.index) >= 0 ? ' cm-bad' : '') + '">' + kindIcon(it.kind) + KINDS[it.kind].label + '</span>'; }).join('') + '</span>'
+                            + (bad.length ? '<span class="cm-fold-state cm-bad">' + escapeHtml(KINDS[bad[0].item.kind].label + ' : ' + bad[0].health.short) + '</span>' : (g.off ? '<span class="cm-fold-state">Désactivée</span>' : ''));
+                    }
+                    html += '</button></h3>';
+                }
+                if (!open) { return html + '</section>'; }
+                var missing = missingKinds(g), adding = srcAdding === g.key;
+                var add = missing.length && g.prefix ? '<button type="button" class="cm-linkbtn" data-source-add="' + escapeHtml(g.key) + '" aria-expanded="' + adding + '">' + (adding ? 'Annuler' : '+ Ajouter un connecteur') + '</button>' : '';
+                html += '<div class="cm-group-head" data-group="' + escapeHtml(g.prefix) + '">' + (folded ? '' : '<h3>' + escapeHtml(g.name) + '</h3>' + tag + '<span class="cm-group-sep"></span>' + add)
+                    + refreshHtml(g) + (folded ? add : '') + '<span class="cm-group-status" data-refresh-status="' + escapeHtml(g.prefix) + '" role="status"></span></div>';
+                if (adding) { html += '<div class="cm-adder"><div class="cm-chooser" role="group" aria-label="Connecteur à ajouter">' + kindChoices(missing, 'data-add-kind') + '</div></div>'; }
+                return html + g.items.map(function(it) { return connectorHtml(it, g); }).join('') + '</section>';
+            }
+
+            var SOURCE_FILTERS = [['all', 'Toutes', function() { return true; }], ['bad', 'À vérifier', function(g) { return troubles(g).length > 0; }], ['off', 'Désactivées', function(g) { return g.off; }]];
+            function drawSources() {
                 var container = document.querySelector('#sourcesList');
-                document.querySelector('#tabSourcesCount').textContent = (sources || []).length;
-                if (!sources || sources.length === 0) {
-                    container.innerHTML = '<div class="cm-empty" style="grid-column: 1 / -1;"><strong>Aucune source pour le moment.</strong><br>Ajoutez-en une : une API (préfixe + URL) ou une source locale que vous remplissez vous-même. Les fichiers dont le nom porte <code>{préfixe-ID}</code> seront enrichis.<br><br>'
-                        + '<button is="emby-button" type="button" class="raised button-submit" onclick="openAddSourceModal()"><span>Ajouter une source</span></button></div>';
+                var groups = sourceGroups((currentConfig && currentConfig.Sources) || []);
+                var folded = groups.length > FOLD_AFTER;
+                document.querySelector('#tabSourcesCount').textContent = groups.length;
+                document.querySelector('#sourceFind').hidden = !folded;
+                container.classList.toggle('cm-folded', folded);
+                if (!groups.length) {
+                    container.innerHTML = '<div class="cm-empty"><strong>Aucune source pour le moment.</strong><br>Une source complète les fichiers et dossiers dont le nom porte son tag <code>{préfixe-ID}</code>. Elle peut lire une API, contenir ce que vous saisissez vous-même, ou les deux. Commencez par « Ajouter une source ».</div>';
                     return;
                 }
-
-                var html = '';
-                // Cards grouped by prefix: an API source and a local source that share it are refreshed together (API first, local laid over it)
-                var groups = [], byPrefix = {};
-                sources.forEach(function(source, index) {
-                    var key = String(source.Prefix || '').trim().toLowerCase() || ('#' + index);
-                    if (!byPrefix[key]) { byPrefix[key] = { prefix: String(source.Prefix || '').trim(), items: [] }; groups.push(byPrefix[key]); }
-                    byPrefix[key].items.push({ source: source, index: index });
-                });
-                var rank = function(src) { return src.SourceType === 'People' ? 3 : (src.SourceType === 'Local' ? 1 : (src.SourceType === 'Dump' ? 2 : 0)); };
-                var cardHtml;   // defined below, used per group
-                var groupsHtml = [];
-                groups.forEach(function(g) {
-                    g.items.sort(function(a, b) { return rank(a.source) - rank(b.source) || a.index - b.index; });
-                    var kinds = [];
-                    g.items.forEach(function(it) { var k = it.source.SourceType === 'People' ? 'Personnes' : (it.source.SourceType === 'Local' ? 'Locale' : (it.source.SourceType === 'Dump' ? 'Dump' : 'API')); if (kinds.indexOf(k) < 0) { kinds.push(k); } });
-                    var enriches = g.items.some(function(it) { return it.source.SourceType !== 'People'; });
-                    var head = '';
-                    // A dump holds standalone episodes: no series or season to refresh
-                    var dumpOnly = g.items.every(function(it) { return it.source.SourceType === 'Dump'; });
-                    var allOff = g.items.every(function(it) { return it.source.Enabled === false; });
-                    var hasVideo = g.items.some(function(it) { return it.source.SourceType !== 'People' && it.source.ContentVideo !== false; });
-                    var hasAlbums = g.items.some(function(it) { return it.source.SourceType !== 'People' && it.source.SourceType !== 'Dump' && it.source.ContentAlbums; });
-                    if (enriches && g.prefix) {
-                        var pill = function(rf, label, aria, title) {
-                            return '<label class="cm-rf"' + (title ? ' title="' + title + '"' : '') + '><input type="checkbox" data-rf="' + rf + '" checked aria-label="' + aria + '" /><span>' + label + '</span></label>';
-                        };
-                        var lane = function(title, content) { return '<div class="cm-lane"><span class="cm-lane-title">' + title + '</span><div class="cm-lane-pills">' + content + '</div></div>'; };
-                        var lanes = '';
-                        if (dumpOnly) {
-                            lanes += lane('Fichiers', '<span class="cm-libpick-slot" data-libpick="' + escapeHtml(g.prefix) + '"></span>' + pill('episode', 'Épisodes', 'Actualiser les épisodes') + pill('movie', 'Films', 'Actualiser les films'));
-                        } else if (hasVideo) {
-                            lanes += lane('Séries et vidéos', pill('series', 'Séries', 'Actualiser les séries') + pill('season', 'Saisons', 'Actualiser les saisons') + pill('episode', 'Épisodes', 'Actualiser les épisodes'));
-                        }
-                        if (hasAlbums) { lanes += lane('Albums photo', pill('album', 'Albums', 'Actualiser les albums') + pill('photo', 'Photos et vidéos', 'Actualiser les photos et les vidéos')); }
-                        lanes += lane('Options', pill('images', 'Remplacer les images', 'Remplacer aussi les images', 'Décochez pour ne remplacer que les métadonnées'));
-                        head = '<div class="cm-group-head" data-group="' + escapeHtml(g.prefix) + '">'
-                            + '<span class="cm-tag">{' + escapeHtml(g.prefix) + '-…}</span><span class="cm-group-kinds">' + kinds.join(' + ') + '</span><span class="cm-group-sep"></span>'
-                            + '<button is="emby-button" type="button" class="raised" data-refresh="' + escapeHtml(g.prefix) + '"' + (allOff ? ' disabled' : '') + ' title="Actualise uniquement les éléments de la médiathèque qui portent ce préfixe (l\'API d\'abord, puis la source locale par-dessus), sans scanner la médiathèque"><span>Actualiser les éléments</span></button>'
-                            + '<div class="cm-lanes" role="group" aria-label="Ce que « Actualiser » reprend">' + lanes + '</div>'
-                            + '<span class="cm-group-status" data-refresh-status="' + escapeHtml(g.prefix) + '" role="status">' + (allOff ? 'Source désactivée : activez-la pour actualiser ses éléments.' : '') + '</span></div>';
-                    }
-                    groupsHtml.push({ head: head, items: g.items });
-                });
-                cardHtml = function(entry) {
-                    var html = '';
-                    var source = entry.source, index = entry.index;
-                    var on = source.Enabled !== false;
-                    var isLocal = source.SourceType === 'Local';
-                    var isPeople = source.SourceType === 'People';
-                    var isDump = source.SourceType === 'Dump';
-                    var dd = Object.assign({}, DUMP_DEFAULTS, source.Dump || {});
-                    var dots = isDump ? '<span class="cm-stats" data-dump-stats="' + escapeHtml(source.Prefix || '') + '">' + (dd.MatchWithoutTag ? 'Reconnaît aussi les fichiers sans tag' : 'Fichiers avec tag uniquement') + ' · cache ' + dd.CacheMinutes + ' min</span>' : isPeople ? '<span class="cm-stats">Fournit des personnes à l\'annuaire du casting</span>' : isLocal ? '<span class="cm-stats" data-local-stats="' + escapeHtml(source.LocalDataId || '') + '">Contenu saisi dans le plugin</span>' : [
-                        ['Vidéos', source.VideoEndpoint],
-                        ['Saisons', source.SourceEndpoint],
-                        ['Séries', source.SeriesEndpoint],
-                        ['Épisodes manquants', source.EpisodeListEndpoint]
-                    ].filter(function() { return source.ContentVideo !== false; }).concat(source.ContentAlbums ? [['Albums', source.AlbumEndpoint || '/albums/{id}']] : []).filter(function(d) { return d[1]; }).map(function(d) { return d[0]; }).join(' · ');
-                    if (!isDump && !isPeople && !isLocal) { dots = '<span class="cm-caps">' + (dots ? 'Fournit : ' + dots : 'Aucun endpoint renseigné') + '</span>'; }
-                    html += '<article class="cm-card' + (on ? '' : ' cm-off') + '">'
-                        + '<div class="cm-card-head"><div><h3>' + escapeHtml(source.Name || 'Sans nom') + '</h3>'
-                        + (isLocal ? '<span class="cm-url">Source locale</span>' : '<span class="cm-url" title="' + escapeHtml(source.BaseUrl || '') + '">' + escapeHtml(source.BaseUrl || 'URL non configurée') + '</span>') + '</div>'
-                        + (isLocal ? '<span class="cm-kind">Locale</span>' : (isPeople ? '<span class="cm-kind">Personnes</span>' : (isDump ? '<span class="cm-kind">Dump</span>' : '')))
-                        + '<span class="cm-tag">{' + escapeHtml(source.Prefix || '?') + '-…}</span></div>'
-                        + (isLocal ? '' : '<div class="cm-health" data-health-for="' + index + '">Pas encore appelée</div>')
-                        + '<div class="cm-dots">' + dots + '</div>'
-                        + '<div class="cm-card-foot">'
-                        + '<button is="emby-button" type="button" class="raised" onclick="editSource(' + index + ')"><span>Modifier</span></button>'
-                        + (isLocal ? '' : '<button type="button" class="cm-linkbtn" onclick="editSource(' + index + ', true)">Tester</button>')
-                        + (isDump ? '<a class="cm-linkbtn" href="#/configurationpage?name=CustomMetadataMissingEpisodes" data-open-coverage="' + escapeHtml(source.Prefix || '') + '">Couverture</a>' : '')
-                        + '<label class="cm-inline-switch"><span>' + (on ? 'Activée' : 'Désactivée') + '</span>'
-                        + '<input type="checkbox" class="cm-switch" data-toggle="' + index + '" aria-label="Source ' + escapeHtml(source.Name || '') + ' activée"' + (on ? ' checked' : '') + ' /></label>'
-                        + '</div></article>';
-                    return html;
-                };
-                groupsHtml.forEach(function(g) {
-                    var cards = g.items.map(cardHtml).join('');
-                    // One block per prefix: its refresh bar, then the cards of its sources
-                    html += g.head ? '<section class="cm-group"><div class="cm-group-in' + (g.items.length === 1 ? ' cm-solo' : '') + '">' + g.head + '<div class="cm-group-cards">' + cards + '</div></div></section>' : cards;
-                });
-                html += '<button type="button" class="cm-add" onclick="openAddSourceModal()"><strong>Ajouter une source</strong><span>Une API, ou une source locale à remplir</span></button>';
-                container.innerHTML = html;
+                var shown = groups;
+                if (folded) {
+                    var words = plainText(document.querySelector('#sourceSearch').value).split(/\s+/).filter(Boolean);
+                    if (srcFilter !== 'all' && !groups.some(SOURCE_FILTERS.filter(function(f) { return f[0] === srcFilter; })[0][2])) { srcFilter = 'all'; }
+                    var filter = SOURCE_FILTERS.filter(function(f) { return f[0] === srcFilter; })[0];
+                    document.querySelector('#sourceFilter').innerHTML = SOURCE_FILTERS.map(function(f) {
+                        var n = groups.filter(f[2]).length;
+                        return f[0] === 'all' || n ? '<button type="button" data-source-filter="' + f[0] + '" aria-pressed="' + (f[0] === srcFilter) + '">' + f[1] + ' <span class="cmn-count' + (f[0] === 'bad' ? ' cmn-warn' : '') + '">' + n + '</span></button>' : '';
+                    }).join('');
+                    shown = groups.filter(function(g) {
+                        var text = plainText([g.name, g.prefix].concat(g.items.map(function(it) { return KINDS[it.kind].label + ' ' + (it.source.Name || '') + ' ' + (it.kind === 'Local' ? '' : it.source.BaseUrl || ''); })).join(' '));
+                        return filter[2](g) && words.every(function(w) { return text.indexOf(w) >= 0; });
+                    });
+                }
+                container.innerHTML = shown.map(function(g) { return groupHtml(g, folded); }).join('')
+                    || '<div class="cm-empty" style="border: 0;">Aucune source ne correspond. Effacez la recherche ou revenez à « Toutes ».</div>';
                 loadLocalStats();
-                loadHealth();
                 loadDumpStats();
                 loadLibraryPickers();
                 restoreRefreshSay();
+            }
+
+            window.renderSourcesList = function() {
+                localStatsText = {};
+                drawSources();
+                loadHealth();
             };
 
-            // Ouvrir modal ajout
-            // Without argument: offers the source type. With 'api' or 'local': opens the editor for a new source of that type
+            document.querySelector('#sourceSearch').addEventListener('input', drawSources);
+            document.querySelector('#sourceFilter').addEventListener('click', function(e) {
+                var button = e.target.closest('[data-source-filter]');
+                if (!button) { return; }
+                srcFilter = button.getAttribute('data-source-filter');
+                drawSources();
+                var again = document.querySelector('#sourceFilter [data-source-filter="' + srcFilter + '"]');
+                if (again) { again.focus({ preventScroll: true }); }
+            });
+            document.querySelector('#sourcesList').addEventListener('click', function(e) {
+                var t = e.target.closest('[data-source-open],[data-source-add],[data-add-kind]');
+                if (!t) { return; }
+                var key = t.closest('[data-source-key]').getAttribute('data-source-key');
+                if (t.hasAttribute('data-add-kind')) {
+                    var g = sourceGroups(currentConfig.Sources).filter(function(x) { return x.key === key; })[0];
+                    srcAdding = null;
+                    openAddSourceForm(t.getAttribute('data-add-kind'), { Name: g.name, Prefix: g.prefix });
+                    return;
+                }
+                var attribute = t.hasAttribute('data-source-open') ? 'data-source-open' : 'data-source-add';
+                if (attribute === 'data-source-open') { srcOpen = srcOpen === key ? null : key; srcAdding = null; } else { srcAdding = srcAdding === key ? null : key; }
+                var top = t.getBoundingClientRect().top;
+                drawSources();
+                // the one that was open above has closed: what was clicked stays under the finger
+                var again = Array.prototype.filter.call(document.querySelectorAll('#sourcesList [' + attribute + ']'), function(b) { return b.getAttribute(attribute) === key; })[0];
+                if (again) { window.scrollBy(0, again.getBoundingClientRect().top - top); again.focus({ preventScroll: true }); }
+            });
+            document.querySelector('#sourcesList').addEventListener('change', function(e) {
+                var type = e.target.getAttribute('data-rf');
+                if (!type) { return; }
+                var prefix = e.target.closest('[data-group]').getAttribute('data-group');
+                refreshLeftOut[prefix] = refreshLeftOut[prefix] || {};
+                refreshLeftOut[prefix][type] = !e.target.checked;
+            });
+
+            // Without argument: opens (or closes) the « Nouvelle source » panel. With 'api', 'dump', 'local' or 'people': the editor of a first connector
             window.openAddSourceModal = function(type) {
                 var chooser = document.querySelector('#typeChooserWrap');
                 if (type !== 'api' && type !== 'local' && type !== 'people' && type !== 'dump') {
                     chooser.hidden = !chooser.hidden;
-                    if (!chooser.hidden) { chooser.scrollIntoView({ block: 'nearest' }); chooser.querySelector('.cm-choice').focus(); }
+                    if (!chooser.hidden) {
+                        document.querySelector('#typeChooser').innerHTML = kindChoices(KIND_ORDER, 'data-new-type');
+                        document.querySelector('#newSourceName').value = '';
+                        document.querySelector('#newSourcePrefix').value = '';
+                        newSourceHint();
+                        chooser.scrollIntoView({ block: 'nearest' });
+                        document.querySelector('#newSourceName').focus();
+                    }
                     return;
                 }
                 chooser.hidden = true;
-                openAddSourceForm(type);
+                openAddSourceForm(type, { Name: document.querySelector('#newSourceName').value.trim(), Prefix: document.querySelector('#newSourcePrefix').value.trim().replace(/^\{|[-}…]+$/g, '') });
             };
+            function newSourceHint() {
+                var prefix = document.querySelector('#newSourcePrefix').value.trim().toLowerCase();
+                var same = prefix && sourceGroups((currentConfig && currentConfig.Sources) || []).filter(function(g) { return g.key === prefix; })[0];
+                document.querySelector('#newSourceHint').textContent = same ? 'Ce préfixe est déjà celui de « ' + same.name + ' » : ce connecteur s\'y ajoutera.'
+                    : 'Les fichiers et dossiers dont le nom porte {' + (prefix || 'préfixe') + '-ID} lui appartiennent.';
+            }
+            document.querySelector('#newSourcePrefix').addEventListener('input', newSourceHint);
 
-            function openAddSourceForm(type) {
+            // known: { Name, Prefix } already given (panel « Nouvelle source ») or taken from the source that gets one more connector
+            function openAddSourceForm(type, known) {
                 clearInvalid();
                 editOriginalPrefix = '';
                 localDataId = type === 'local' ? randomHex(16) : '';
@@ -2125,6 +2358,8 @@
                 // A new dump starts with what a dump entry usually looks like (an empty mapping field is ignored)
                 fillDumpFields({});
                 if (type === 'dump') { applyDumpMappingDefaults(); }
+                document.querySelector('#srcName').value = (known && known.Name) || '';
+                document.querySelector('#srcPrefix').value = (known && known.Prefix) || '';
                 showEditor(-1);
             }
 
@@ -3106,10 +3341,10 @@
             }
 
             // ---- Settings changed and not saved ----
-            var SETTINGS_PANES = '#paneSettings, #paneLegacy';
-            var settingsSaved = null;
+            var settingsSaved = null, settingsSaidTimer = null;
+            function settingsFields() { return Array.prototype.slice.call(document.querySelectorAll('#paneSettings input[id], #paneSettings select[id]')); }
             function settingsState() {
-                return JSON.stringify(Array.prototype.map.call(document.querySelectorAll('#paneSettings input[id], #paneSettings select[id], #paneLegacy input[id]'), function(field) {
+                return JSON.stringify(settingsFields().map(function(field) {
                     if (field.type === 'file' || field.id === 'chkBackupVideos') { return null; }
                     return field.type === 'checkbox' ? field.checked : field.value;
                 }));
@@ -3117,13 +3352,85 @@
             function settingsDirty() { return settingsSaved !== null && settingsState() !== settingsSaved; }
             function showSettingsDirty() {
                 var changed = settingsDirty();
+                if (changed) { qs('#settingsSaveBar').classList.remove('cm-saved'); }
                 qs('#settingsSaveBar').classList.toggle('cm-dirty', changed);
                 qs('#settingsDirtyText').textContent = changed ? 'Modifications non enregistrées' : '';
+                showSettingsState();
             }
-            function settingsAreSaved() { settingsSaved = settingsState(); showSettingsDirty(); }
+            // said: the user has just saved, the bar says so for a moment and goes away
+            function settingsAreSaved(said) {
+                settingsSaved = settingsState();
+                showSettingsDirty();
+                clearTimeout(settingsSaidTimer);
+                qs('#settingsSaveBar').classList.toggle('cm-saved', !!said);
+                if (!said) { return; }
+                qs('#settingsDirtyText').textContent = 'Réglages enregistrés';
+                settingsSaidTimer = setTimeout(function() {
+                    if (settingsDirty()) { return; }
+                    qs('#settingsSaveBar').classList.remove('cm-saved');
+                    qs('#settingsDirtyText').textContent = '';
+                }, 4000);
+            }
             ['input', 'change'].forEach(function(name) {
-                qs('#CustomMetadataConfigForm').addEventListener(name, function(e) { if (e.target.closest(SETTINGS_PANES)) { showSettingsDirty(); } });
+                qs('#paneSettings').addEventListener(name, showSettingsDirty);
             });
+            qs('#btnUndoSettings').addEventListener('click', function() {
+                var values = JSON.parse(settingsSaved || '[]');
+                settingsFields().forEach(function(field, i) {
+                    if (values[i] === null || values[i] === undefined) { return; }
+                    if (field.type === 'checkbox') { field.checked = values[i]; } else { field.value = values[i]; }
+                });
+                showNotifyFields();
+                showSettingsDirty();
+            });
+
+            // ---- Settings: one section at a time ----
+            function showSettingsSection(key) {
+                Array.prototype.forEach.call(document.querySelectorAll('#paneSettings [data-set-section]'), function(section) { section.hidden = section.getAttribute('data-set-section') !== key; });
+                Array.prototype.forEach.call(document.querySelectorAll('#paneSettings [data-set-go]'), function(item) {
+                    if (item.getAttribute('data-set-go') === key) { item.setAttribute('aria-current', 'page'); } else { item.removeAttribute('aria-current'); }
+                });
+            }
+            qs('#paneSettings').addEventListener('click', function(e) {
+                var item = e.target.closest('[data-set-go]');
+                if (item) {
+                    showSettingsSection(item.getAttribute('data-set-go'));
+                    qs('#settingsLayout').classList.add('cm-set-open');
+                    if (item.getBoundingClientRect().height === 0) { qs('[data-set-back]').focus({ preventScroll: true }); }   // phone: the menu has just gone
+                    return;
+                }
+                if (e.target.closest('[data-set-back]')) {
+                    qs('#settingsLayout').classList.remove('cm-set-open');
+                    qs('#paneSettings [aria-current]').focus({ preventScroll: true });
+                }
+            });
+            // The state of each section in the menu, and the settings that wait for another one
+            function showSettingsState() {
+                var on = function(id) { return qs('#' + id).checked; };
+                var say = {
+                    meta: ['chkEnableMetadata', 'chkEnableImages', 'chkEnableCasting'].filter(on).length + ' sur 3',
+                    missing: on('chkCreateVirtualEpisodes') ? 'activé' : 'désactivé',
+                    theme: on('chkEnableThemeScript') ? 'activé' : 'désactivé',
+                    notify: { '': 'aucune', discord: 'Discord', ntfy: 'ntfy', json: 'JSON' }[qs('#selNotificationType').value] || '',
+                    cache: on('chkEnableCache') ? (qs('#txtCacheTTL').value || 24) + ' h' : 'désactivé',
+                    legacy: 'films'
+                };
+                Object.keys(say).forEach(function(key) { qs('[data-set-state="' + key + '"]').textContent = say[key]; });
+                Array.prototype.forEach.call(document.querySelectorAll('#paneSettings [data-needs]'), function(row) {
+                    var idle = !row.getAttribute('data-needs').split(' ').every(on);
+                    row.classList.toggle('cm-idle', idle);
+                    Array.prototype.forEach.call(row.querySelectorAll('input'), function(input) { input.disabled = idle; });
+                });
+            }
+            showSettingsSection('meta');
+            // A value refused by the browser in a section that is not shown would block the save without a word
+            qs('#paneSettings').addEventListener('invalid', function(e) {
+                showSettingsSection(e.target.closest('[data-set-section]').getAttribute('data-set-section'));
+                qs('#settingsLayout').classList.add('cm-set-open');
+            }, true);
+            // Enter in the search or in a new source's name must not save the settings
+            qs('#paneSources').addEventListener('keydown', function(e) { if (e.key === 'Enter' && e.target.matches('input:not([type="checkbox"])')) { e.preventDefault(); } });
+
             // A link of the page or of Jellyfin's menu: asks first, then follows it. One listener for the life of the web client,
             // whatever the number of visits: it only looks at the page now shown.
             if (window.cmLeaveGuard) { document.removeEventListener('click', window.cmLeaveGuard, true); }
@@ -3156,17 +3463,18 @@
             }
             function loadHealth() {
                 ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Sources/Health')).then(function(list) {
+                    if (JSON.stringify(list || []) === JSON.stringify(healthList)) { return; }
+                    healthList = list || [];
+                    // Folded, the state is also what the lines and the filter show; open, only the texts change
+                    if (document.querySelector('#sourcesList').classList.contains('cm-folded')) { drawSources(); return; }
                     Array.prototype.forEach.call(document.querySelectorAll('#sourcesList [data-health-for]'), function(line) {
-                        var source = ((currentConfig && currentConfig.Sources) || [])[parseInt(line.getAttribute('data-health-for'), 10)] || {};
-                        var h = (list || []).filter(function(e) { return e.Prefix === source.Prefix && e.SourceType === source.SourceType && e.BaseUrl === source.BaseUrl; })[0];
-                        if (!h) { return; }
-                        var ms = h.LastDurationMs >= 1000 ? (h.LastDurationMs / 1000).toFixed(1).replace('.', ',') + ' s' : h.LastDurationMs + ' ms';
-                        var good = h.LastSuccess ? 'dernière réponse ' + healthAgo(h.LastSuccess) : 'n\'a encore jamais répondu';
-                        line.setAttribute('data-health', !h.FailuresInARow ? 'ok' : (h.FailuresInARow < 5 ? 'warn' : 'down'));
-                        line.textContent = !h.FailuresInARow ? 'Répond en ' + ms + ' · ' + good
-                            : (h.FailuresInARow === 1 ? 'Dernier appel en échec' : h.FailuresInARow + ' appels en échec de suite') + ' (' + (h.LastError || 'erreur inconnue') + ') · ' + good;
+                        var index = parseInt(line.getAttribute('data-health-for'), 10), source = ((currentConfig && currentConfig.Sources) || [])[index];
+                        if (!source) { return; }
+                        var h = healthOf({ source: source, index: index, kind: kindOf(source) });
+                        line.setAttribute('data-health', h.state);
+                        line.textContent = h.text;
                     });
-                }, function() { /* the cards work without it */ });
+                }, function() { /* the list works without it */ });
             }
 
             // ---- Notifications ----
@@ -3244,7 +3552,7 @@
                     return loadConfig().then(function() {
                         showTab('settings');
                         qs('#btnUndoRestore').hidden = !undoRestoreId;
-                        say('#backupSay', undoing ? 'L\'état d\'avant la restauration est revenu.' : 'Sauvegarde restaurée. Pour la reporter dans la médiathèque, utilisez « Actualiser les éléments » sur vos sources.', 'ok');
+                        say('#backupSay', undoing ? 'L\'état d\'avant la restauration est revenu.' : 'Sauvegarde restaurée. Pour la reporter dans la médiathèque, utilisez « Actualiser » sur vos sources.', 'ok');
                     });
                 }).catch(function(err) { say('#backupSay', err.message, 'bad'); });
             }
@@ -3257,6 +3565,7 @@
                 Array.prototype.forEach.call(document.querySelectorAll('#CustomMetadataConfigPage [data-tabpane]'), function(pane) {
                     pane.hidden = pane.getAttribute('data-tabpane') !== name;
                 });
+                qs('#btnAddSource').hidden = name !== 'sources';
             }
 
             // The sections of an API source's two contents: one menu entry per content, its sections as sub-tabs above the form
@@ -3274,7 +3583,7 @@
                 Array.prototype.forEach.call(document.querySelectorAll('#CustomMetadataConfigPage .cm-pane'), function(pane) {
                     pane.hidden = pane.getAttribute('data-section') !== paneName;
                 });
-                Array.prototype.forEach.call(document.querySelectorAll('#CustomMetadataConfigPage .cm-nav-item'), function(item) {
+                Array.prototype.forEach.call(document.querySelectorAll('#editorView .cm-nav-item'), function(item) {
                     var go = item.getAttribute('data-go');
                     if (go === name || (content && go === 'group-' + content)) { item.setAttribute('aria-current', 'page'); } else { item.removeAttribute('aria-current'); }
                 });
@@ -3369,6 +3678,8 @@
             // Opens the editor (the fields were already filled by openAddSourceModal / editSource)
             window.showEditor = function(index, focusTest) {
                 var isNew = !(index >= 0);
+                // back on the list, this source is the one that is open
+                srcOpen = groupKey({ Prefix: qs('#srcPrefix').value }, index);
                 qs('#listView').hidden = true;
                 qs('#editorView').hidden = false;
                 qs('#dangerZone').hidden = isNew;
@@ -3467,7 +3778,6 @@
                 if (go) { showSection(go.getAttribute('data-go')); qs('#editorView').scrollIntoView({ block: 'start' }); return; }
             });
             qs('#btnBackToList').addEventListener('click', function() { closeEditor(false); });
-            qs('#btnBackToSources').addEventListener('click', function() { closeEditor(false); });
             qs('#btnCancelEdit').addEventListener('click', function() { closeEditor(false); });
             qs('#btnDeleteSource').addEventListener('click', function() {
                 var index = parseInt(qs('#editIndex').value, 10);
@@ -3911,14 +4221,15 @@
             function loadLocalStats() {
                 Array.prototype.forEach.call(document.querySelectorAll('#sourcesList [data-local-stats]'), function(span) {
                     var id = span.getAttribute('data-local-stats');
-                    if (!id) { return; }
+                    if (!id || localStatsText[id]) { return; }
                     ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Local/' + id)).then(function(content) {
                         var n = countLocal(content);
                         var parts = [];
                         if (n.episodes + n.seasons + n.series > 0) { parts.push(plural(n.series, 'série', 'séries') + ' · ' + plural(n.seasons, 'saison', 'saisons') + ' · ' + plural(n.episodes, 'épisode', 'épisodes')); }
                         if (n.albums > 0) { parts.push(plural(n.albums, 'album', 'albums')); }
-                        span.textContent = parts.length ? parts.join(' · ') : 'Aucun contenu pour le moment';
-                    });
+                        localStatsText[id] = parts.length ? parts.join(' · ') : 'Aucun contenu pour le moment';
+                        span.textContent = localStatsText[id];
+                    }, function() { /* the card keeps its general sentence */ });
                 });
             }
 

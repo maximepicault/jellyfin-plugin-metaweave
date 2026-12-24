@@ -117,14 +117,14 @@ try {
   await evalJs(`(function(){var n=document.querySelector('${C} #srcName'); n.value=''; n.dispatchEvent(new Event('input',{bubbles:true})); return true;})()`);
   await click(`${C} .cm-subitem[data-go=series]`); await wait(300);
   await click(`${C} #btnSaveQuit`); await wait(700);
-  console.log('✅ validation: section shown =', await evalJs(`document.querySelector('${C} .cm-nav-item[aria-current]').getAttribute('data-go')`),
+  console.log('✅ validation: section shown =', await evalJs(`document.querySelector('${C} #editorView .cm-nav-item[aria-current]').getAttribute('data-go')`),
     '(expected: general) | state:', await evalJs(`document.querySelector('${C} #dirtyState').textContent`));
   await shot('12-editor-validation-1440');
 
   // Settings and legacy configuration
   await size(1440, 1000); await openConfig();
   await click(`${C} [data-tab=settings]`); await wait(500); await shot('13-config-settings-1440');
-  await click(`${C} [data-tab=legacy]`); await wait(500); await shot('14-config-legacy-1440');
+  await click(`${C} [data-set-go=legacy]`); await wait(500); await shot('14-config-legacy-1440');
 
   // 1920: editor in 3 columns
   await size(1920, 1100); await openConfig(); await editFirstSource(); await click(`${C} [data-go=group-video]`); await wait(300); await click(`${C} .cm-subitem[data-go=episodes]`); await wait(500);

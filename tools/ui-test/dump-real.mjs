@@ -464,7 +464,7 @@ try {
     check('save: dump settings stored (cache 45, mapping kept, endpoints forced)', saved?.SourceType === 'Dump' && saved.Dump?.CacheMinutes === 45 && saved.Dump?.GroupPath === 'brand' && saved.VideoFieldMappings?.Studio === 'brand' && saved.VideoEndpoint === '/items/{id}' && saved.EpisodeListEndpoint === '', JSON.stringify(saved)?.slice(0, 400));
 
     // new dump through the type chooser
-    await page.click(`${C} #sourcesList .cm-add`);
+    await page.click(`${C} #btnAddSource`);
     await page.waitForSelector(`${C} #typeChooser [data-new-type="dump"]`, { state: 'visible' });
     await page.click(`${C} #typeChooser [data-new-type="dump"]`);
     await page.waitForSelector(`${C} #editorView`, { state: 'visible' });
