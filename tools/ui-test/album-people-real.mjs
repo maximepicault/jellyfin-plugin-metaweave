@@ -185,6 +185,48 @@ try {
     await relink(base, 'al-b');
     await expect('source back: the same people', 'phare.jpg', 'Ana,Bo,Cy');
 
+    // ---- album-cast.json: put back by a restore, or damaged -----------------------------------------------------------
+    const castFile = path.join(path.dirname(media), 'config/plugins/Jellyfin.Plugin.CustomMetadata/album-cast.json');
+    const recorded = end => (JSON.parse(fs.readFileSync(castFile, 'utf8'))[at(end).Id]?.Members || []).map(m => m.Name.replace(' Test', '')).sort().join();
+    const backup = Buffer.from(await (await fetch(`${url}/CustomMetadata/Backup`, { headers: H })).arrayBuffer());
+    await relink(cascading('al-b', 'pzed01'), 'al-b');
+    await expect('after the backup, one more person', 'phare.jpg', 'Ana,Bo,Cy,Zed');
+    const received = await (await fetch(`${url}/CustomMetadata/Backup/Check`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/zip' }, body: backup })).json();
+    const undo = await api('POST', `/CustomMetadata/Backup/Restore?id=${received.Id}`);
+    await expect('restore: the people of the backup are back at once', 'phare.jpg', 'Ana,Bo,Cy');
+    await relink(cascading('lt-soir', 'pqi001', 'pzed01'), 'lt-soir');
+    check('restore: linking someone elsewhere does not write the former people over it', recorded('phare.jpg') === 'Ana,Bo,Cy' && recorded(NIGHT).includes('Zed'), [recorded('phare.jpg'), recorded(NIGHT)]);
+    await relink(base, 'lt-soir');
+    await relink(base, 'al-b');
+    check('restore: someone linked after the backup leaves the video\'s cast at the next update', (await native('clip.mp4')) === 'Ana,Bo,Dee', await native('clip.mp4'));
+    fs.rmSync(path.join(path.dirname(castFile), 'backups', undo.Id + '.zip'), { force: true });
+
+    const whole = fs.readFileSync(castFile);
+    fs.writeFileSync(castFile, whole.subarray(0, 60));
+    await relink(cascading('al-b', 'pzed01'), 'al-b');
+    check('damaged file: nothing is saved over it', fs.readFileSync(castFile).equals(whole.subarray(0, 60)), fs.readFileSync(castFile, 'utf8').slice(0, 80));
+    check('damaged file: the video\'s cast is left as it is', (await native('clip.mp4')) === 'Ana,Bo,Dee', await native('clip.mp4'));
+    let refusal = null; try { await api('GET', '/CustomMetadata/People/Albums'); } catch (e) { refusal = e; }
+    check('damaged file: the People screen is told so, not that nobody is linked', refusal?.status === 409 && /album-cast\.json est illisible/.test(refusal.message), refusal?.message);
+    fs.mkdirSync(out, { recursive: true });
+    const early = await chromium.launch({ channel: 'chrome' });
+    try {
+        const page = await early.newPage({ viewport: { width: 1440, height: 900 } });
+        await page.goto(url + '/web/');
+        await page.fill('#txtManualName', 'admin'); await page.fill('#txtManualPassword', 'admin'); await page.keyboard.press('Enter');
+        await page.waitForTimeout(4000);
+        await page.goto(url + '/web/#/configurationpage?name=CustomMetadataPeople');
+        await page.getByRole('tab', { name: /Distribution/ }).click();
+        await page.locator('.page:not(.hide)').getByRole('button', { name: /^Photos/ }).or(page.locator('.page:not(.hide)').getByRole('tab', { name: /^Photos/ })).first().click();
+        const said = await page.waitForSelector('.page:not(.hide) #ppPhotos [role="alert"]', { timeout: 15000 }).then(e => e.innerText(), () => '');
+        check('damaged file: the page says why and what to do', /album-cast\.json est illisible/.test(said) && /Restaurez une sauvegarde/.test(said), said);
+        await page.screenshot({ path: `${out}/Q0-damaged-1440.png` });
+    } finally { await early.close(); }
+    fs.writeFileSync(castFile, whole);
+    await relink(base, 'al-b');
+    await expect('damaged file: put back, the same people', 'phare.jpg', 'Ana,Bo,Cy');
+    await expect('damaged file: put back, the album too', SEA, 'Ana,Bo');
+
     // ---- screens ---------------------------------------------------------------------------------------------------
     fs.mkdirSync(out, { recursive: true });
     const browser = await chromium.launch({ channel: 'chrome' });

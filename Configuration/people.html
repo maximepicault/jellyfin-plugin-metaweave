@@ -1756,6 +1756,7 @@
             // ---- Photos: albums of the photo libraries, then their photos and videos ----
             var photoAlbums = null;   // every album (the whole tree), read when « Photos » is first shown
             var albumsState = '';     // '', 'loading' or 'error'
+            var albumsReason = '';    // what to say with 'error'
             var albumById = {};
             var albumChildren = {};   // Id of an album ('' = the top) -> the albums directly below
             var phAlbum = null;       // Id of the open album, null = the top
@@ -1813,10 +1814,13 @@
                     if (phAlbum && !albumById[phAlbum]) { phAlbum = null; }
                     if (phAlbum) { loadFiles(false); }
                     if (castKind === 'photos') { renderPhotos(); } else if (castKind === 'ids' && !qs('#ppEpDetail').contains(document.activeElement)) { renderEpDetail(); }
-                }, function() {
-                    if (load !== phLoad) { return; }
-                    albumsState = 'error';
-                    renderPhotos();
+                }, function(err) {
+                    reasonOf(err, 'Les albums n\'ont pas pu être lus.').then(function(reason) {
+                        if (load !== phLoad) { return; }
+                        albumsState = 'error';
+                        albumsReason = reason;
+                        renderPhotos();
+                    });
                 });
             }
 
@@ -1980,7 +1984,7 @@
             function renderPhotos() {
                 var box = qs('#ppPhotos');
                 if (castKind !== 'photos') { return; }
-                if (albumsState === 'error') { box.innerHTML = '<div class="pp-empty" role="alert">Les albums n\'ont pas pu être lus.<br><button type="button" class="pp-linkbtn" data-ph-retry="1">Réessayer</button></div>'; renderDock(); return; }
+                if (albumsState === 'error') { box.innerHTML = '<div class="pp-empty" role="alert">' + escapeHtml(albumsReason) + '<br><button type="button" class="pp-linkbtn" data-ph-retry="1">Réessayer</button></div>'; renderDock(); return; }
                 if (!castLoaded || !photoAlbums) { box.innerHTML = '<div class="pp-empty" role="status">Lecture de la médiathèque…</div>'; renderDock(); return; }
                 if (!photoAlbums.length) { box.innerHTML = '<div class="pp-empty">Aucun album photo. Créez dans Jellyfin une médiathèque « Vidéos et photos personnelles » avec les photos activées, puis analysez-la.</div>'; renderDock(); return; }
                 var focused = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute('data-ph-focus') : null;

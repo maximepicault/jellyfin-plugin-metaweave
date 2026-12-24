@@ -5,7 +5,7 @@ REST: `Api/MaintenanceController` (administrators only). Pages: `config.html` (R
 **Backup (`BackupService`, log `🗄️ [BACKUP]`).**
 - `GET CustomMetadata/Backup?videos=` returns a zip: `backup.json` (manifest), `configuration.xml`, `data/…`. The data set is the `Files` and `Folders` lists: **a new store of typed data must be added there.**
 - Left out on purpose: caches, built clips, and what only describes this server's library or files (reports, `cuts.json`, `cast-backdrops.json`, `cast-inherited.json`).
-- Restore has two steps: `POST Backup/Check` (body = the file) validates every entry and describes it, `POST Backup/Restore?id=` applies it. The replaced state is saved first in `DataFolderPath/backups/before-restore-*.zip` (five kept) and is restored through the same route.
+- Restore has two steps: `POST Backup/Check` (body = the file) validates every entry and describes it, `POST Backup/Restore?id=` applies it. The replaced state is saved first in `DataFolderPath/backups/before-restore-*.zip` (five kept) and is restored through the same route. A store that keeps its file in memory must notice the new one: compare the file's date (most do), or a `Forget()` called by `RestoreAsync` (`IntroStore`, `TermImageStore`). Otherwise its next save writes the former data over the restored ones.
 - A store that caches without looking at the file's date needs a `Forget()` called there (`IntroStore`, `TermImageStore`).
 - Refused while an analysis or a refresh runs. The file and the copies hold the API keys.
 

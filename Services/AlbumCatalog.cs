@@ -96,6 +96,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             _store = store;
         }
 
+        /// <summary>album-cast.json cannot be read: who the sources link to the albums is unknown, not nobody</summary>
+        public bool IsUnreadable => _store.IsUnreadable;
+
         /// <summary>
         /// The keys under which the People screen may have linked this album or file: the tag of its own name (else the "custom"
         /// id typed in Jellyfin) first, then the key of an element without identifier.

@@ -70,7 +70,7 @@
 | `MissingEpisodeService` | library, providers manager, API client, stores, `VideoDownloadService`, `DumpCoverageService` | task, MissingEpisodes/Diagnostic controllers, `CustomEpisodeProvider` (static `TryGetAssignedNumber`) |
 | `ChapterService` (hosted) | `IChapterManager` | fed by `CustomEpisodeProvider` through static `ChapterService.Remember` |
 | `DumpCoverageCache` (hosted), `DumpCoverageService` | library, `DumpStore` | Dump controller, `MissingEpisodeService` (dump seasons) |
-| `BackupService` | people / intro / term image stores, metadata cache, `SourceRefreshService` | Maintenance controller (`maintenance.md`) |
+| `BackupService` | people / intro / term image / album cast stores, metadata cache, `SourceRefreshService` | Maintenance controller (`maintenance.md`) |
 | `QualityService` | library, Jellyfin's database context (read only) | Maintenance controller |
 | `AutoRefreshService` | `SourceRefreshService` | `AutoRefreshTask` |
 | `WatchHistoryService` | `LibraryIndexService` | `WatchHistoryTask`, `DiscoverController`, `WatchHistoryUserDeleted` |

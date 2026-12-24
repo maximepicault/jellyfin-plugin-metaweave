@@ -54,15 +54,17 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly PeopleStore _people;
         private readonly IntroStore _intros;
         private readonly TermImageStore _termImages;
+        private readonly AlbumCastStore _albumCast;
         private readonly MetadataCacheService _cache;
         private readonly SourceRefreshService _refresh;
         private readonly ILogger<BackupService> _logger;
 
-        public BackupService(PeopleStore people, IntroStore intros, TermImageStore termImages, MetadataCacheService cache, SourceRefreshService refresh, ILogger<BackupService> logger)
+        public BackupService(PeopleStore people, IntroStore intros, TermImageStore termImages, AlbumCastStore albumCast, MetadataCacheService cache, SourceRefreshService refresh, ILogger<BackupService> logger)
         {
             _people = people;
             _intros = intros;
             _termImages = termImages;
+            _albumCast = albumCast;
             _cache = cache;
             _refresh = refresh;
             _logger = logger;
@@ -279,6 +281,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     await CreateAsync(true, safetyId, cancellationToken);
 
                     // From here on, no cancellation: a half-restored state is worse than a late answer
+                    var written = _albumCast.Written();
                     var restored = content.Data.Select(d => d.File).ToHashSet(StringComparer.Ordinal);
                     foreach (var (file, entry) in content.Data)
                     {
@@ -300,6 +303,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                         TryDelete(Path.Combine(Root(), extra));
                     }
 
+                    _albumCast.KeepWritten(written);
                     Plugin.Instance.UpdateConfiguration(content.Configuration);
                     _logger.LogInformation("🗄️ [BACKUP] ✅ Restored the backup of {Date:u}: {Files} file(s), {Sources} source(s). Previous state kept as {Safety}",
                         content.Manifest.CreatedAt, content.Data.Count, content.Manifest.Sources, safetyId);

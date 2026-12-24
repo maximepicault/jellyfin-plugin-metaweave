@@ -263,6 +263,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             try
             {
+                if (_store.IsUnreadable)
+                {
+                    // Without what is known, the people already written into a video would pass for someone else's for good
+                    _logger.LogWarning("👥 [ALBUM CAST] ⚠️ album-cast.json cannot be read: the people of '{Name}' are left as they are", item.Name);
+                    return;
+                }
+
                 var known = _store.Get(item.Id);
                 // Nothing tagged on the way down to the item, nothing recorded and no link from the People screen: not ours
                 if (known == null && !item.Path.Contains('{') && CustomId.Get(item.ProviderIds) == null && !LinkedByScreen(item))

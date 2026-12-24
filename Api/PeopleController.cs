@@ -391,7 +391,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         /// <summary>Every album of the photo libraries, with who the sources link to each</summary>
         [HttpGet("Albums")]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public ActionResult<System.Collections.Generic.List<CastCatalogAlbum>> GetAlbums() => Ok(_albums.Albums());
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public ActionResult<System.Collections.Generic.List<CastCatalogAlbum>> GetAlbums()
+            => _albums.IsUnreadable
+                ? StatusCode(StatusCodes.Status409Conflict, "Le fichier album-cast.json est illisible, rien n'est enregistré par-dessus. Restaurez une sauvegarde"
+                    + " (« Sources et réglages », « Réglages »), ou supprimez-le du dossier du plugin puis actualisez vos sources d'albums : il sera refait.")
+                : Ok(_albums.Albums());
 
         /// <summary>The photos and videos directly in one album, a page at a time</summary>
         [HttpGet("Albums/{albumId}/Files")]

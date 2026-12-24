@@ -33,6 +33,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly ILogger _logger;
         private readonly object _lock = new object();
         private Dictionary<string, AlbumCastRecord> _records;
+        private DateTime? _stamp;   // of the file _records comes from (null: there was none)
+        private bool _unreadable;
 
         public AlbumCastStore(ILogger logger)
         {
@@ -42,24 +44,47 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private static string FilePath()
             => Path.Combine(Plugin.Instance?.DataFolderPath ?? Path.Combine(Path.GetTempPath(), "CustomMetadata"), "album-cast.json");
 
+        /// <summary>
+        /// album-cast.json is there but cannot be read: see PeopleStore.IsUnreadable. Get and All then answer nothing, so that
+        /// Jellyfin goes on, and Set writes nothing over it.
+        /// </summary>
+        public bool IsUnreadable
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    Records();
+                    return _unreadable;
+                }
+            }
+        }
+
+        // Read again as soon as the file is another one: a restore, or a repair by hand, puts one in its place
         private Dictionary<string, AlbumCastRecord> Records()
         {
-            if (_records != null)
+            var path = FilePath();
+            DateTime? stamp = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+            if (_records != null && _stamp == stamp)
             {
                 return _records;
             }
 
+            _unreadable = false;
+            _stamp = stamp;
             try
             {
-                var path = FilePath();
-                _records = File.Exists(path) ? JsonSerializer.Deserialize<Dictionary<string, AlbumCastRecord>>(File.ReadAllText(path)) : null;
+                _records = stamp == null ? null : JsonSerializer.Deserialize<Dictionary<string, AlbumCastRecord>>(File.ReadAllText(path));
+                return _records ??= new Dictionary<string, AlbumCastRecord>();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "👥 [ALBUM CAST] ❌ Cannot read {Path}", FilePath());
+                _unreadable = true;
+                _logger.LogError(ex, "👥 [ALBUM CAST] ❌ Cannot read {Path}: the people of albums and photos are neither shown nor changed", path);
+                // A damaged file stays so until it is replaced; anything else (rights, disk) may pass: tried again next time
+                _records = ex is JsonException ? new Dictionary<string, AlbumCastRecord>() : null;
+                return _records ?? new Dictionary<string, AlbumCastRecord>();
             }
-
-            return _records ??= new Dictionary<string, AlbumCastRecord>();
         }
 
         public AlbumCastRecord Get(Guid itemId)
@@ -78,13 +103,21 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
         }
 
-        /// <summary>Replaces the links of an item; an empty record removes it. Writes the file only when something changed.</summary>
+        /// <summary>
+        /// Replaces the links of an item; an empty record removes it. Writes the file only when something changed, and never over
+        /// one that cannot be read.
+        /// </summary>
         public void Set(Guid itemId, AlbumCastRecord record)
         {
             var key = itemId.ToString("N");
             lock (_lock)
             {
                 var records = Records();
+                if (_unreadable)
+                {
+                    return;
+                }
+
                 var empty = record == null || (record.Members.Count == 0 && record.Written.Count == 0 && (record.TakenOff?.Count ?? 0) == 0);
                 if (records.TryGetValue(key, out var known) ? !empty && JsonSerializer.Serialize(known) == JsonSerializer.Serialize(record) : empty)
                 {
@@ -100,12 +133,68 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     records[key] = record;
                 }
 
-                var path = FilePath();
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                var tmp = path + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(records));
-                File.Move(tmp, path, true);
+                Save(records);
             }
+        }
+
+        /// <summary>By item, the people the plugin wrote into Jellyfin's own cast: see KeepWritten</summary>
+        public Dictionary<string, List<string>> Written()
+        {
+            lock (_lock)
+            {
+                return Records().ToDictionary(p => p.Key, p => p.Value.Written ?? new List<string>());
+            }
+        }
+
+        /// <summary>
+        /// After a restore: what was written into Jellyfin's cast is a fact of this server, that the backup does not know. Without
+        /// it, the people linked since the backup would pass for typed by hand, and stay on their video for good.
+        /// </summary>
+        public void KeepWritten(Dictionary<string, List<string>> written)
+        {
+            lock (_lock)
+            {
+                var records = Records();
+                if (_unreadable)
+                {
+                    return;
+                }
+
+                var changed = false;
+                foreach (var (key, names) in written)
+                {
+                    if (!records.TryGetValue(key, out var record))
+                    {
+                        if (names.Count == 0)
+                        {
+                            continue;
+                        }
+
+                        records[key] = record = new AlbumCastRecord();
+                    }
+
+                    if (!names.SequenceEqual(record.Written ?? new List<string>()))
+                    {
+                        record.Written = names;
+                        changed = true;
+                    }
+                }
+
+                if (changed)
+                {
+                    Save(records);
+                }
+            }
+        }
+
+        private void Save(Dictionary<string, AlbumCastRecord> records)
+        {
+            var path = FilePath();
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var tmp = path + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(records));
+            File.Move(tmp, path, true);
+            _stamp = File.GetLastWriteTimeUtc(path);
         }
     }
 }
