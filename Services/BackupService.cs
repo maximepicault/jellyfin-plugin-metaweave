@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -70,6 +71,34 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private static string Root() => Plugin.Instance?.DataFolderPath ?? throw new InvalidOperationException("The plugin has no data folder");
 
         private static string BackupsFolder() => Path.Combine(Root(), "backups");
+
+        private static string LastDownloadPath() => Path.Combine(Root(), "last-backup.txt");
+
+        /// <summary>When a backup file was last handed to the administrator (null: never)</summary>
+        public static DateTime? LastDownload()
+        {
+            try
+            {
+                return File.Exists(LastDownloadPath()) && DateTime.TryParse(File.ReadAllText(LastDownloadPath()), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at : null;
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>The page « À faire » tells the age of the last backup: only a date, a failure to write it must not lose the backup</summary>
+        public void NoteDownload()
+        {
+            try
+            {
+                File.WriteAllText(LastDownloadPath(), DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                _logger.LogWarning("🗄️ [BACKUP] ⚠️ The date of the backup could not be kept: {Message}", ex.Message);
+            }
+        }
 
         /// <summary>Leftovers of the stores (temporary, set aside or deleted content) are not part of the data</summary>
         private static bool IsLeftover(string relative)

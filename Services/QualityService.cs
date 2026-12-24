@@ -61,6 +61,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             _logger = logger;
         }
 
+        /// <summary>The library was read at least once since the server started</summary>
+        public bool Read => _last != null;
+
         public QualityPage Get(string gap, int start, int limit, bool refresh)
         {
             var last = _last;

@@ -29,9 +29,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         private readonly TaxonomyStore _taxonomy;
         private readonly VideoDownloadService _downloads;
         private readonly IntroStore _intros;
+        private readonly TodoService _todo;
 
-        public DiagnosticController(DiagnosticService diagnostic, MissingEpisodeService missing, PeopleStore people, ILibraryManager library, TaxonomyStore taxonomy, VideoDownloadService downloads, IntroStore intros)
+        public DiagnosticController(DiagnosticService diagnostic, MissingEpisodeService missing, PeopleStore people, ILibraryManager library, TaxonomyStore taxonomy, VideoDownloadService downloads, IntroStore intros, TodoService todo)
         {
+            _todo = todo;
             _intros = intros;
             _downloads = downloads;
             _library = library;
@@ -70,6 +72,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         [ProducesResponseType(StatusCodes.Status200OK)]
         public ActionResult<DiagnosticList> Scan() => Ok(_diagnostic.Scan());
 
+        /// <summary>What waits for the administrator, the most serious first. No call to a source; {refresh} reads the library again.</summary>
+        [HttpGet("Todo")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public ActionResult<TodoReport> Todo([FromQuery] bool refresh = false) => Ok(_todo.Get(refresh));
+
         /// <summary>Counters of the tab bar: cheap, read from what is already in memory or on disk</summary>
         [HttpGet("Status")]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -77,8 +84,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         {
             var report = _missing.GetLastReport();
             var seasons = report?.Seasons;
+            var todo = _todo.KnownLines();
             return Ok(new PluginStatus
             {
+                Todo = todo?.Count,
+                TodoAlert = todo?.Any(l => l.Level == "alert") ?? false,
                 Sources = Plugin.Instance?.Configuration?.Sources?.Count ?? 0,
                 MissingEpisodes = seasons?.Sum(s => s.Missing?.Count ?? 0),
                 SourceErrors = seasons?.Count(s => !string.IsNullOrEmpty(s.Error)) ?? 0,
@@ -122,6 +132,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
     public class PluginStatus
     {
+        /// <summary>Lines of the page « À faire »; null: the library is being read for the first time since the server started</summary>
+        public int? Todo { get; set; }
+
+        /// <summary>One of these lines at least is something broken or absent</summary>
+        public bool TodoAlert { get; set; }
+
         public int Sources { get; set; }
 
         /// <summary>null: no analysis yet</summary>

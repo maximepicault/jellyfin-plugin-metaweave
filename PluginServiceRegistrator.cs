@@ -195,6 +195,8 @@ namespace Jellyfin.Plugin.CustomMetadata
             serviceCollection.AddSingleton<QualityService>();
             serviceCollection.AddSingleton<BackupService>();
             serviceCollection.AddSingleton<AutoRefreshService>();
+            // « À faire »: what the services above and the missing episodes have to say, in one list
+            serviceCollection.AddSingleton<TodoService>();
             // Messages to the administrator: also listens to SourceHealth
             serviceCollection.AddSingleton<NotificationService>();
             serviceCollection.AddHostedService(sp => sp.GetRequiredService<NotificationService>());

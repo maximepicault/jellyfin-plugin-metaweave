@@ -166,6 +166,7 @@ All under the plugin's `DataFolderPath` unless noted (a temp-folder fallback exi
 | Route `CustomMetadata/…` | Controller → service | Used by |
 |---|---|---|
 | `Status`, `Diagnostic`, `Diagnostic/Element` | `DiagnosticController` → `DiagnosticService` | every page (tab bar counters), `diagnostic.html` |
+| `Todo` | `DiagnosticController` → `TodoService` | `todo.html`; its count in `Status` |
 | `TestSource` | `SourceTestController` → `CustomApiClient.TestSourceAsync` | `config.html` |
 | `Refresh`, `Refresh/Status` | `SourceRefreshController` → `SourceRefreshService` | `config.html` |
 | `Local/{dataId}`, `/Image`, `/Video`, `/Public/{file}`, `ImportEpisodes` | `LocalSourceController` → `LocalSourceStore` | `config.html`, `people.html` (photo upload) |
@@ -202,6 +203,7 @@ Plugin config itself goes through Jellyfin's own `Plugins/{id}/Configuration` (`
 | `CustomMetadataMissingEpisodes` (menu) | `missing.html` | series/season cards, list view, ignore; Catalogues view of dumps (`#dumpView`, own script) |
 | `CustomMetadataPeople` (menu) | `people.html` | directory, photo cropper (`openCropper`), networks tab, distribution tab |
 | `CustomMetadataIntros` | `intros.html` | tabs Intros / Séries, detail rows, add panel (`openAdd`), series picker (`openPicker`), episode player (`createPlayer`), `intro.md` |
+| `CustomMetadataTodo` | `todo.html` | what waits for the user, sources, last runs |
 | `CustomMetadataDiagnostic` | `diagnostic.html` | six-step replay, library check |
 | `CustomMetadataWatchLinks` | `watch-links.html` | former « vu » linked by hand; opened from the Diagnostic page, no tab of its own |
 | `CustomMetadataTaxonomy` | `taxonomy.html` | rules table, impact, apply |

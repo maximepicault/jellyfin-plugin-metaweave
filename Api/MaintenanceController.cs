@@ -35,6 +35,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         public async Task<ActionResult> Download([FromQuery] bool videos, CancellationToken cancellationToken)
         {
             var path = await _backup.CreateAsync(videos, "download-" + System.Guid.NewGuid().ToString("N"), cancellationToken);
+            _backup.NoteDownload();
             Response.Headers.CacheControl = "no-store";
             // Removed by the system once sent, or if the browser gives up
             var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.DeleteOnClose | FileOptions.Asynchronous);

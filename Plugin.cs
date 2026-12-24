@@ -89,6 +89,13 @@ namespace Jellyfin.Plugin.CustomMetadata
                     Name = "CustomMetadataWatchLinks",
                     DisplayName = "Relier les anciens « vu »",
                     EmbeddedResourcePath = GetType().Namespace + ".Configuration.watch-links.html"
+                },
+                new PluginPageInfo
+                {
+                    // "À faire" screen: what waits for the administrator. First tab of the bar, but not the first page here (see above).
+                    Name = "CustomMetadataTodo",
+                    DisplayName = "À faire",
+                    EmbeddedResourcePath = GetType().Namespace + ".Configuration.todo.html"
                 }
             };
         }

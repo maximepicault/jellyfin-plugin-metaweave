@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>À faire</title>
+</head>
+<body>
+<div id="CustomMetadataTodoPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button">
+    <!-- Styles INSIDE the page: jellyfin-web keeps only this div, a <style> in the <head> would be ignored -->
+    <style>
+        #CustomMetadataTodoPage { --td-border: rgba(255, 255, 255, 0.14); --td-surface: rgba(255, 255, 255, 0.04); --td-muted: rgba(255, 255, 255, 0.7); --td-accent: #00a4dc; --td-link: #33b6e6; --td-warn: #ffc46b; --td-alert: #ff8a80; }
+        #CustomMetadataTodoPage [data-role="content"] { overflow: visible; }
+        #CustomMetadataTodoPage [hidden] { display: none !important; }
+        #CustomMetadataTodoPage .td-wrap { container-type: inline-size; max-width: 1340px; }
+        #CustomMetadataTodoPage h2 { margin: 0; }
+        #CustomMetadataTodoPage .td-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 4px 0 20px; color: var(--td-muted); line-height: 1.5; }
+        #CustomMetadataTodoPage .td-top p { margin: 0; }
+        #CustomMetadataTodoPage .td-grid { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 18px; align-items: start; }
+        #CustomMetadataTodoPage .td-box { border: 1px solid var(--td-border); border-radius: 10px; background: var(--td-surface); overflow: hidden; }
+        #CustomMetadataTodoPage .td-list { margin: 0; padding: 0; list-style: none; }
+        #CustomMetadataTodoPage .td-line { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 14px 18px; }
+        #CustomMetadataTodoPage .td-line + .td-line { border-top: 1px solid rgba(255, 255, 255, 0.09); }
+        #CustomMetadataTodoPage .td-num { font-size: 25px; font-weight: 700; text-align: right; color: var(--td-warn); }
+        #CustomMetadataTodoPage .td-line[data-level="alert"] .td-num { color: var(--td-alert); }
+        #CustomMetadataTodoPage .td-line h3 { margin: 0; font-size: 16px; font-weight: 700; }
+        #CustomMetadataTodoPage .td-line p { margin: 3px 0 0; font-size: 14px; line-height: 1.45; color: var(--td-muted); overflow-wrap: anywhere; }
+        #CustomMetadataTodoPage .td-line .emby-button { margin: 0; justify-content: center; min-width: 150px; box-sizing: border-box; }
+        #CustomMetadataTodoPage .td-fine { padding: 34px 20px; text-align: center; line-height: 1.6; color: var(--td-muted); }
+        #CustomMetadataTodoPage .td-fine strong { display: block; font-size: 18px; color: #fff; }
+        #CustomMetadataTodoPage .td-fine b { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-bottom: 10px; border-radius: 50%; background: #24734a; color: #fff; font-size: 20px; }
+        #CustomMetadataTodoPage .td-side { display: grid; gap: 18px; }
+        #CustomMetadataTodoPage .td-side section { padding: 14px 18px 8px; }
+        #CustomMetadataTodoPage .td-side h3 { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+        #CustomMetadataTodoPage .td-kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+        #CustomMetadataTodoPage .td-kv small { font-size: 13px; color: var(--td-muted); text-align: right; }
+        #CustomMetadataTodoPage .td-kv > span { min-width: 0; overflow-wrap: anywhere; }
+        #CustomMetadataTodoPage .td-kv > span small { display: block; margin-left: 17px; text-align: left; }
+        #CustomMetadataTodoPage .td-kv > small { flex: none; max-width: 55%; }
+        #CustomMetadataTodoPage .td-kv > small.td-warn { color: var(--td-warn); }
+        #CustomMetadataTodoPage .td-dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: #3fb27f; }
+        #CustomMetadataTodoPage .td-dot[data-state="warn"] { background: #e09a3c; }
+        #CustomMetadataTodoPage .td-dot[data-state="down"] { background: #ff8a80; }
+        #CustomMetadataTodoPage .td-dot[data-state="off"], #CustomMetadataTodoPage .td-dot[data-state="none"] { background: #777; }
+        #CustomMetadataTodoPage .td-link { display: inline-block; padding: 4px 0; border: 0; background: none; color: var(--td-link); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+        #CustomMetadataTodoPage .td-link:hover { text-decoration: underline; }
+        #CustomMetadataTodoPage .td-link:focus-visible { outline: 2px solid var(--td-accent); outline-offset: 2px; }
+        #CustomMetadataTodoPage .td-link[disabled] { opacity: .55; cursor: default; text-decoration: none; }
+        @container (max-width: 900px) { #CustomMetadataTodoPage .td-grid { grid-template-columns: minmax(0, 1fr); } }
+        @container (max-width: 560px) {
+            #CustomMetadataTodoPage .td-line { grid-template-columns: auto minmax(0, 1fr); padding: 14px; }
+            #CustomMetadataTodoPage .td-num { align-self: start; min-width: 30px; font-size: 22px; line-height: 1.1; }
+            #CustomMetadataTodoPage .td-line .emby-button { grid-column: 1 / -1; min-height: 44px; }
+        }
+        #CustomMetadataTodoPage .cmn-nav { position: relative; display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); overflow-x: auto; scrollbar-width: none; }
+        #CustomMetadataTodoPage .cmn-tab { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 46px; padding: 0 13px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: rgba(255, 255, 255, 0.72); font-weight: 600; text-decoration: none; white-space: nowrap; }
+        #CustomMetadataTodoPage .cmn-tab:hover { color: #fff; }
+        #CustomMetadataTodoPage .cmn-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
+        #CustomMetadataTodoPage .cmn-tab[aria-current="page"] { color: #fff; border-bottom-color: #00a4dc; }
+        #CustomMetadataTodoPage .cmn-count { min-width: 20px; box-sizing: border-box; padding: 2px 7px; border-radius: 10px; background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
+        #CustomMetadataTodoPage .cmn-count:empty { display: none; }
+        #CustomMetadataTodoPage .cmn-count.cmn-alert { background: #c0392b; }
+        #CustomMetadataTodoPage .cmn-count.cmn-warn { background: #a8620f; }
+        #CustomMetadataTodoPage .td-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+    </style>
+    <div data-role="content">
+        <div class="content-primary">
+            <div class="td-wrap">
+                <nav class="cmn-nav" aria-label="Pages du plugin">
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTodo" aria-current="page">À faire <span class="cmn-count" data-cmn-count="todo"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=Custom%20Metadata%20Provider">Sources et réglages</a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataMissingEpisodes">Épisodes manquants <span class="cmn-count" data-cmn-count="missing"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDownloads">Téléchargements <span class="cmn-count" data-cmn-count="downloads"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataPeople">Personnes</a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataIntros">Intros</a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
+                    <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags</a>
+                </nav>
+                <h2>À faire</h2>
+                <div class="td-top"><p id="tdSay" role="status">Lecture de la médiathèque…</p><button type="button" class="td-link" id="tdRefresh" hidden>Vérifier à nouveau</button></div>
+                <div class="td-grid" id="tdGrid" hidden>
+                    <div class="td-box" id="tdLines"></div>
+                    <div class="td-side">
+                        <section class="td-box" aria-labelledby="tdSourcesTitle"><h3 id="tdSourcesTitle">Vos sources</h3><div id="tdSources"></div></section>
+                        <section class="td-box" aria-labelledby="tdTasksTitle"><h3 id="tdTasksTitle">Dernières tâches</h3><div id="tdTasks"></div></section>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var page = document.querySelector('#CustomMetadataTodoPage');
+            var pluginId = '12345678-1234-1234-1234-123456789abc';
+            var CONFIG = '#/configurationpage?name=Custom%20Metadata%20Provider', PAGE = '#/configurationpage?name=CustomMetadata';
+            var KINDS = { Api: 'API', Dump: 'Dump', Local: 'Locale', People: 'Personnes' };
+            var SOURCES_SHOWN = 8;
+            var REREAD_AFTER = 3600000;   // the library was read more than an hour ago: read again by itself, behind what is shown
+            var sayDone = '';
+            var qs = function (selector) { return page.querySelector(selector); };
+
+            // Counters of the shared tab bar (same code in the pages). A figure is shown only when it asks for something:
+            // red = to be dealt with, orange = worth a look, grey = work in progress. Totals stay in their own page.
+            function loadNavStatus() {
+                // On a phone the bar scrolls sideways: centre the current tab (again once the counters have their width)
+                var centre = function() {
+                    var current = document.querySelector('#CustomMetadataTodoPage .cmn-tab[aria-current="page"]');
+                    if (current) { current.parentNode.scrollLeft = current.offsetLeft - (current.parentNode.clientWidth - current.offsetWidth) / 2; }
+                };
+                centre();
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Status')).then(function(s) {
+                    var set = function(name, value, tone, title) {
+                        var el = document.querySelector('#CustomMetadataTodoPage [data-cmn-count="' + name + '"]');
+                        if (!el) { return; }
+                        el.textContent = value ? String(value) : '';
+                        el.className = 'cmn-count' + (tone ? ' cmn-' + tone : '');
+                        el.title = value ? title : '';
+                    };
+                    var n = function(count, one, many) { return count + ' ' + (count > 1 ? many : one); };
+                    set('todo', s.Todo, s.TodoAlert ? 'alert' : 'warn', n(s.Todo, 'chose à faire', 'choses à faire'));
+                    set('missing', s.MissingEpisodes, 'alert', n(s.MissingEpisodes, 'épisode manquant', 'épisodes manquants'));
+                    set('downloads', s.Downloads || s.DownloadsFailed, s.Downloads ? '' : 'alert', s.Downloads ? n(s.Downloads, 'téléchargement en cours ou en attente', 'téléchargements en cours ou en attente') : n(s.DownloadsFailed, 'téléchargement en échec', 'téléchargements en échec'));
+                    set('diagnostic', s.NotEnriched, 'warn', n(s.NotEnriched, 'élément non enrichi', 'éléments non enrichis'));
+                    centre();
+                }, function() { /* counters are a comfort: the page works without them */ });
+            }
+
+            function escapeHtml(text) {
+                return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+            function plural(n, one, many) { return n.toLocaleString('fr-FR') + ' ' + (n > 1 ? many : one); }
+            function ago(date) {
+                var minutes = Math.round((Date.now() - new Date(date).getTime()) / 60000);
+                if (minutes < 1) { return 'à l\'instant'; }
+                if (minutes < 60) { return 'il y a ' + minutes + ' min'; }
+                if (minutes < 1440) { return 'il y a ' + Math.round(minutes / 60) + ' h'; }
+                var days = Math.round(minutes / 1440);
+                return days === 1 ? 'hier' : 'il y a ' + days + ' jours';
+            }
+            function hours(ticks) {
+                var minutes = Math.round(ticks / 600000000);
+                return minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + String(minutes % 60).padStart(2, '0') : '');
+            }
+            // « a, b et c »
+            function list(parts) { return parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' et ' + parts[parts.length - 1]; }
+            // The largest figures of a dictionary, in words
+            function largest(counts, words) {
+                return Object.keys(counts || {}).filter(function (k) { return counts[k] > 0 && words[k]; }).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 2)
+                    .map(function (k) { return words[k] + ' (' + counts[k].toLocaleString('fr-FR') + ')'; });
+            }
+
+            // Kind of line → [title, explanation, button, what the button does]
+            function describe(line) {
+                var n = line.Count, names = line.Names || [];
+                switch (line.Kind) {
+                    case 'sourceDown':
+                        return ['source ne répond plus', '« ' + (names[0] || line.Prefix) + ' », connecteur ' + (KINDS[line.SourceType] || 'API') + ' : ' + plural(n, 'appel raté', 'appels ratés') + ' de suite'
+                            + (line.Error ? ' (' + line.Error + ')' : '') + ', dernière réponse ' + (line.Since ? ago(line.Since) : 'inconnue') + '.', 'Tester la source'];
+                    case 'downloads':
+                        return [n > 1 ? 'téléchargements en échec' : 'téléchargement en échec', line.Error || list(names), 'Relancer'];
+                    case 'missing':
+                        return [n > 1 ? 'épisodes manquants' : 'épisode manquant', 'Dans ' + (line.Series > 1 ? plural(line.Series, 'série', 'séries') : '« ' + (names[0] || 'une série') + ' »')
+                            + (line.RunTimeTicks > 0 ? ', ' + hours(line.RunTimeTicks) + ' de vidéo à ajouter' : '') + '.', line.Series > 1 ? 'Voir les séries' : 'Voir la série'];
+                    case 'missingErrors':
+                        return [n > 1 ? 'saisons non comparées' : 'saison non comparée', (names.length ? names.join(', ') + ' : l' : 'L') + 'a source n\'a pas donné la liste des épisodes.', n > 1 ? 'Voir les saisons' : 'Voir la saison'];
+                    case 'notEnriched':
+                        return [n > 1 ? 'fichiers ou dossiers non enrichis' : 'fichier ou dossier non enrichi', n === 1 ? names[0] || ''
+                            : list(largest(line.Counts, { notag: 'sans tag dans le nom', source: 'source inconnue ou désactivée', library: 'plugin décoché dans la médiathèque', never: 'jamais enrichis' })), 'Diagnostiquer'];
+                    case 'quality':
+                        return [n > 1 ? 'fiches incomplètes' : 'fiche incomplète', 'Surtout sans ' + list(largest(line.Counts, { title: 'titre', overview: 'synopsis', image: 'image', date: 'date', cast: 'distribution' })) + '.', 'Compléter'];
+                    case 'duplicates':
+                        return [n > 1 ? 'personnes en double' : 'personne en double', names.join(', ') + (n > names.length ? '…' : ''), 'Fusionner'];
+                    default:
+                        return null;
+                }
+            }
+
+            function remember(store, key, value) { try { store.setItem(key, value); } catch (err) { /* the page opens on its first view */ } }
+            var lines = [];
+            function act(line, button) {
+                switch (line.Kind) {
+                    case 'sourceDown':
+                        remember(sessionStorage, 'cm-open-source', JSON.stringify({ prefix: line.Prefix, type: line.SourceType, test: true }));
+                        window.location.hash = CONFIG;
+                        break;
+                    case 'downloads': retryDownloads(button); break;
+                    case 'missing': case 'missingErrors': window.location.hash = PAGE + 'MissingEpisodes'; break;
+                    case 'notEnriched': case 'quality':
+                        remember(localStorage, 'cm-diagnostic-tab', line.Kind === 'quality' ? 'quality' : 'list');
+                        window.location.hash = PAGE + 'Diagnostic';
+                        break;
+                    case 'duplicates':
+                        remember(sessionStorage, 'cm-people-filter', 'dup');
+                        window.location.hash = PAGE + 'People';
+                        break;
+                }
+            }
+            function retryDownloads(button) {
+                button.disabled = true;
+                ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Downloads')).then(function (state) {
+                    var failed = (state.Items || []).filter(function (i) { return i.Status === 'failed'; });
+                    return Promise.all(failed.map(function (i) {
+                        return ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('CustomMetadata/Downloads/Retry'), data: JSON.stringify({ Key: i.Key }), contentType: 'application/json' }).then(function () { return 1; }, function () { return 0; });
+                    }));
+                }).then(function (done) {
+                    var n = done.filter(Boolean).length;
+                    sayDone = n ? plural(n, 'téléchargement relancé', 'téléchargements relancés') + '. ' : 'Rien n\'a pu être relancé. ';
+                    load(false);
+                    loadNavStatus();
+                }, function () {
+                    button.disabled = false;
+                    qs('#tdSay').textContent = 'Les téléchargements n\'ont pas pu être relancés.';
+                });
+            }
+
+            function renderLines(report, hasSources) {
+                lines = report.Lines.filter(describe);
+                if (!hasSources) {
+                    qs('#tdLines').innerHTML = '<div class="td-fine"><strong>Aucune source pour le moment</strong>Une source donne au plugin de quoi compléter vos fichiers.<br><a class="td-link" href="' + CONFIG + '">Ajouter une première source</a></div>';
+                    return;
+                }
+                qs('#tdLines').innerHTML = lines.length ? '<ul class="td-list">' + lines.map(function (line, i) {
+                    var d = describe(line), n = line.Kind === 'sourceDown' ? 1 : line.Count;
+                    return '<li class="td-line" data-kind="' + line.Kind + '" data-level="' + line.Level + '"><span class="td-num" aria-hidden="true">' + n.toLocaleString('fr-FR') + '</span><div><h3><span class="td-sr">' + n + ' </span>' + escapeHtml(d[0]) + '</h3>'
+                        + (d[1] ? '<p>' + escapeHtml(d[1]) + '</p>' : '') + '</div><button is="emby-button" type="button" class="raised" data-do="' + i + '"><span>' + d[2] + '</span></button></li>';
+                }).join('') + '</ul>' : '<div class="td-fine"><b aria-hidden="true">✓</b><strong>Rien à faire</strong>Les sources répondent, aucun épisode ne manque et les fiches sont complètes.</div>';
+            }
+
+            function renderSources(sources, health) {
+                var groups = {}, order = [];
+                sources.forEach(function (s, i) {
+                    var key = String(s.Prefix || '').trim().toLowerCase() || '#' + i;
+                    if (!groups[key]) { groups[key] = { name: '', kinds: [], states: [], on: false }; order.push(key); }
+                    var g = groups[key], kind = KINDS[s.SourceType] ? s.SourceType : 'Api', h = health.filter(function (e) { return e.Prefix === s.Prefix && e.SourceType === s.SourceType && e.BaseUrl === s.BaseUrl; })[0];
+                    g.name = g.name || s.Name;
+                    g.kinds.push(KINDS[kind]);
+                    if (s.Enabled === false) { return; }
+                    g.on = true;
+                    if (h && h.FailuresInARow) { g.states.push([h.FailuresInARow >= 5 ? 'down' : 'warn', KINDS[kind] + (h.FailuresInARow >= 5 ? ' en panne' : ' : appel en échec')]); }
+                    else if (!h && kind !== 'Local') { g.states.push(['none', 'pas encore appelée']); }
+                });
+                var rank = { down: 0, warn: 1, ok: 2, none: 3, off: 4 };
+                var rows = order.map(function (key) {
+                    var g = groups[key], worst = g.states.sort(function (a, b) { return rank[a[0]] - rank[b[0]]; })[0];
+                    var state = !g.on ? ['off', 'désactivée'] : worst || ['ok', 'tout va bien'];
+                    return { name: g.name || 'Sans nom', kinds: g.kinds.join(' + '), state: state[0], text: state[1] };
+                }).sort(function (a, b) { return Math.min(rank[a.state], 2) - Math.min(rank[b.state], 2) || a.name.localeCompare(b.name, 'fr'); });
+                var more = rows.length - SOURCES_SHOWN;
+                qs('#tdSources').innerHTML = rows.slice(0, SOURCES_SHOWN).map(function (r) {
+                    return '<div class="td-kv"><span><i class="td-dot" data-state="' + r.state + '"></i>' + escapeHtml(r.name) + '<small>' + r.kinds + '</small></span><small' + (r.state === 'warn' || r.state === 'down' ? ' class="td-warn"' : '') + '>' + r.text + '</small></div>';
+                }).join('') + '<div class="td-kv"><a class="td-link" href="' + CONFIG + '">' + (more > 0 ? 'Voir ' + (more > 1 ? 'les ' + more + ' autres sources' : 'l\'autre source') : 'Gérer les sources') + '</a></div>';
+            }
+
+            function renderTasks(report) {
+                var old = !report.BackupAt || Date.now() - new Date(report.BackupAt).getTime() > 30 * 86400000;
+                var row = function (name, text, warn) { return '<div class="td-kv"><span>' + name + '</span><small' + (warn ? ' class="td-warn"' : '') + '>' + text + '</small></div>'; };
+                qs('#tdTasks').innerHTML = row('Analyse des manquants', report.MissingAnalyzedAt ? ago(report.MissingAnalyzedAt) : 'jamais')
+                    + row('Actualisation des sources', report.RefreshedAt ? ago(report.RefreshedAt) : 'pas récemment')
+                    + row('Sauvegarde', report.BackupAt ? ago(report.BackupAt) : 'aucune connue', old)
+                    + '<div class="td-kv"><button type="button" class="td-link" id="tdBackup">Faire une sauvegarde</button></div>';
+            }
+
+            function load(refresh) {
+                var button = qs('#tdRefresh');
+                button.disabled = true;
+                button.textContent = refresh ? 'Vérification…' : 'Vérifier à nouveau';
+                return Promise.all([
+                    ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Todo', refresh ? { refresh: true } : {})),
+                    ApiClient.getPluginConfiguration(pluginId),
+                    ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/Sources/Health')).then(null, function () { return []; })
+                ]).then(function (r) {
+                    var report = r[0], sources = r[1].Sources || [];
+                    renderLines(report, sources.length > 0);
+                    renderSources(sources, r[2] || []);
+                    renderTasks(report);
+                    qs('#tdGrid').hidden = false;
+                    qs('#tdSay').textContent = sayDone + (sources.length === 0 ? '' : (lines.length ? plural(lines.length, 'chose demande', 'choses demandent') + ' votre attention. ' : '') + 'Médiathèque lue ' + ago(report.CheckedAt) + '.');
+                    sayDone = '';
+                    button.hidden = sources.length === 0;
+                    button.disabled = false;
+                    button.textContent = 'Vérifier à nouveau';
+                    if (!refresh && sources.length && Date.now() - new Date(report.CheckedAt).getTime() > REREAD_AFTER) { load(true); }
+                }, function () {
+                    qs('#tdSay').textContent = 'La liste n\'a pas pu être lue. Le journal de Jellyfin en dit plus.';
+                    button.hidden = false;
+                    button.disabled = false;
+                    button.textContent = 'Réessayer';
+                });
+            }
+
+            page.addEventListener('click', function (e) {
+                var button = e.target.closest('[data-do]');
+                if (button) { act(lines[parseInt(button.getAttribute('data-do'), 10)], button); return; }
+                if (e.target.closest('#tdRefresh')) { load(true).then(loadNavStatus); return; }
+                if (e.target.closest('#tdBackup')) {
+                    remember(sessionStorage, 'cm-open-settings', 'backup');
+                    window.location.hash = CONFIG;
+                }
+            });
+            page.addEventListener('pageshow', function () { loadNavStatus(); load(false); });
+        })();
+    </script>
+</div>
+</body>
+</html>

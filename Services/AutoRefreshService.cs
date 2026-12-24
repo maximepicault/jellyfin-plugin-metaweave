@@ -45,6 +45,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         }
 
+        /// <summary>The most recent refresh this task made (null: none)</summary>
+        public DateTime? LastRun()
+        {
+            var runs = LoadRuns();
+            return runs.Count > 0 ? runs.Values.Max() : null;
+        }
+
         private static void Save(Dictionary<string, DateTime> runs)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath()));
