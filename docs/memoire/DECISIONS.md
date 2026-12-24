@@ -1,7 +1,8 @@
 # Index
+D061 | active | On the People page the card of a person takes the right half of the screen (`min(50%, 860px)`), and an address or an identifier never shares its line with what would cut it (amends the display part of D058) | dépend de D058 ; motivée par P078 ; motivée par P079
 D060 | active | Dates given by an API are UTC, whatever the server's time zone; only an ambiguous one (« 03/04/2024 ») depends on a language, Jellyfin's display language, never `CultureInfo.CurrentCulture` | —
 D059 | active | What could not be read is never taken as empty: a failed image answer, an unreadable `people.json`, an unmounted disk or a dump that is down removes nothing and is not saved over; the API key and private headers stay with the source's own host for the preview videos | dépend de D049
-D058 | active | The People page is a gallery of round faces with the entry beside it; a photo is framed once (2:3, circle at its top) for Jellyfin's round and tall displays, and every round face keeps the top of the photo | dépend de D007 ; motivée par P077
+D058 | active | The People page is a gallery of round faces with the entry beside it; a photo is framed once (2:3, circle at its top) for Jellyfin's round and tall displays, and every round face keeps the top of the photo (amended by D061: the card takes half of the screen) | dépend de D007 ; motivée par P077
 D057 | active | A page « À faire », first tab, lists what waits for the user, read from what the services already know; a number on a tab always means something waits (four tabs out of eight have one) | —
 D056 | active | A source is one prefix shown as one block with its connectors inside, folded to one line each beyond 5 sources; the settings are shown one section at a time | dépend de D002 ; motivée par P076
 D055 | active | Watched states are kept under the files' tags, or their content (`MediaPrints`), in `watch-marks/{userId}.json` and put back after a rename, through Jellyfin's user data manager, never in its database; a task started by hand repairs the ones lost earlier | dépend de D005
@@ -61,6 +62,17 @@ D002 | active | Multi-source configuration keyed by tag prefix; legacy single-so
 D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, ExcludeAssets=runtime) | remplacée par D026
 
 # Détail
+
+## D061 — The card of a person takes half of the screen
+- Date : 2026-12-24 (committed in b5e07d5)
+- Contexte : the maintainer tried the deployed version (6055e84) and reported that the card on the « Personnes » page was too small, and the social networks' fields so narrow that only the start of an address could be read. Reproduced on the 12.4 bench: card 400 px wide (460 px from 1500 px of useful width, whatever the screen), 98 px shown of an address needing 426 px, on a phone too.
+- Décision (maintainer, on a clickable mockup with three variants, `theme/previews/fiche-personne-poc.html`, untracked) : variant A « Moitié de l'écran »: the gallery stays on the left, the card takes the right half, `min(50%, 860px)`; under 860 px of useful width the card replaces the gallery, unchanged. Assistant's choices that go with it: in « Réseaux » an address has its own full-width line under the network's name, beside it only when the card's content is at least 740 px wide; in « Sources » the three actions of an identifier are under it; the two dates of « Fiche » are side by side from 460 px.
+- Alternatives écartées : B « Liste et grande fiche » (P078) and C « Fenêtre par-dessus » (P079) → not chosen by the maintainer, reason not stated.
+- Conséquences : a field holding an address or an identifier must not share its line with something that cuts it. Rows inside the card follow the card's width (container query on `#ppDetail`), not the window's.
+- Liens : dépend de D058 ; motivée par P078 ; motivée par P079
+- Code : Configuration/people.html (`.pp-dir`, `.pp-net-row`, `.pp-link-row`, `.pp-info-grid`); tools/ui-test/admin-ui-real.mjs (part `people`); docs/architecture/people-cast.md
+- À réévaluer si : Jellyfin's dashboard changes its useful width, or a card gets a much wider content [supposé: condition proposed by the assistant].
+- Fiabilité : [vérifié: reported by the main agent, measured on the 12.4 bench with the built plugin, six widths] card 505 px at 1280, 585 at 1440, 825 at 1920, 860 at 2560; the test addresses are whole in « Réseaux » from 1024 px; on a 412 px phone the field shows 314 px, so a long address is still cut there. `admin-ui-real` 79/79 (12 new checks), `config-people-real` 45/45, `people-photos-real` 62/62, `config-people-episodes-real` 52/52, `album-people-real` 51/51. Not verified: real server, Firefox/Safari, TV.
 
 ## D060 — Dates of an API are UTC, ambiguous ones follow Jellyfin's display language
 - Date : 2026-12-24 (committed in c300d1c)
