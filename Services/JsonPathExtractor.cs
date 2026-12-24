@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Jellyfin.Plugin.CustomMetadata.Services
 {
@@ -81,6 +83,50 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return null;
         }
 
+        private static readonly Regex DayMonthYear = new Regex(@"^\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}\b", RegexOptions.Compiled);
+        private static readonly string[] DayFirst =
+        {
+            "d/M/yyyy", "d.M.yyyy", "d-M-yyyy", "d/M/yyyy H:mm", "d.M.yyyy H:mm", "d-M-yyyy H:mm", "d/M/yyyy H:mm:ss", "d.M.yyyy H:mm:ss", "d-M-yyyy H:mm:ss"
+        };
+
+        /// <summary>
+        /// A date written by an API, in UTC like every date Jellyfin keeps: "2024-04-03" is the 3rd wherever the server is (a date
+        /// without a time zone, taken as local time, was stored as the evening of the 2nd in Paris).
+        /// Jellyfin's display language only decides where the text does not say: "03/04/2024", the 3 April or the 4 March.
+        /// </summary>
+        public static DateTime? ParseDate(string text)
+        {
+            const DateTimeStyles Utc = DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal | DateTimeStyles.AllowWhiteSpaces;
+            text = text?.Trim();
+            if (string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+
+            var ambiguous = DayMonthYear.IsMatch(text);
+            var display = Plugin.Instance?.DisplayCulture ?? CultureInfo.InvariantCulture;
+            if (DateTime.TryParse(text, ambiguous ? display : CultureInfo.InvariantCulture, Utc, out var date)
+                || DateTime.TryParse(text, ambiguous ? CultureInfo.InvariantCulture : display, Utc, out date)
+                || DateTime.TryParseExact(text, DayFirst, CultureInfo.InvariantCulture, Utc, out date))
+            {
+                return date;
+            }
+
+            return null;
+        }
+
+        /// <summary>A number written as text by an API: "8.5" or "8,5", whatever the server's language</summary>
+        public static float? ParseNumber(string text)
+        {
+            text = text?.Trim() ?? string.Empty;
+            if (text.Contains(',') && !text.Contains('.') && text.IndexOf(',') == text.LastIndexOf(','))
+            {
+                text = text.Replace(',', '.');
+            }
+
+            return float.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var number) ? number : null;
+        }
+
         /// <summary>
         /// Extracts a date from a JSON path
         /// </summary>
@@ -91,11 +137,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 var element = NavigateToElement(root, path);
                 if (element.HasValue && element.Value.ValueKind == JsonValueKind.String)
                 {
-                    var dateStr = element.Value.GetString();
-                    if (DateTime.TryParse(dateStr, out var date))
-                    {
-                        return date;
-                    }
+                    return ParseDate(element.Value.GetString());
                 }
             }
             catch

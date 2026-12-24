@@ -103,6 +103,8 @@ tags || categories[].label    → the tags list, or the labels of "categories" w
 | Rating | `CommunityRating` | float | `communityRating`, `rating`, `score` |
 | Cast | `Cast` | array | `cast`, `actors`, `credits.cast` |
 
+**Dates.** ISO dates (`2024-04-03`, `2024-04-03T18:30:00Z`) are the safest: they are the same day whatever the server's time zone, and one without a time zone is read as UTC. `25/12/2023` works too; `03/04/2024` could be April or March, so it is read in Jellyfin's display language (Dashboard → General). **Ratings** may be numbers or text, with a dot or a comma (`8.5`, `"8,5"`).
+
 ### Cast fields (inside each cast object)
 
 | Field | Config | Example |

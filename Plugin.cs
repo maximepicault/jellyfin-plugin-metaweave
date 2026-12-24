@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
+using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
 
@@ -9,10 +11,32 @@ namespace Jellyfin.Plugin.CustomMetadata
 {
     public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     {
-        public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
+        private readonly IServerConfigurationManager _server;
+
+        public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer, IServerConfigurationManager server)
             : base(applicationPaths, xmlSerializer)
         {
+            _server = server;
             Instance = this;
+        }
+
+        /// <summary>
+        /// Jellyfin's display language (Dashboard, General). NOT CultureInfo.CurrentCulture: that one follows the browser that sent
+        /// the request, or the machine for a scheduled task, so the same text would be read in two ways.
+        /// </summary>
+        public CultureInfo DisplayCulture
+        {
+            get
+            {
+                try
+                {
+                    return CultureInfo.GetCultureInfo(_server.Configuration.UICulture ?? string.Empty);
+                }
+                catch (CultureNotFoundException)
+                {
+                    return CultureInfo.InvariantCulture;
+                }
+            }
         }
 
         public override string Name => "Custom Metadata Provider";

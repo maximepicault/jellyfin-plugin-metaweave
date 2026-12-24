@@ -556,7 +556,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             if (value.ValueKind == JsonValueKind.String)
             {
                 var stringValue = value.GetString();
-                if (DateTime.TryParse(stringValue, out var date))
+                if (JsonPathExtractor.ParseDate(stringValue) is DateTime date)
                 {
                     if (fieldName != null)
                     {
@@ -624,7 +624,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             if (value.ValueKind == JsonValueKind.String)
             {
                 var stringValue = value.GetString();
-                if (float.TryParse(stringValue, out var floatValue))
+                if (JsonPathExtractor.ParseNumber(stringValue) is float floatValue)
                 {
                     if (fieldName != null)
                     {

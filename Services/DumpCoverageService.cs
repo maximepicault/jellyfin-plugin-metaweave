@@ -227,9 +227,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     continue;
                 }
 
-                if (value.ValueKind == JsonValueKind.String
-                    && DateTime.TryParse(value.GetString(), System.Globalization.CultureInfo.InvariantCulture,
-                        System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var parsed))
+                if (value.ValueKind == JsonValueKind.String && JsonPathExtractor.ParseDate(value.GetString()) is DateTime parsed)
                 {
                     return parsed;
                 }
