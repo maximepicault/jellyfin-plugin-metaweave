@@ -2599,6 +2599,14 @@
                 }).then(function() { applying = false; });
             });
 
+            // Why the server refused (a file it cannot read, 409), or the given sentence for anything else
+            function reasonOf(err, otherwise) {
+                if (!err || err.status !== 409 || typeof err.text !== 'function') { return Promise.resolve(otherwise); }
+                return err.text().then(function(t) {
+                    try { return String(JSON.parse(t)) || otherwise; } catch (notJson) { return t || otherwise; }   // the server sends a JSON string
+                }, function() { return otherwise; });
+            }
+
             function putJson(url, body) {
                 return ApiClient.ajax({ type: 'PUT', url: ApiClient.getUrl(url), data: JSON.stringify(body), contentType: 'application/json', dataType: 'json' });
             }
@@ -2648,9 +2656,11 @@
                     renderDetail();
                     renderCastView();
                     Dashboard.hideLoadingMsg();
-                }, function() {
+                }, function(err) {
                     Dashboard.hideLoadingMsg();
-                    Dashboard.alert('❌ L\'enregistrement a échoué. Rien n\'est perdu : les modifications restent dans la page.');
+                    reasonOf(err, '').then(function(reason) {
+                        Dashboard.alert('❌ L\'enregistrement a échoué. ' + (reason ? reason + ' ' : '') + 'Rien n\'est perdu : les modifications restent dans la page.');
+                    });
                 });
             });
 
@@ -2701,9 +2711,11 @@
                     resetPhotos();
                     if (!qs('#ppTabEpisodes').hidden) { loadEpisodesTab(); renderCastView(); } else { renderDock(); }
                     Dashboard.hideLoadingMsg();
-                }, function() {
+                }, function(err) {
                     Dashboard.hideLoadingMsg();
-                    qs('#ppItems').innerHTML = '<div class="pp-empty">L\'annuaire n\'a pas pu être chargé.</div>';
+                    reasonOf(err, '').then(function(reason) {
+                        qs('#ppItems').innerHTML = '<div class="pp-empty">L\'annuaire n\'a pas pu être chargé.' + (reason ? ' ' + escapeHtml(reason) : '') + '</div>';
+                    });
                 });
             }
 

@@ -75,10 +75,26 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>Index key: "episode:dm-a1v1"</summary>
         public static string TypedKey(string type, string key) => NormalizeType(type) + ":" + NormalizeKey(key);
 
+        /// <summary>episode-cast.json is there but cannot be read: see PeopleStore.IsUnreadable</summary>
+        public bool IsUnreadable
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    Load();
+                    return _unreadable;
+                }
+            }
+        }
+
+        private bool _unreadable;
+
         public EpisodeCastFile Load()
         {
             lock (_lock)
             {
+                _unreadable = false;
                 var path = FilePath();
                 if (!File.Exists(path))
                 {
@@ -100,6 +116,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 }
                 catch (Exception ex)
                 {
+                    _unreadable = true;
                     _logger.LogError(ex, "👥 [CAST OVERLAY] ❌ Cannot read {Path}", path);
                     return new EpisodeCastFile();
                 }

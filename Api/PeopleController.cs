@@ -46,9 +46,21 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             _albums = albums;
         }
 
+        /// <summary>
+        /// The error to answer when a file of this page cannot be read, else null. An unreadable directory shown as empty would be
+        /// saved over, and the distributions would lose everyone in it.
+        /// </summary>
+        private ObjectResult Unreadable()
+        {
+            var file = _people.IsUnreadable ? "people.json" : _overlay.IsUnreadable ? "episode-cast.json" : null;
+            return file == null ? null : StatusCode(StatusCodes.Status409Conflict, "Le fichier " + file + " est illisible, rien n'est enregistré par-dessus. Restaurez une sauvegarde"
+                + " (« Sources et réglages », « Réglages »), ou remplacez-le par sa copie " + file + ".bak dans le dossier du plugin.");
+        }
+
         [HttpGet]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public ActionResult<PeopleDirectory> Get() => Ok(_people.Load());
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public ActionResult<PeopleDirectory> Get() => Unreadable() ?? (ActionResult<PeopleDirectory>)Ok(_people.Load());
 
         /// <summary>Saves the whole directory (ids generated for new entries). Returns the normalised version</summary>
         [HttpPut]
@@ -59,6 +71,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             if (directory == null)
             {
                 return BadRequest("Annuaire manquant");
+            }
+
+            if (Unreadable() is ObjectResult unreadable)
+            {
+                return unreadable;
             }
 
             // A remote photo is copied into the plugin: its address may be signed and expire, and Jellyfin reads it much later
@@ -199,7 +216,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         /// <summary>Cast distribution of API-source episodes, by episode tag</summary>
         [HttpGet("EpisodeCast")]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public ActionResult<EpisodeCastFile> GetEpisodeCast() => Ok(_overlay.Load());
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public ActionResult<EpisodeCastFile> GetEpisodeCast() => Unreadable() ?? (ActionResult<EpisodeCastFile>)Ok(_overlay.Load());
 
         [HttpPut("EpisodeCast")]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -209,6 +227,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             if (file == null)
             {
                 return BadRequest("Distribution manquante");
+            }
+
+            if (Unreadable() is ObjectResult unreadable)
+            {
+                return unreadable;
             }
 
             // People deleted from the directory do not remain in the distributions
@@ -235,6 +258,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public ActionResult<PersonMergeResult> Merge([FromBody] PersonMergeRequest request)
         {
+            if (Unreadable() is ObjectResult unreadable)
+            {
+                return unreadable;
+            }
+
             var directory = _people.Load();
             var keep = directory.People.FirstOrDefault(p => string.Equals(p.Id, request?.KeepId, StringComparison.OrdinalIgnoreCase));
             var remove = directory.People.FirstOrDefault(p => string.Equals(p.Id, request?.RemoveId, StringComparison.OrdinalIgnoreCase));
@@ -353,7 +381,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         /// </summary>
         [HttpPost("Apply")]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public ActionResult<CastApplyResult> Apply([FromBody] CastApplyRequest request) => Ok(_apply.Apply(request));
+        public ActionResult<CastApplyResult> Apply([FromBody] CastApplyRequest request) => Unreadable() ?? (ActionResult<CastApplyResult>)Ok(_apply.Apply(request));
 
         /// <summary>Tags of the seasons and episodes below one series or season: the preview of its "cascade"</summary>
         [HttpGet("Children")]

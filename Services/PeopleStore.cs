@@ -122,10 +122,29 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return Path.Combine(root, "people.json");
         }
 
+        /// <summary>
+        /// people.json is there but cannot be read (cut short by a full disk, edited by hand…). Load() then answers an empty
+        /// directory, so that Jellyfin goes on; nothing must be saved on the strength of it.
+        /// </summary>
+        public bool IsUnreadable
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    Load();
+                    return _unreadable;
+                }
+            }
+        }
+
+        private bool _unreadable;
+
         public PeopleDirectory Load()
         {
             lock (_lock)
             {
+                _unreadable = false;
                 var path = FilePath();
                 if (!File.Exists(path))
                 {
@@ -147,6 +166,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 }
                 catch (Exception ex)
                 {
+                    _unreadable = true;
                     _logger.LogError(ex, "👥 [PEOPLE] ❌ Cannot read {Path}", path);
                     return new PeopleDirectory();
                 }
