@@ -36,7 +36,8 @@ const api = async (method, url, body) => {
   let json = null; try { json = text && text[0] !== '<' ? JSON.parse(text) : null; } catch { /* not JSON */ }
   return { status: r.status, json, text };
 };
-const movies = async () => ((await api('GET', `/Items?IncludeItemTypes=Movie&Recursive=true&Fields=Overview,Studios,ProviderIds,Tags,Genres,Path,CommunityRating,PremiereDate&userId=${auth.User.Id}`)).json?.Items || []);
+// The films of this test only: the bench may hold others (theme-seed)
+const movies = async () => ((await api('GET', `/Items?IncludeItemTypes=Movie&Recursive=true&Fields=Overview,Studios,ProviderIds,Tags,Genres,Path,CommunityRating,PremiereDate&userId=${auth.User.Id}`)).json?.Items || []).filter(m => (m.Path || '').startsWith('/media/dump/'));
 
 const original = (await api('GET', `/Plugins/${PLUGIN}/Configuration`)).json;
 const config = JSON.parse(JSON.stringify(original));
