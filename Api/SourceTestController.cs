@@ -37,11 +37,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             }
 
             var id = NormalizeId(request.Id, request.Source.Prefix);
-            if (string.IsNullOrEmpty(id) && request.Source.IsDump)
+            if (request.Source.IsDump)
             {
-                // A dump test needs no id: the first entry of the catalogue is read (the one the editor test already downloaded, or a fresh copy)
-                var (catalog, error) = await _dump.GetCatalogAsync(request.Source, false, cancellationToken);
-                if (catalog == null || error != null || catalog.Entries.Count == 0)
+                // The one the editor test already downloaded, or a fresh copy: a test really asks, even just after a failure
+                var (catalog, error) = await _dump.GetCatalogAsync(request.Source, false, cancellationToken, retry: true);
+                if (string.IsNullOrEmpty(id) && (catalog == null || error != null || catalog.Entries.Count == 0))
                 {
                     return Ok(new SourceTestResult
                     {
@@ -51,7 +51,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                     });
                 }
 
-                id = catalog.Entries[0].Id;
+                // A dump test needs no id: the first entry of the catalogue is read
+                id = string.IsNullOrEmpty(id) ? catalog.Entries[0].Id : id;
             }
 
             if (string.IsNullOrEmpty(id))

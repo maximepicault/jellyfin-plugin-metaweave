@@ -219,17 +219,27 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         private static string Key(SourceConfiguration source) => (source.Prefix ?? string.Empty).Trim().ToLowerInvariant();
 
+        // The last failed download of each source. Without it, every file of a library scan asked again a site that does not
+        // answer, each time with its retries and timeouts
+        private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(2);
+        private readonly ConcurrentDictionary<string, (string Signature, DateTime At, string Error)> _failures = new ConcurrentDictionary<string, (string, DateTime, string)>();
+
+        private string RecentFailure(SourceConfiguration source)
+            => _failures.TryGetValue(Key(source), out var failure) && failure.Signature == SignatureOf(source) && DateTime.UtcNow - failure.At < RetryAfterFailure ? failure.Error : null;
+
         /// <summary>Forgets the copy in memory: the next use downloads the dump again</summary>
         public void Invalidate(SourceConfiguration source)
         {
             _catalogs.TryRemove(Key(source), out _);
+            _failures.TryRemove(Key(source), out _);
         }
 
         /// <summary>
-        /// The dump of this source, downloaded when absent, expired or when force is set.
+        /// The dump of this source, downloaded when absent, expired or when force is set. After a failed download, the next
+        /// callers get its error at once for two minutes, unless <paramref name="retry"/> is set (someone is waiting for the answer).
         /// Never throws for HTTP/parse errors: they come back in <paramref name="error"/> (and the previous copy, if any, is returned).
         /// </summary>
-        public async Task<(DumpCatalog Catalog, string Error)> GetCatalogAsync(SourceConfiguration source, bool force, CancellationToken cancellationToken)
+        public async Task<(DumpCatalog Catalog, string Error)> GetCatalogAsync(SourceConfiguration source, bool force, CancellationToken cancellationToken, bool retry = false)
         {
             if (source == null || !source.IsDump)
             {
@@ -242,6 +252,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 return (existing, null);
             }
 
+            if (!force && !retry && RecentFailure(source) is string known)
+            {
+                return (existing, known);
+            }
+
             var gate = _locks.GetOrAdd(Key(source), _ => new SemaphoreSlim(1, 1));
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
@@ -252,12 +267,21 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     return (existing, null);
                 }
 
+                // failed while this caller was waiting for its turn
+                if (!force && !retry && RecentFailure(source) is string justFailed)
+                {
+                    return (existing, justFailed);
+                }
+
                 var (catalog, error) = await DownloadAsync(source, cancellationToken).ConfigureAwait(false);
                 if (catalog != null)
                 {
                     _catalogs[Key(source)] = catalog;
+                    _failures.TryRemove(Key(source), out _);
                     return (catalog, null);
                 }
+
+                _failures[Key(source)] = (SignatureOf(source), DateTime.UtcNow, error);
 
                 // Failure: the previous copy (same dump) keeps serving
                 if (existing != null)

@@ -463,6 +463,15 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             {
                 try
                 {
+                    // Asked for by hand: a dump that failed a moment ago is tried again, once, and not for each file
+                    var (catalog, dumpError) = await _dump.GetCatalogAsync(source, false, CancellationToken.None, retry: true);
+                    if (catalog == null)
+                    {
+                        _logger.LogWarning("🔁 [SOURCE REFRESH] ⚠️ Dump '{Source}' unavailable, nothing refreshed: {Error}", source.Name, dumpError);
+                        lock (StatusLock) { _status.SourceDown = true; }
+                        return;
+                    }
+
                     var matched = new List<BaseItem>();
                     foreach (var item in candidates)
                     {
