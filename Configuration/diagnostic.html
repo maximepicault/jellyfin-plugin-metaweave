@@ -76,6 +76,13 @@
         #CustomMetadataDiagnosticPage .dg-gaps { display: flex; flex-wrap: wrap; gap: 6px; }
         #CustomMetadataDiagnosticPage .dg-gaps span { padding: 2px 10px; border: 1px solid rgba(255, 210, 127, 0.45); border-radius: 99px; font-size: 13px; color: var(--dg-warn); }
         #CustomMetadataDiagnosticPage .dg-more { margin: 12px 0 0; }
+        #CustomMetadataDiagnosticPage .dg-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+        #CustomMetadataDiagnosticPage .dg-tab { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 22px; background: none; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+        #CustomMetadataDiagnosticPage .dg-tab:hover { background: rgba(255, 255, 255, 0.08); }
+        #CustomMetadataDiagnosticPage .dg-tab[aria-selected="true"] { border-color: #00779f; background: #00779f; color: #fff; font-weight: 700; }
+        #CustomMetadataDiagnosticPage .dg-tab:focus-visible, #CustomMetadataDiagnosticPage .dg-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+        #CustomMetadataDiagnosticPage .dg-panel[hidden], #CustomMetadataDiagnosticPage .dg-back[hidden] { display: none; }
+        #CustomMetadataDiagnosticPage .dg-back { min-height: 44px; margin: 0 0 6px; padding: 0; border: 0; background: none; color: #33b6e6; font: inherit; cursor: pointer; }
         @container (max-width: 760px) {
             #CustomMetadataDiagnosticPage .dg-step { grid-template-columns: 56px minmax(0, 1fr); }
             #CustomMetadataDiagnosticPage .dg-step-detail, #CustomMetadataDiagnosticPage .dg-step .dg-action { grid-column: 1 / -1; justify-self: start; }
@@ -99,11 +106,19 @@
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags <span class="cmn-count" data-cmn-count="taxonomy"></span></a>
                 </nav>
                 <h2>Diagnostic</h2>
-                <p class="dg-lead">Pourquoi un fichier ou un dossier n'est pas enrichi par le plugin : le chemin complet est rejoué, de son nom jusqu'aux images, et s'arrête à la première étape qui bloque. Rien n'est modifié.</p>
+                <p class="dg-lead">Ce que le plugin n'a pas pu enrichir, ce qui manque dans vos fiches, et les « vu » à retrouver.</p>
 
-                <section class="dg-panel" aria-labelledby="dgOneTitle">
+                <div class="dg-tabs" role="tablist" aria-label="Parties du diagnostic">
+                    <button type="button" class="dg-tab" role="tab" id="dgTab-list" data-tab="list" aria-controls="dgPanel-list">Éléments non enrichis <span class="cmn-count cmn-warn"></span></button>
+                    <button type="button" class="dg-tab" role="tab" id="dgTab-quality" data-tab="quality" aria-controls="dgPanel-quality">Fiches incomplètes <span class="cmn-count cmn-warn"></span></button>
+                    <button type="button" class="dg-tab" role="tab" id="dgTab-links" data-tab="links" aria-controls="dgPanel-links">Anciens « vu » à relier <span class="cmn-count cmn-warn"></span></button>
+                    <button type="button" class="dg-tab" role="tab" id="dgTab-one" data-tab="one" aria-controls="dgPanel-one">Vérifier un élément</button>
+                </div>
+
+                <section class="dg-panel" role="tabpanel" id="dgPanel-one" aria-labelledby="dgTab-one" hidden>
+                    <button type="button" class="dg-back" id="dgBack" hidden>← Retour à la liste</button>
                     <h3 id="dgOneTitle">Vérifier un élément</h3>
-                    <p>Collez le nom d'un fichier ou d'un dossier, avec son tag <code>{préfixe-ID}</code>.</p>
+                    <p>Collez le nom d'un fichier ou d'un dossier, avec son tag <code>{préfixe-ID}</code> : son chemin est rejoué, du nom jusqu'aux images, et s'arrête à la première étape qui bloque. Rien n'est modifié.</p>
                     <form class="dg-form" id="dgForm">
                         <div class="inputContainer">
                             <input is="emby-input" type="text" id="dgName" label="Nom du fichier ou du dossier" placeholder="Ma vidéo {dm-123}.mkv" autocomplete="off" />
@@ -121,7 +136,7 @@
                     <div id="dgResult" role="status" aria-live="polite"></div>
                 </section>
 
-                <section class="dg-panel" aria-labelledby="dgListTitle">
+                <section class="dg-panel" role="tabpanel" id="dgPanel-list" aria-labelledby="dgTab-list" hidden>
                     <div class="dg-list-head">
                         <h3 id="dgListTitle">Éléments non enrichis de la médiathèque</h3>
                         <span class="dg-when" id="dgWhen"></span>
@@ -132,7 +147,7 @@
                     <p class="dg-note">Cette liste ne fait aucun appel aux sources : elle lit les noms, les sources, les réglages des médiathèques et ce que le plugin a déjà enregistré. Pour connaître la réponse d'une source (404, délai dépassé…), lancez le diagnostic de la ligne. Pour un épisode, seul ce diagnostic dit si la source répond : la liste ne peut le savoir que pour les séries et les saisons. Une série qui ne porte aucun tag n'est pas listée : elle ne concerne pas le plugin.</p>
                 </section>
 
-                <section class="dg-panel" aria-labelledby="dgQualityTitle">
+                <section class="dg-panel" role="tabpanel" id="dgPanel-quality" aria-labelledby="dgTab-quality" hidden>
                     <div class="dg-list-head">
                         <h3 id="dgQualityTitle">Fiches incomplètes</h3>
                         <span class="dg-when" id="dgQualityWhen"></span>
@@ -143,7 +158,7 @@
                     <div id="dgQualityList"></div>
                 </section>
 
-                <section class="dg-panel" aria-labelledby="dgLinksTitle">
+                <section class="dg-panel" role="tabpanel" id="dgPanel-links" aria-labelledby="dgTab-links" hidden>
                     <div class="dg-list-head">
                         <h3 id="dgLinksTitle">Anciens « vu » à relier</h3>
                         <a is="emby-linkbutton" class="raised emby-button" id="dgLinksOpen" href="#/configurationpage?name=CustomMetadataWatchLinks"><span>Ouvrir</span></a>
@@ -188,6 +203,51 @@
                     centre();
                 }, function() { /* counters are a comfort: the page works without them */ });
             }
+
+            // ---------------- one part at a time; the page opens again on the last one
+            var TABS = ['list', 'quality', 'links', 'one'], TAB_KEY = 'cm-diagnostic-tab', backTo = 0;
+
+            function showTab(name, keep) {
+                TABS.forEach(function (t) {
+                    var on = t === name, tab = qs('#dgTab-' + t);
+                    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+                    tab.tabIndex = on ? 0 : -1;
+                    qs('#dgPanel-' + t).hidden = !on;
+                });
+                qs('#dgBack').hidden = true;
+                if (keep) { try { localStorage.setItem(TAB_KEY, name); } catch (err) { /* opens on the first one */ } }
+            }
+
+            function lastTab() {
+                var name = null;
+                try { name = localStorage.getItem(TAB_KEY); } catch (err) { /* the first one */ }
+                return TABS.indexOf(name) < 0 ? TABS[0] : name;
+            }
+
+            function tabCount(name, count) {
+                qs('#dgTab-' + name + ' .cmn-count').textContent = count ? count.toLocaleString('fr-FR') : '';
+            }
+
+            qs('.dg-tabs').addEventListener('click', function (e) {
+                var tab = e.target.closest('[data-tab]');
+                if (tab) { showTab(tab.getAttribute('data-tab'), true); }
+            });
+            qs('.dg-tabs').addEventListener('keydown', function (e) {
+                var tab = e.target.closest('[data-tab]'), at = tab ? TABS.indexOf(tab.getAttribute('data-tab')) : -1;
+                var to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: TABS.length - 1 }[e.key];
+                if (at < 0 || to === undefined) { return; }
+                e.preventDefault();
+                e.stopPropagation();
+                to = TABS[(to + TABS.length) % TABS.length];
+                showTab(to, true);
+                qs('#dgTab-' + to).focus();
+            });
+            qs('#dgBack').addEventListener('click', function () {
+                showTab('list', true);
+                window.scrollTo(0, backTo);
+                var from = Array.prototype.filter.call(page.querySelectorAll('[data-diagnose]'), function (b) { return b.getAttribute('data-diagnose') === qs('#dgName').value; })[0];
+                (from || qs('#dgTab-list')).focus({ preventScroll: true });
+            });
 
             function escapeHtml(text) {
                 return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -257,6 +317,7 @@
             var QUALITY_PAGE = 50, gap = '', quality = null;
 
             function renderQuality() {
+                tabCount('quality', quality.Checked - quality.Complete);
                 var html = '';
                 if (quality.Checked > quality.Complete) {
                     var tile = function (key, count, label) { return '<button type="button" class="dg-tile" data-gap="' + key + '" aria-pressed="' + (gap === key ? 'true' : 'false') + '"><b>' + count.toLocaleString('fr-FR') + '</b><span>' + label + '</span></button>'; };
@@ -312,6 +373,7 @@
             // ---------------- the library list
             function renderList() {
                 var tiles = qs('#dgTiles'), box = qs('#dgList');
+                tabCount('list', list && list.Total);
                 if (!list) {
                     tiles.innerHTML = '';
                     qs('#dgWhen').textContent = '';
@@ -354,7 +416,11 @@
                 var button = e.target.closest('[data-diagnose]');
                 if (!button) { return; }
                 qs('#dgName').value = button.getAttribute('data-diagnose');
-                qs('#dgOneTitle').scrollIntoView({ block: 'start' });
+                backTo = window.pageYOffset;
+                showTab('one');
+                qs('#dgBack').hidden = false;
+                window.scrollTo(0, 0);
+                qs('#dgBack').focus({ preventScroll: true });
                 diagnose();
             });
 
@@ -373,9 +439,11 @@
 
             page.addEventListener('pageshow', function () {
                 loadNavStatus();
+                showTab(lastTab());
+                // the server keeps its last reading: quick, and the count shows without opening the tab
+                loadQuality(false);
                 ApiClient.getJSON(ApiClient.getUrl('CustomMetadata/WatchLinks/Users')).then(function (users) {
-                    var left = users.reduce(function (n, u) { return n + u.Left; }, 0);
-                    qs('#dgLinksTitle').textContent = 'Anciens « vu » à relier' + (left ? ' (' + left + ')' : '');
+                    tabCount('links', users.reduce(function (n, u) { return n + u.Left; }, 0));
                 }, function () { /* the button is enough */ });
                 filter = '';
                 // 204 (never checked) comes back as an empty answer

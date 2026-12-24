@@ -225,7 +225,7 @@ async function uiPart() {
     check('schedule: chosen in the editor, stored', !!stored);
 
     // incomplete elements
-    await open('CustomMetadataDiagnostic'); await page.click('#dgQualityScan'); await page.waitForSelector(`${D} #dgQualityTiles .dg-tile`);
+    await open('CustomMetadataDiagnostic'); await page.click('#dgTab-quality'); await page.click('#dgQualityScan'); await page.waitForSelector(`${D} #dgQualityTiles .dg-tile`);
     await page.click('#dgQualityTiles .dg-tile:nth-child(2)'); await page.waitForTimeout(600);
     const label = await page.textContent('#dgQualityTiles .dg-tile[aria-pressed="true"] b');
     check('quality: a tile filters the list', String(Math.min(50, Number(label))) === String(await page.locator('#dgQualityList [data-fix]').count()), label);

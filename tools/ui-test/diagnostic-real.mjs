@@ -58,6 +58,7 @@ try {
 
   // ---- 2. Diagnostic: the library list
   await open('CustomMetadataDiagnostic', D);
+  await page.click(`${D} #dgTab-list`);
   await page.click(`${D} #dgScan`);
   await page.waitForSelector(`${D} .dg-tile`, { state: 'visible', timeout: 30000 });
   const rows = await page.$$eval(`${D} .dg-row:not(.dg-row-head)`, els => els.map(e => e.textContent));
@@ -65,9 +66,29 @@ try {
   check('list: a row without a tag has no diagnose button', await page.$$eval(`${D} .dg-row`, els => els.filter(e => e.textContent.includes('Sans identifiant')).every(e => !e.querySelector('[data-diagnose]'))));
   check('tab bar: the diagnostic counter follows the list', (await page.$eval(`${D} [data-cmn-count="diagnostic"]`, e => e.textContent)) === (await page.$eval(`${D} .dg-tile b`, e => e.textContent)));
   await shot('D1-list-1440');
+  const shown = () => page.$$eval(`${D} .dg-panel`, els => els.filter(e => e.offsetParent).map(e => e.id.replace('dgPanel-', '')).join());
+  const tabs = await page.$$eval(`${D} .dg-tab`, els => els.map(e => ({ text: e.textContent.trim(), bottom: e.getBoundingClientRect().bottom })));
+  check('tabs: the four parts at the top of the page, one shown', tabs.length === 4 && tabs.every(t => t.bottom < 400) && await shown() === 'list', tabs.map(t => t.text).join(' | '));
+  check('tabs: the list is counted', (await page.textContent(`${D} #dgTab-list .cmn-count`)) === (await page.$eval(`${D} .dg-tile b`, e => e.textContent)));
+  const row = page.locator(`${D} [data-diagnose]`).last();
+  if (await row.count()) {
+    const name = await row.getAttribute('data-diagnose'); await row.scrollIntoViewIfNeeded(); const y = await page.evaluate(() => window.pageYOffset);
+    await row.click(); await page.waitForSelector(`${D} .dg-verdict`);
+    check('tabs: a row is diagnosed in its own part', await shown() === 'one' && await page.inputValue(`${D} #dgName`) === name && await page.isVisible(`${D} #dgBack`));
+    await page.click(`${D} #dgBack`);
+    check('tabs: and back to the same place of the list', await shown() === 'list' && Math.abs(await page.evaluate(() => window.pageYOffset) - y) < 80, y);
+  } else { check('tabs: a row to diagnose', false, 'none in the list'); }
+  await page.focus(`${D} #dgTab-list`); await page.keyboard.press('ArrowRight');
+  check('tabs: arrow keys', await shown() === 'quality' && await page.evaluate(() => document.activeElement.id) === 'dgTab-quality');
+  await page.click(`${D} #dgTab-links`); await page.waitForTimeout(400); await shot('D1b-links-1440');
+  await page.click(`${D} #dgLinksOpen`); await page.click('#CustomMetadataWatchLinksPage .wl-back'); await page.waitForSelector(`${D} #dgLinksOpen`, { state: 'visible' });
+  check('tabs: back from the links screen, on the same part', await shown() === 'links');
+  await page.reload(); await page.waitForSelector(`${D} #dgLinksOpen`, { state: 'visible' });
+  check('tabs: the last one is kept', await shown() === 'links');
 
   // ---- 3. Diagnostic: one element, step by step
   const diagnose = async (name, kind = '') => {
+    await page.click(`${D} #dgTab-one`);
     await page.fill(`${D} #dgName`, name);
     await page.selectOption(`${D} #dgKind`, kind);
     await page.click(`${D} #dgRun`);

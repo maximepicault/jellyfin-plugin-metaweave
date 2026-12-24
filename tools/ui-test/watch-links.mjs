@@ -71,8 +71,9 @@ try {
   await page.waitForFunction(() => !location.hash.includes('login')); await wait(1500);
   const P = '#CustomMetadataWatchLinksPage:not(.hide) ', $ = s => page.locator(P + s);
   await page.goto(`${J}/web/#/configurationpage?name=CustomMetadataDiagnostic`);
-  await page.locator('#dgLinksTitle', { hasText: '(' }).waitFor();
-  check('the Diagnostic page counts them', /\(\d+\)/.test(await page.locator('#dgLinksTitle').textContent()), await page.locator('#dgLinksTitle').textContent());
+  const count = page.locator('#dgTab-links .cmn-count'); await page.locator('#dgTab-links', { hasText: /\d/ }).waitFor();
+  check('the Diagnostic page counts them', Number((await count.textContent()).replace(/\D/g, '')) >= 5, await count.textContent());
+  await page.locator('#dgTab-links').click();
   await page.locator('#dgLinksOpen').click(); await $('.wl-old').first().waitFor();
   const pick = async () => { await $('#wlUser').selectOption({ label: await $('#wlUser option').filter({ hasText: NAME }).first().textContent() }); await $('.wl-old').filter({ hasText: 'VID_0412' }).waitFor(); };
   await pick();
