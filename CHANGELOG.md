@@ -17,6 +17,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 - **Linking the rest by hand**: the new screen « Relier les anciens « vu » », opened from the Diagnostic page, lists the videos watched under a name nothing can recognise any more. Say which video each one is today, and its watched state comes back with its real date. Several former names can go to the same episode.
 - **Sources: one block per source, its connectors inside** (API or dump, local, people), each with its state. « + Ajouter un connecteur » keeps the name and the prefix. Beyond five sources each one is a single line that opens on a click, with a search and the filters « À vérifier » and « Désactivées ».
 - **Settings one section at a time**, from a menu that shows the state of each: metadata, missing episodes, theme, notifications, cache, backup, former configuration. What depends on a switched-off setting is greyed, and changes can be undone before saving.
+- **People as a gallery of round faces**, as Jellyfin shows them, with the entry beside it in four tabs and filters for those without a photo or entered twice. The photo is framed once for its two uses: round in the casts, tall on the person's page; « Carrée » remains for tight or wide pictures.
 - **Diagnostic page in four tabs** (« Éléments non enrichis », « Fiches incomplètes », « Anciens « vu » à relier », « Vérifier un élément »), each with its count: no more scrolling past a long list. The page opens again on the last tab used.
 - **« Mon année » is filled with your own pictures**: a wall of posters behind the hours, each month's bar shows what was watched the most, genres are picture tiles, the first series and the faces are larger. The wall comes alive: posters fall in place while the hours count up, then slide along slowly; « Arrêter » stops it, and it stays still when the device asks for less motion.
 - **Fix: « Mon année » left out part of the hours** of a series spread over several folders that Jellyfin merges into one.
@@ -29,6 +30,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 - **Incomplete elements** (Diagnostic page): series, seasons and episodes without a title, synopsis, picture, date or cast, with a button to complete them.
 - Theme: administrators get a « Modifier dans le plugin » button on the page of an element of one of their sources.
 - Settings: leaving the page with unsaved changes asks first. A source alone on its prefix shows its card and its refresh choices side by side. Main buttons share one blue, readable with white text.
+- Fix, on phones: tapping a person in « Personnes » seemed to do nothing, because the sheet opened below the screen.
 - Fix: small layout defects of the configuration pages (a stray arrow in Réglages, pages one pixel too wide, gaps under check boxes).
 - Fix: columns of the Diagnostic list were not aligned from one row to the next.
 - Fix: on phones, links of the theme's detail pages were too small to touch, and the length of a missing episode was unreadable.

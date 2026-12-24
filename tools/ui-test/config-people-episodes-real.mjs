@@ -115,7 +115,7 @@ try {
   check('saved: role and type', byKey['episode:dm-a1v2'] && byKey['episode:dm-a1v2'][0].Role === 'Présentatrice' && byKey['episode:dm-a1v2'][0].Type === 'GuestStar', JSON.stringify(byKey['episode:dm-a1v2']));
   check('saved: copied to the other episodes of the season', ['dm-a1v3', 'dm-a1v4'].map(k => 'episode:' + k).every(k => byKey[k] && byKey[k].some(c => c.PersonId === 'pers01')), JSON.stringify(Object.keys(byKey)));
   check('saved: existing casts are kept', byKey['episode:dm-a1v1'] && byKey['episode:dm-a1v1'].length >= 2, JSON.stringify(byKey['episode:dm-a1v1']));
-  check('indicator reset', (await evalJs(`document.querySelector('${P} #ppDirty').textContent`)) === 'Aucune modification');
+  check('indicator reset', (await evalJs(`document.querySelector('${P} #ppDirty').textContent`)).includes('Enregistré'));
   const treeInfo = await evalJs(`(function(){var b=document.querySelector('${P} [data-ep-season]'); return b.querySelector('.pp-item-ids').textContent + '|' + (b.querySelector('.pp-count')||{}).textContent;})()`);
   check('season counter in the tree = number of episodes with a cast', treeInfo.split('|')[0].startsWith(treeInfo.split('|')[1] + ' '), treeInfo);
   // Cast of the series, of the season, then « Par identifiant » (distinct types for one identifier)

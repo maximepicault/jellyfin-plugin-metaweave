@@ -93,6 +93,14 @@ const cropperChecks = async () => {
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: cx - 40, y: cy - 30, button: 'left', clickCount: 1 });
   const tf2 = await evalJs(`document.querySelector('${P} .pp-crop-view img').style.transform`);
   check('cropper: dragging moves the picture', tf2 !== tf1, tf1 + ' -> ' + tf2);
+  // One framing, shown in the two places Jellyfin uses a person's picture: round in the casts, whole on the person's page
+  const shapes = async () => JSON.parse(await evalJs(`JSON.stringify(['.pp-crop-view', '.pp-crop-out', '.pp-crop-out.pp-page'].map(function(s){var r=document.querySelector('${P} '+s).getBoundingClientRect(); return Math.round(100*r.height/r.width)/100;}))`));
+  const square = await shapes();
+  check('cropper: a square picture starts square', square.join() === '1,1,1', square.join());
+  await click(`${P} [data-crop-shape="1.5"]`); await wait(200);
+  const tall = await shapes();
+  check('cropper: « En hauteur » frames 2:3, the circle stays round', tall[0] === 1.5 && tall[1] === 1 && tall[2] === 1.5, tall.join());
+  check('cropper: both previews follow the same framing', (await evalJs(`Array.from(document.querySelectorAll('${P} .pp-crop-out img')).every(function(i){return /translate\\(.*scale\\(/.test(i.style.transform);})`)) === true);
   await shot('P3b-cropper-1440');
   await click(`${P} [data-crop-ok]`);
   await wait(1500);
@@ -202,7 +210,9 @@ try {
   check('saved: 3 people', saved.People.length === 3, String(saved.People.length));
   check('saved: Camille has two identifiers (pe-p1, pe-p3)', camille && camille.Links.map(l => l.Prefix + '-' + l.ExternalId).sort().join() === 'pe-p1,pe-p3', JSON.stringify(camille && camille.Links));
   check('saved: Émile with uploaded photo', emile && /^local:\/\/img\/people-directory\//.test(emile.Photo), JSON.stringify(emile));
-  check('indicator reset', (await evalJs(`document.querySelector('${P} #ppDirty').textContent`)) === 'Aucune modification');
+  check('indicator reset', (await evalJs(`document.querySelector('${P} #ppDirty').textContent`)).includes('Enregistré'));
+  await wait(4500);
+  check('save bar gone once nothing is left to save', (await evalJs(`document.querySelector('${P} #ppSave').offsetParent === null`)) === true);
 
   // Manual entry (unsaved)
   await click(`${P} #ppAddManual`); await wait(300);

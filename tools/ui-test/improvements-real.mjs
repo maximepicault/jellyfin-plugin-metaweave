@@ -89,6 +89,7 @@ try {
   await open('CustomMetadataPeople', P);
   await page.waitForSelector(`${P} .pp-item[data-person]`, { state: 'visible' });
   await page.click(`${P} .pp-item[data-person]`);
+  await page.click(`${P} [data-goto-merge]`);   // told on the entry itself, whatever its open tab
   await page.waitForSelector(`${P} .pp-merge`, { state: 'visible' });
   check('merge: offered, the entry with the same name comes first', (await text(`${P} #ppMergeWith option`)).includes('même nom'));
   await page.$eval(`${P} .pp-merge`, e => e.scrollIntoView({ block: 'center' }));

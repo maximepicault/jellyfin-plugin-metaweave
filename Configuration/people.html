@@ -29,7 +29,7 @@
         #CustomMetadataPeoplePage .cmd-actions button:focus-visible { outline: 2px solid #00a4dc; outline-offset: 2px; }
         #CustomMetadataPeoplePage .cmd-actions [data-cmd="ok"] { border-color: #00779f; background: #00779f; }
         #CustomMetadataPeoplePage .cmd-actions [data-cmd="ok"].cmd-danger { border-color: #c0392b; background: #c0392b; }
-        #CustomMetadataPeoplePage .pp-wrap { container-type: inline-size; }
+        #CustomMetadataPeoplePage .pp-wrap { container: pp-wrap / inline-size; }
         #CustomMetadataPeoplePage a.pp-link, #CustomMetadataPeoplePage .pp-linkbtn { color: var(--pp-link); text-decoration: none; background: none; border: 0; padding: 6px 0; font: inherit; font-weight: 600; cursor: pointer; }
         #CustomMetadataPeoplePage a.pp-link:hover, #CustomMetadataPeoplePage .pp-linkbtn:hover { text-decoration: underline; }
         /* Tab bar shared by the plugin's pages: keep it identical in config.html, missing.html, people.html and diagnostic.html */
@@ -45,7 +45,10 @@
         #CustomMetadataPeoplePage .cmn-count:empty { display: none; }
         #CustomMetadataPeoplePage .cmn-count.cmn-alert { background: #c0392b; }
         #CustomMetadataPeoplePage .cmn-count.cmn-warn { background: #a8620f; }
-        #CustomMetadataPeoplePage h2 { margin: 0 0 4px; font-size: 26px; font-weight: 400; }
+        #CustomMetadataPeoplePage h2 { margin: 0 0 4px; font-weight: 400; }
+        #CustomMetadataPeoplePage .pp-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 44px; margin: 0 0 12px; }
+        #CustomMetadataPeoplePage .pp-top h2 { margin: 0; }
+        #CustomMetadataPeoplePage .pp-top .emby-button { margin: 0; }
         #CustomMetadataPeoplePage .pp-lead { margin: 0 0 20px; max-width: 800px; color: var(--pp-muted); line-height: 1.5; }
         #CustomMetadataPeoplePage .pp-hint { margin-top: 6px; font-size: 13px; line-height: 1.45; color: var(--pp-muted); }
         #CustomMetadataPeoplePage .pp-add { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; padding: 16px 18px; border: 1px solid var(--pp-border); border-radius: 10px; background: var(--pp-surface); }
@@ -75,28 +78,65 @@
         #CustomMetadataPeoplePage .pp-item-ids { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--pp-muted); font-family: monospace; }
         #CustomMetadataPeoplePage .pp-badge { flex-shrink: 0; padding: 2px 8px; border-radius: 10px; border: 1px solid rgba(240, 160, 64, 0.6); color: #f3c88a; font-size: 11px; font-weight: 700; }
         #CustomMetadataPeoplePage .pp-avatar { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--pp-surface); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--pp-muted); }
-        #CustomMetadataPeoplePage .pp-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        #CustomMetadataPeoplePage .pp-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+        /* Directory: faces in circles, as Jellyfin shows them in a cast, and the sheet of the chosen person on the right */
+        #CustomMetadataPeoplePage .pp-dir { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; align-items: start; scroll-margin-top: 72px; }
+        #CustomMetadataPeoplePage .pp-find { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; }
+        #CustomMetadataPeoplePage .pp-find .pp-search, #CustomMetadataPeoplePage .pp-castbar .pp-search { flex: 1 1 240px; min-width: 0; min-height: 42px; box-sizing: border-box; padding: 0 12px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; border: 1px solid transparent; border-radius: 6px; }
+        #CustomMetadataPeoplePage .pp-find .pp-search { max-width: 420px; }
+        #CustomMetadataPeoplePage .pp-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; }
+        #CustomMetadataPeoplePage .pp-people .pp-empty { grid-column: 1 / -1; }
+        #CustomMetadataPeoplePage .pp-people .pp-item { flex-direction: column; gap: 9px; min-width: 0; padding: 10px 6px 12px; border: 0; border-radius: 10px; text-align: center; }
+        #CustomMetadataPeoplePage .pp-people .pp-item:focus-visible, #CustomMetadataPeoplePage .pp-ptab:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 2px; }
+        #CustomMetadataPeoplePage .pp-people .pp-avatar { flex: none; width: min(100%, 112px); height: auto; aspect-ratio: 1; font-size: 34px; font-weight: 700; }
+        #CustomMetadataPeoplePage .pp-people .pp-item[aria-current="true"] .pp-avatar { box-shadow: 0 0 0 3px var(--pp-accent); }
+        #CustomMetadataPeoplePage .pp-people .pp-item-text { flex: none; width: 100%; }
+        #CustomMetadataPeoplePage .pp-people .pp-item-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+        #CustomMetadataPeoplePage .pp-people .pp-item-ids { font-family: inherit; }
+        #CustomMetadataPeoplePage .pp-people .pp-item-ids.warn { color: #ffc46b; }
+        #CustomMetadataPeoplePage .pp-avatar.pp-noimg, #CustomMetadataPeoplePage .pp-tall.pp-noimg { background: none; outline: 2px dashed rgba(255, 255, 255, 0.28); outline-offset: -2px; }
+        #CustomMetadataPeoplePage .pp-stack .pp-avatar.pp-noimg, #CustomMetadataPeoplePage .pp-pchip .pp-avatar.pp-noimg { background: #3a4046; outline: 0; }
+        #CustomMetadataPeoplePage #ppDetail { position: sticky; top: 84px; container-type: inline-size; gap: 16px; max-height: calc(100vh - 176px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+        #CustomMetadataPeoplePage #ppDetail .inputContainer + .inputContainer { margin-top: 0; }
+        #CustomMetadataPeoplePage .pp-who { display: flex; align-items: center; gap: 14px; min-width: 0; }
+        #CustomMetadataPeoplePage .pp-who .pp-avatar { flex: none; width: 72px; height: 72px; font-size: 26px; font-weight: 700; }
+        #CustomMetadataPeoplePage .pp-who > div { min-width: 0; }
+        #CustomMetadataPeoplePage .pp-who h3 { overflow-wrap: anywhere; line-height: 1.25; }
+        #CustomMetadataPeoplePage .pp-who p { margin: 4px 0 0; font-size: 13px; color: var(--pp-muted); overflow-wrap: anywhere; }
+        #CustomMetadataPeoplePage .pp-ptabs { display: flex; flex-wrap: wrap; gap: 6px; }
+        #CustomMetadataPeoplePage .pp-back { display: none; align-self: flex-start; }
+        #CustomMetadataPeoplePage .pp-panes { display: flex; flex-direction: column; gap: 18px; }
+        #CustomMetadataPeoplePage #ppDetail[data-ptab="info"] [data-ppane]:not([data-ppane="info"]), #CustomMetadataPeoplePage #ppDetail[data-ptab="images"] [data-ppane]:not([data-ppane="images"]), #CustomMetadataPeoplePage #ppDetail[data-ptab="links"] [data-ppane]:not([data-ppane="links"]), #CustomMetadataPeoplePage #ppDetail[data-ptab="sources"] [data-ppane]:not([data-ppane="sources"]) { display: none; }
+        #CustomMetadataPeoplePage .pp-shapes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 26px; }
+        #CustomMetadataPeoplePage .pp-shapes figure { display: flex; flex-direction: column; align-items: center; gap: 9px; margin: 0; text-align: center; }
+        #CustomMetadataPeoplePage .pp-shapes figcaption { display: flex; flex-direction: column; max-width: 170px; font-size: 14px; }
+        #CustomMetadataPeoplePage .pp-shapes figcaption span { font-size: 13px; color: var(--pp-muted); }
+        #CustomMetadataPeoplePage .pp-shapes .pp-avatar { flex: none; width: 112px; height: 112px; font-size: 34px; font-weight: 700; }
+        #CustomMetadataPeoplePage .pp-tall { display: flex; align-items: center; justify-content: center; width: 75px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 6px; background: var(--pp-surface); color: var(--pp-muted); font-size: 26px; font-weight: 700; }
+        #CustomMetadataPeoplePage .pp-tall img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+        @container (min-width: 1500px) { #CustomMetadataPeoplePage .pp-dir { grid-template-columns: minmax(0, 1fr) 460px; } }
+        /* Narrow: the faces OR the sheet, never one under the other */
+        @container pp-wrap (max-width: 860px) { #CustomMetadataPeoplePage .pp-back { display: block; } #CustomMetadataPeoplePage .pp-dir { grid-template-columns: minmax(0, 1fr); } #CustomMetadataPeoplePage .pp-dir:not(.pp-seen) #ppDetail, #CustomMetadataPeoplePage .pp-dir.pp-seen .pp-gallery { display: none; } #CustomMetadataPeoplePage #ppDetail { position: static; max-height: none; overflow: visible; } }
+        @container (max-width: 500px) { #CustomMetadataPeoplePage .pp-people { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; } #CustomMetadataPeoplePage .pp-find .pp-search { max-width: none; flex-basis: 100%; } }
         #CustomMetadataPeoplePage .pp-empty { padding: 22px; line-height: 1.6; color: var(--pp-muted); text-align: center; }
-        #CustomMetadataPeoplePage .pp-detail { display: flex; flex-direction: column; gap: 20px; min-width: 0; max-width: 980px; box-sizing: border-box; padding: 22px; border: 1px solid var(--pp-border); border-radius: 10px; background: var(--pp-surface); }
+        #CustomMetadataPeoplePage .pp-detail { scroll-margin-top: 72px; display: flex; flex-direction: column; gap: 20px; min-width: 0; max-width: 980px; box-sizing: border-box; padding: 22px; border: 1px solid var(--pp-border); border-radius: 10px; background: var(--pp-surface); }
         #CustomMetadataPeoplePage .pp-detail h3 { margin: 0; font-size: 20px; font-weight: 600; }
         #CustomMetadataPeoplePage .pp-detail h4 { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--pp-muted); }
         #CustomMetadataPeoplePage .pp-detail .inputContainer { margin: 0; }
         #CustomMetadataPeoplePage .pp-detail .inputLabel { display: block; margin-bottom: 6px; }
         #CustomMetadataPeoplePage .pp-detail textarea { display: block; width: 100%; box-sizing: border-box; min-height: 96px; padding: 10px 12px; resize: vertical; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; line-height: 1.45; border: 1px solid transparent; border-radius: 4px; }
         #CustomMetadataPeoplePage .pp-detail textarea:focus { outline: none; border-color: var(--pp-accent); }
-        #CustomMetadataPeoplePage .pp-photo { display: flex; gap: 16px; align-items: flex-start; }
-        #CustomMetadataPeoplePage .pp-photo .pp-avatar { flex-basis: 110px; width: 110px; height: 110px; font-size: 28px; }
-        #CustomMetadataPeoplePage .pp-photo-ctl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
         #CustomMetadataPeoplePage .pp-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
         #CustomMetadataPeoplePage .pp-btns .emby-button { margin: 0; }
-        #CustomMetadataPeoplePage .pp-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+        #CustomMetadataPeoplePage .pp-hint + .pp-btns { margin-top: 10px; }
+        #CustomMetadataPeoplePage .pp-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
         #CustomMetadataPeoplePage .pp-info-grid .pp-span { grid-column: 1 / -1; }
         #CustomMetadataPeoplePage .pp-links { display: flex; flex-direction: column; gap: 10px; }
         #CustomMetadataPeoplePage .pp-link-row { display: grid; grid-template-columns: minmax(170px, 250px) minmax(120px, 1fr) auto; gap: 10px; align-items: center; }
         #CustomMetadataPeoplePage .pp-link-row input, #CustomMetadataPeoplePage .pp-link-row select { min-height: 40px; box-sizing: border-box; width: 100%; padding: 0 10px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; border: 1px solid transparent; border-radius: 4px; }
         #CustomMetadataPeoplePage .pp-link-row select option { color: #000; }
         #CustomMetadataPeoplePage .pp-link-actions { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-        @container (max-width: 640px) { #CustomMetadataPeoplePage .pp-info-grid { grid-template-columns: minmax(0, 1fr); } #CustomMetadataPeoplePage .pp-link-row { grid-template-columns: minmax(0, 1fr); } #CustomMetadataPeoplePage .pp-photo { flex-direction: column; } }
+        @container (max-width: 640px) { #CustomMetadataPeoplePage .pp-info-grid { grid-template-columns: minmax(0, 1fr); } #CustomMetadataPeoplePage .pp-link-row { grid-template-columns: minmax(0, 1fr); } }
         #CustomMetadataPeoplePage .pp-backdrops { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
         #CustomMetadataPeoplePage .pp-bd { position: relative; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.08); }
         #CustomMetadataPeoplePage .pp-bd img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -128,8 +168,9 @@
         #CustomMetadataPeoplePage .pp-danger strong { color: #ff9a8c; font-size: 14px; }
         #CustomMetadataPeoplePage .pp-danger .emby-button { margin: 0; background: transparent; border: 1px solid #c0392b; color: #ff9a8c; }
         #CustomMetadataPeoplePage .pp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
-        #CustomMetadataPeoplePage .pp-tab { height: 40px; padding: 0 16px; background: none; border: 1px solid var(--pp-border); border-radius: 20px; color: var(--pp-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-        #CustomMetadataPeoplePage .pp-tab[aria-selected="true"] { color: #fff; border-color: var(--pp-accent); background: rgba(0, 164, 220, 0.16); }
+        #CustomMetadataPeoplePage .pp-tab, #CustomMetadataPeoplePage .pp-ptab { height: 40px; padding: 0 16px; background: none; border: 1px solid var(--pp-border); border-radius: 20px; color: var(--pp-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+        #CustomMetadataPeoplePage .pp-ptab { height: 36px; padding: 0 12px; }
+        #CustomMetadataPeoplePage .pp-tab[aria-selected="true"], #CustomMetadataPeoplePage .pp-ptab[aria-selected="true"], #CustomMetadataPeoplePage .pp-filter button[aria-pressed="true"] { color: #fff; border-color: var(--pp-accent); background: rgba(0, 164, 220, 0.16); }
         #CustomMetadataPeoplePage .pp-group { padding: 10px 10px 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pp-muted); display: flex; justify-content: space-between; gap: 8px; }
         #CustomMetadataPeoplePage .pp-group-btn { min-height: 48px; padding: 8px 10px; width: 100%; box-sizing: border-box; border: 0; border-left: 3px solid transparent; background: rgba(255, 255, 255, 0.05); border-radius: 6px; margin-top: 8px; font: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: inherit; cursor: pointer; text-align: left; align-items: center; }
         #CustomMetadataPeoplePage .pp-group-btn:hover { background: rgba(255, 255, 255, 0.06); }
@@ -174,20 +215,19 @@
         @container (max-width: 700px) { #CustomMetadataPeoplePage .pp-cast-row { grid-template-columns: 40px minmax(0, 1fr) auto; } #CustomMetadataPeoplePage .pp-cast-row .pp-cast-role, #CustomMetadataPeoplePage .pp-cast-row .pp-cast-type { grid-column: 2 / -1; } }
         /* Distribution tab: toolbar, then series (list and detail) or photo albums */
         #CustomMetadataPeoplePage .pp-castbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; max-width: 1340px; margin: 0 0 16px; }
-        #CustomMetadataPeoplePage .pp-castbar .pp-search { flex: 1 1 240px; min-width: 0; min-height: 42px; box-sizing: border-box; padding: 0 12px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; border: 1px solid transparent; border-radius: 6px; }
-        #CustomMetadataPeoplePage .pp-castbar .pp-search:focus { outline: none; border-color: var(--pp-accent); }
+        #CustomMetadataPeoplePage .pp-search:focus { outline: none; border-color: var(--pp-accent); }
         #CustomMetadataPeoplePage .pp-seg { display: flex; }
         #CustomMetadataPeoplePage .pp-seg button { min-height: 42px; padding: 0 20px; border: 1px solid var(--pp-border); background: var(--pp-surface); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
         #CustomMetadataPeoplePage .pp-seg button:first-child { border-radius: 6px 0 0 6px; }
         #CustomMetadataPeoplePage .pp-seg button:last-child { border-left: 0; border-radius: 0 6px 6px 0; }
-        #CustomMetadataPeoplePage .pp-seg button[aria-pressed="true"], #CustomMetadataPeoplePage .pp-filter button[aria-pressed="true"] { background: #00779f; border-color: #00779f; color: #fff; }
+        #CustomMetadataPeoplePage .pp-seg button[aria-pressed="true"] { background: #00779f; border-color: #00779f; color: #fff; }
         #CustomMetadataPeoplePage .pp-castbar .pp-linkbtn[aria-pressed="true"] { text-decoration: underline; color: #fff; }
         #CustomMetadataPeoplePage .pp-layout.pp-solo { grid-template-columns: minmax(0, 980px); }
         #CustomMetadataPeoplePage .pp-layout.pp-solo .pp-list { display: none; }
         #CustomMetadataPeoplePage .pp-layout[hidden], #CustomMetadataPeoplePage .pp-ph[hidden] { display: none; }
         #CustomMetadataPeoplePage .pp-ph { max-width: 1340px; display: flex; flex-direction: column; gap: 16px; }
         #CustomMetadataPeoplePage .pp-filter { display: flex; flex-wrap: wrap; gap: 8px; }
-        #CustomMetadataPeoplePage .pp-filter button { min-height: 36px; padding: 0 14px; border: 1px solid var(--pp-border); border-radius: 18px; background: var(--pp-surface); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+        #CustomMetadataPeoplePage .pp-filter button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px solid var(--pp-border); border-radius: 18px; background: var(--pp-surface); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
         #CustomMetadataPeoplePage .pp-ph h4 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--pp-muted); }
         #CustomMetadataPeoplePage .pp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
         #CustomMetadataPeoplePage .pp-card { display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--pp-border); border-radius: 10px; background: var(--pp-surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -260,6 +300,10 @@
         #CustomMetadataPeoplePage .pp-bottom { position: sticky; bottom: 0; z-index: 5; margin: 24px -0.93em 0; }
         #CustomMetadataPeoplePage .pp-savebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 16px; border-top: 1px solid var(--pp-border); background: #181818; }
         #CustomMetadataPeoplePage .pp-savebar .emby-button { margin: 0; justify-content: center; text-align: center; }
+        #CustomMetadataPeoplePage #ppDetail:empty { display: none; }
+        #CustomMetadataPeoplePage .pp-savebar[data-idle="true"] { display: none; }
+        #CustomMetadataPeoplePage .pp-dirty.said { color: #7fd3a8; }
+        #CustomMetadataPeoplePage .pp-dirty.said + .pp-actions { visibility: hidden; }
         #CustomMetadataPeoplePage .pp-narrow { display: none; }
         #CustomMetadataPeoplePage .pp-item-ids.pp-plain { font-family: inherit; }
         @media (max-width: 600px) { #CustomMetadataPeoplePage .pp-wide { display: none; } #CustomMetadataPeoplePage .pp-narrow { display: inline; } }
@@ -270,17 +314,28 @@
         @media (max-width: 900px) { #CustomMetadataPeoplePage .pp-actions { width: 100%; } #CustomMetadataPeoplePage .pp-actions .emby-button { flex: 1 1 0; min-height: 44px; } }
         /* Photo cropper (zoom and move before upload) */
         #CustomMetadataPeoplePage .pp-crop-back { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.7); }
-        #CustomMetadataPeoplePage .pp-crop { width: min(380px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 8px; background: #202020; color: #fff; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
+        #CustomMetadataPeoplePage .pp-crop { width: min(680px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 1px solid var(--pp-border); border-radius: 10px; background: #202020; color: #fff; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
         #CustomMetadataPeoplePage .pp-crop h3 { margin: 0; font-size: 18px; font-weight: 600; }
-        #CustomMetadataPeoplePage .pp-crop-view { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 4px; background: #000; cursor: grab; touch-action: none; user-select: none; }
+        #CustomMetadataPeoplePage .pp-crop-two { display: flex; flex-wrap: wrap; gap: 20px 34px; }
+        #CustomMetadataPeoplePage .pp-crop-left { display: flex; flex-direction: column; gap: 12px; width: 240px; }
+        #CustomMetadataPeoplePage .pp-crop-view { --k: 1.5; position: relative; width: 100%; aspect-ratio: 1 / var(--k); overflow: hidden; border-radius: 6px; background: #000; cursor: grab; touch-action: none; user-select: none; }
+        #CustomMetadataPeoplePage .pp-crop-view:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 2px; }
+        #CustomMetadataPeoplePage .pp-crop-outs { flex: 1 1 280px; display: flex; align-items: center; justify-content: center; gap: 26px; }
+        #CustomMetadataPeoplePage .pp-crop-outs figure { display: flex; flex-direction: column; align-items: center; gap: 9px; margin: 0; text-align: center; font-size: 14px; }
+        #CustomMetadataPeoplePage .pp-crop-outs figcaption { display: flex; flex-direction: column; max-width: 160px; }
+        #CustomMetadataPeoplePage .pp-crop-outs figcaption span { font-size: 13px; color: var(--pp-muted); }
+        #CustomMetadataPeoplePage .pp-crop-out { position: relative; display: block; width: 128px; aspect-ratio: 1; overflow: hidden; border-radius: 50%; background: #000; }
+        #CustomMetadataPeoplePage .pp-crop-out.pp-page { --k: 1.5; width: 104px; aspect-ratio: 1 / var(--k); border-radius: 6px; }
+        #CustomMetadataPeoplePage .pp-crop-out img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; }
         #CustomMetadataPeoplePage .pp-crop-view.pp-drag { cursor: grabbing; }
         #CustomMetadataPeoplePage .pp-crop-view img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; -webkit-user-drag: none; }
-        #CustomMetadataPeoplePage .pp-crop-guide { position: absolute; inset: 0; pointer-events: none; border-radius: 50%; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.55); border: 2px solid rgba(255, 255, 255, 0.85); box-sizing: border-box; }
+        #CustomMetadataPeoplePage .pp-crop-guide { position: absolute; inset: 0 0 auto; aspect-ratio: 1; pointer-events: none; background: radial-gradient(circle closest-side, transparent calc(100% - 3px), #fff calc(100% - 2px), #fff calc(100% - 1px), rgba(0, 0, 0, 0.5) 100%); }
         #CustomMetadataPeoplePage .pp-crop-zoom { display: flex; align-items: center; gap: 10px; }
         #CustomMetadataPeoplePage .pp-crop-zoom input { flex: 1; accent-color: var(--pp-accent); }
-        #CustomMetadataPeoplePage .pp-crop-hint { font-size: 12px; opacity: 0.6; }
+        #CustomMetadataPeoplePage .pp-crop-hint { margin: 0; min-height: 2.9em; font-size: 13px; line-height: 1.45; color: var(--pp-muted); }
         #CustomMetadataPeoplePage .pp-crop-actions { display: flex; justify-content: flex-end; gap: 10px; }
         #CustomMetadataPeoplePage .pp-crop-actions .emby-button { margin: 0; }
+        @media (max-width: 660px) { #CustomMetadataPeoplePage .pp-crop-back { align-items: flex-start; } #CustomMetadataPeoplePage .pp-crop-two { justify-content: center; } #CustomMetadataPeoplePage .pp-crop-left { width: 200px; } #CustomMetadataPeoplePage .pp-crop-outs { flex-basis: 100%; align-items: flex-start; } #CustomMetadataPeoplePage .pp-crop-out { width: 92px; } #CustomMetadataPeoplePage .pp-crop-out.pp-page { width: 61px; } }
     </style>
 
     <div data-role="content">
@@ -295,8 +350,7 @@
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataDiagnostic">Diagnostic <span class="cmn-count" data-cmn-count="diagnostic"></span></a>
                     <a class="cmn-tab" href="#/configurationpage?name=CustomMetadataTaxonomy">Genres et tags <span class="cmn-count" data-cmn-count="taxonomy"></span></a>
                 </nav>
-                <h2>Personnes</h2>
-                <p class="pp-lead">L'annuaire du casting, commun à toutes les sources. Chaque personne peut venir d'une ou plusieurs API (un identifiant par source) ou être saisie à la main. Elles se relient ensuite à vos séries et à vos photos dans l'onglet « Distribution » (ou dans la source, pour une source locale), en plus de celles des sources.</p>
+                <div class="pp-top"><h2>Personnes</h2><button is="emby-button" type="button" class="raised button-submit" id="ppAddOpen" aria-expanded="false" aria-controls="ppAdd"><span>Ajouter une personne</span></button></div>
 
                 <div class="pp-warn" id="ppCastOff" role="alert" hidden>
                     <span>Le casting est <strong>désactivé</strong> dans les réglages du plugin : les personnes et les distributions ne sont pas envoyées à Jellyfin tant que « Importer le casting » est coupé.</span>
@@ -316,7 +370,7 @@
                 </div>
 
                 <div id="ppTabDirectory">
-                <section class="pp-add" aria-labelledby="ppAddTitle">
+                <section class="pp-add" id="ppAdd" aria-labelledby="ppAddTitle" hidden>
                     <h3 id="ppAddTitle">Ajouter une personne</h3>
                     <div class="pp-add-row" id="ppFromSource">
                         <div class="selectContainer">
@@ -334,10 +388,13 @@
                     <div id="ppFound" aria-live="polite"></div>
                 </section>
 
-                <div class="pp-layout">
-                    <div class="pp-list">
-                        <div class="inputContainer"><input is="emby-input" type="search" id="ppSearch" placeholder="Rechercher une personne" aria-label="Rechercher une personne" /></div>
-                        <div class="pp-items" id="ppItems"></div>
+                <div class="pp-dir" id="ppDir">
+                    <div class="pp-gallery">
+                        <div class="pp-find">
+                            <input class="pp-search" type="search" id="ppSearch" placeholder="Rechercher une personne" aria-label="Rechercher une personne" />
+                            <div class="pp-filter" id="ppFilter" role="group" aria-label="Personnes affichées"></div>
+                        </div>
+                        <div class="pp-people" id="ppItems"></div>
                     </div>
                     <div class="pp-detail" id="ppDetail" aria-live="polite"></div>
                 </div>
@@ -379,7 +436,7 @@
 
                 <div class="pp-bottom">
                 <div class="pp-dock" id="ppPhDock" role="region" aria-label="Fichiers sélectionnés" hidden></div>
-                <div class="pp-savebar" role="region" aria-label="Enregistrement">
+                <div class="pp-savebar" data-idle="true" role="region" aria-label="Enregistrement">
                     <span class="pp-dirty" id="ppDirty">Aucune modification</span>
                     <div class="pp-actions">
                         <button is="emby-button" type="button" class="raised" id="ppCancel"><span class="pp-wide">Annuler les modifications</span><span class="pp-narrow">Annuler</span></button>
@@ -523,17 +580,31 @@
                 return value;
             }
 
-            function avatar(person) {
+            function avatar(person, cls) {
                 var src = photoSrc(person.Photo);
-                var initial = (person.Name || '?').trim().charAt(0).toUpperCase();
-                return '<span class="pp-avatar">' + (src ? '<img alt="" src="' + escapeHtml(src) + '" />' : escapeHtml(initial)) + '</span>';
+                var initial = escapeHtml((person.Name || '?').trim().charAt(0).toUpperCase() || '?');
+                return '<span class="' + (cls || 'pp-avatar') + (src ? '' : ' pp-noimg') + '" data-initial="' + initial + '">' + (src ? '<img alt="" loading="lazy" decoding="async" src="' + escapeHtml(src) + '" />' : initial) + '</span>';
+            }
+            // A picture that no longer answers: the initial, as for a person without a photo
+            function imageLost(e) {
+                if (e.target.tagName !== 'IMG') { return; }
+                var holder = e.target.parentNode;
+                holder.classList.add('pp-noimg');
+                holder.textContent = holder.getAttribute('data-initial') || '?';
             }
 
-            function showDirty() {
+            var saidTimer = null;
+            // The save bar comes with the first change. said: just saved, it says so for a moment and goes away
+            function showDirty(said) {
                 var el = qs('#ppDirty');
                 var any = dirty || dirtyEp || dirtyNet;
-                el.textContent = any ? 'Modifications non enregistrées' : 'Aucune modification';
+                clearTimeout(saidTimer);
+                said = said === true && !any;
+                if (said) { saidTimer = setTimeout(showDirty, 4000); }
+                el.textContent = any ? 'Modifications non enregistrées' : said ? 'Enregistré' : 'Aucune modification';
                 el.classList.toggle('on', any);
+                el.classList.toggle('said', said);
+                qs('.pp-savebar').setAttribute('data-idle', any || said ? 'false' : 'true');
             }
 
             // markDirty(id): the person `id` (or the open person) changed: the episodes that contain them must be updated
@@ -561,6 +632,11 @@
                 var count = {};
                 people.forEach(function(p) { var k = normalizeName(p.Name); if (k) { count[k] = (count[k] || 0) + 1; } });
                 return count;
+            }
+
+            function twinOf(person) {
+                var mine = normalizeName(person.Name);
+                return mine ? people.filter(function(p) { return p.Id !== person.Id && normalizeName(p.Name) === mine; })[0] : null;
             }
 
             // "Fusionner" : the other entry disappears into this one (identifiers and casts follow). Same names come first.
@@ -615,24 +691,53 @@
                 });
             }
 
-            // ---- Liste ----
+            // ---- Gallery ----
+            var peopleFilter = 'all';     // 'all', 'nophoto', 'dup'
+            var detailTab = 'info';       // sub-tab of the sheet; kept from one person to the next (adding photos in a row)
+            var FILTERS = [['all', 'Toutes'], ['nophoto', 'Sans photo'], ['dup', 'En double']];
+
+            function renderFilters(dups) {
+                var count = {
+                    all: people.length,
+                    nophoto: people.filter(function(p) { return !p.Photo; }).length,
+                    dup: people.filter(function(p) { return dups[normalizeName(p.Name)] > 1; }).length
+                };
+                if (!count[peopleFilter]) { peopleFilter = 'all'; }
+                // only what there is to look at: no filter that would show nothing
+                qs('#ppFilter').innerHTML = FILTERS.filter(function(f) { return f[0] === 'all' || count[f[0]]; }).map(function(f) {
+                    return '<button type="button" data-people-filter="' + f[0] + '" aria-pressed="' + (f[0] === peopleFilter) + '">' + f[1] + ' <span class="cmn-count' + (f[0] === 'all' ? '' : ' cmn-warn') + '">' + count[f[0]] + '</span></button>';
+                }).join('');
+                qs('#ppFilter').hidden = !people.length;
+            }
+
+            function originText(person) {
+                var names = (person.Links || []).map(function(l) {
+                    var s = sources.filter(function(x) { return String(x.Prefix).toLowerCase() === String(l.Prefix).toLowerCase(); })[0];
+                    return s ? s.Name : l.Prefix;
+                });
+                return names.filter(function(n, i) { return names.indexOf(n) === i; }).join(', ') || 'saisie manuelle';
+            }
+            function tagsText(person) { return (person.Links || []).map(function(l) { return l.Prefix + '-' + l.ExternalId; }).join(' · '); }
+
             function renderList() {
                 var filter = normalizeName(qs('#ppSearch').value);
                 var dups = duplicateNames();
+                renderFilters(dups);
+                var isDup = function(p) { return dups[normalizeName(p.Name)] > 1; };
                 var shown = people.slice().sort(function(a, b) { return String(a.Name).localeCompare(String(b.Name), 'fr'); }).filter(function(p) {
-                    return !filter || matchesWords(filter, p.Name + ' ' + (p.Links || []).map(function(l) { return l.Prefix + '-' + l.ExternalId; }).join(' '));
+                    // the open person stays in place while being completed, even once the filter no longer matches
+                    if (peopleFilter !== 'all' && p.Id !== selected && !(peopleFilter === 'dup' ? isDup(p) : !p.Photo)) { return false; }
+                    return !filter || matchesWords(filter, p.Name + ' ' + tagsText(p));
                 });
                 if (!people.length) {
-                    qs('#ppItems').innerHTML = '<div class="pp-empty">L\'annuaire est vide.<br>Ajoutez une personne depuis une source ou à la main.</div>';
+                    qs('#ppItems').innerHTML = '<div class="pp-empty">L\'annuaire est vide.<br>Ajoutez une personne depuis une source ou à la main : elle se relie ensuite à vos séries et à vos photos dans « Distribution ».</div>';
                     return;
                 }
                 if (!shown.length) { qs('#ppItems').innerHTML = '<div class="pp-empty">Aucune personne ne correspond.</div>'; return; }
                 qs('#ppItems').innerHTML = shown.map(function(p) {
-                    var ids = (p.Links || []).map(function(l) { return l.Prefix + '-' + l.ExternalId; }).join(' · ');
-                    var dup = dups[normalizeName(p.Name)] > 1;
-                    return '<button type="button" class="pp-item" data-person="' + p.Id + '"' + (p.Id === selected ? ' aria-current="true"' : '') + '>' + avatar(p)
-                        + '<span class="pp-item-text"><span class="pp-item-name">' + escapeHtml(p.Name || 'Sans nom') + '</span><span class="pp-item-ids' + (ids ? '' : ' pp-plain') + '">' + escapeHtml(ids || 'saisie manuelle') + '</span></span>'
-                        + (dup ? '<span class="pp-badge" title="Une autre fiche porte le même nom">doublon</span>' : '') + '</button>';
+                    var note = isDup(p) ? 'en double' : (p.Photo ? '' : 'sans photo');
+                    return '<button type="button" class="pp-item" data-person="' + p.Id + '" title="' + escapeHtml(tagsText(p) || 'saisie manuelle') + '"' + (p.Id === selected ? ' aria-current="true"' : '') + '>' + avatar(p)
+                        + '<span class="pp-item-text"><span class="pp-item-name">' + escapeHtml(p.Name || 'Sans nom') + '</span><span class="pp-item-ids' + (isDup(p) ? ' warn' : '') + '">' + escapeHtml(note || originText(p)) + '</span></span></button>';
                 }).join('');
             }
 
@@ -650,7 +755,7 @@
             // ---- Backdrops (background images of the person's page in Jellyfin) ----
             function backdropsBlock(person) {
                 var list = person.Backdrops || [];
-                var h = '<div><h4>Images de fond</h4><div class="pp-hint" style="margin-top:0;">Affichées en arrière-plan de la page de la personne dans Jellyfin. Appliquées avec « Appliquer aux épisodes ».</div>';
+                var h = '<div><h4>Images de fond</h4><div class="pp-hint" style="margin-top:0;">En haut de sa page dans Jellyfin.</div>';
                 if (list.length) {
                     h += '<div class="pp-backdrops">' + list.map(function(b, i) {
                         return '<div class="pp-bd"><img alt="Fond ' + (i + 1) + '" src="' + escapeHtml(photoSrc(b)) + '" /><button type="button" data-bd-remove="' + i + '" aria-label="Retirer ce fond">✕</button></div>';
@@ -807,30 +912,39 @@
                 var person = selected ? byId(selected) : null;
                 var box = qs('#ppDetail');
                 if (!person) {
-                    box.innerHTML = '<div class="pp-empty">' + (people.length ? 'Choisissez une personne dans la liste pour la modifier.' : 'Rien à modifier pour le moment.') + '</div>';
+                    box.innerHTML = people.length ? '<div class="pp-empty">Choisissez une personne pour voir sa fiche.</div>' : '';
+                    qs('#ppDir').classList.remove('pp-seen');
                     return;
                 }
-                var src = photoSrc(person.Photo);
                 var local = person.Photo && person.Photo.indexOf('local://img/') === 0;
-                var html = '<h3>' + escapeHtml(person.Name || 'Nouvelle personne') + '</h3>'
-                    + '<div class="inputContainer"><label class="inputLabel" for="ppName">Nom</label><input is="emby-input" type="text" id="ppName" data-f="Name" value="' + escapeHtml(person.Name) + '" /></div>'
-                    + '<div><h4>Photo</h4><div class="pp-photo">' + avatar(person)
-                    + '<div class="pp-photo-ctl"><div class="inputContainer"><input is="emby-input" type="text" data-f="Photo" aria-label="Photo : adresse web" value="' + escapeHtml(local ? '' : (person.Photo || '')) + '" placeholder="' + (local ? 'Fichier envoyé au plugin' : 'Adresse web (https://…)') + '"' + (local ? ' disabled' : '') + ' /></div>'
-                    + '<div class="pp-btns"><button is="emby-button" type="button" class="raised" data-upload="1"><span>Envoyer un fichier…</span></button>'
-                    + (person.Photo ? '<button type="button" class="pp-linkbtn" data-adjust-photo="1">Ajuster</button><button type="button" class="pp-linkbtn" data-clear-photo="1">Retirer</button>' : '')
+                var tabs = [['info', 'Fiche'], ['images', 'Images'], ['links', 'Réseaux'], ['sources', 'Sources']];
+                var html = '<button type="button" class="pp-linkbtn pp-back" data-people-back="1">← Toutes les personnes</button>'
+                    + '<div class="pp-who">' + avatar(person) + '<div><h3>' + escapeHtml(person.Name || 'Nouvelle personne') + '</h3><p>' + escapeHtml(originText(person) + (tagsText(person) ? ' · ' + tagsText(person) : '')) + '</p></div></div>'
+                    + (twinOf(person) ? '<div class="pp-msg pp-twin">Une autre fiche porte le même nom. <button type="button" class="pp-linkbtn" data-goto-merge="1">Les fusionner…</button></div>' : '')
+                    + '<div class="pp-ptabs" role="tablist" aria-label="Fiche de la personne">' + tabs.map(function(t) { return '<button type="button" class="pp-ptab" role="tab" data-ptab-btn="' + t[0] + '" aria-selected="' + (t[0] === detailTab) + '">' + t[1] + '</button>'; }).join('') + '</div>'
+                    + '<div class="pp-panes" data-ppane="images">'
+                    + '<div class="pp-shapes"><figure>' + avatar(person) + '<figcaption><strong>En rond</strong><span>Distributions, recherche…</span></figcaption></figure>'
+                    + '<figure>' + avatar(person, 'pp-tall') + '<figcaption><strong id="ppPageShape">En hauteur</strong><span>Sa page</span></figcaption></figure></div>'
+                    + '<div class="pp-btns">' + (person.Photo ? '<button is="emby-button" type="button" class="raised" data-adjust-photo="1"><span>Ajuster la photo</span></button>' : '')
+                    + '<button is="emby-button" type="button" class="raised' + (person.Photo ? '' : ' button-submit') + '" data-upload="1"><span>' + (person.Photo ? 'Changer…' : 'Choisir une photo…') + '</span></button>'
+                    + (person.Photo ? '<button type="button" class="pp-linkbtn" data-clear-photo="1">Retirer</button>' : '')
                     + '<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-file="1" hidden /></div>'
-                    + (person.Photo && !local ? '<div class="pp-hint" style="margin:0;">Cette adresse sera copiée dans le plugin à l\'enregistrement (certaines adresses expirent).</div>' : '') + '</div></div></div>'
-                    + backdropsBlock(person)
+                    + '<div class="pp-hint" id="ppSquareNote" style="margin:0;" hidden>Cette photo est carrée : sa page l\'affiche en carré. Pour une photo en hauteur, choisissez le fichier d\'origine avec « Changer… ».</div>'
+                    + '<div class="inputContainer"><label class="inputLabel" for="ppPhotoUrl">Ou une adresse web</label><input is="emby-input" type="text" id="ppPhotoUrl" data-f="Photo" value="' + escapeHtml(local ? '' : (person.Photo || '')) + '" placeholder="' + (local ? 'Fichier envoyé au plugin' : 'https://…') + '"' + (local ? ' disabled' : '') + ' />'
+                    + (person.Photo && !local ? '<div class="pp-hint">Cette adresse sera copiée dans le plugin à l\'enregistrement (certaines adresses expirent).</div>' : '') + '</div>'
+                    + backdropsBlock(person) + '</div>'
+                    + '<div class="pp-panes" data-ppane="info">'
+                    + '<div class="inputContainer"><label class="inputLabel" for="ppName">Nom</label><input is="emby-input" type="text" id="ppName" data-f="Name" value="' + escapeHtml(person.Name) + '" /></div>'
                     + '<div class="inputContainer"><label class="inputLabel" for="ppBio">Biographie</label><textarea id="ppBio" data-f="Bio" rows="4">' + escapeHtml(person.Bio || '') + '</textarea></div>'
-                    + '<div><h4>Informations</h4><div class="pp-info-grid">'
+                    + '<div><div class="pp-info-grid">'
                     + '<div class="inputContainer"><label class="inputLabel" for="ppBirthDate">Date de naissance</label><input is="emby-input" type="date" id="ppBirthDate" data-f="BirthDate" value="' + escapeHtml(person.BirthDate || '') + '" /></div>'
                     + '<div class="inputContainer"><label class="inputLabel" for="ppDeathDate">Date de décès</label><input is="emby-input" type="date" id="ppDeathDate" data-f="DeathDate" value="' + escapeHtml(person.DeathDate || '') + '" /></div>'
                     + '<div class="inputContainer pp-span"><label class="inputLabel" for="ppBirthPlace">Lieu de naissance</label><input is="emby-input" type="text" id="ppBirthPlace" data-f="BirthPlace" value="' + escapeHtml(person.BirthPlace || '') + '" /></div>'
                     + '<div class="inputContainer pp-span"><label class="inputLabel" for="ppWebsite">Site web</label><input is="emby-input" type="url" id="ppWebsite" data-f="Website" placeholder="https://…" value="' + escapeHtml(person.Website || '') + '" />'
                     + (/^https?:\/\//i.test(person.Website || '') ? '<a class="pp-linkbtn" href="' + escapeHtml(person.Website) + '" target="_blank" rel="noopener noreferrer">Ouvrir le site ↗</a>' : '') + '</div>'
-                    + '<div class="inputContainer pp-span"><label class="inputLabel" for="ppNotes">Notes privées</label><textarea id="ppNotes" data-f="Notes" rows="3" placeholder="Visibles ici seulement, jamais envoyées à Jellyfin">' + escapeHtml(person.Notes || '') + '</textarea></div></div></div>'
-                    + networksBlock(person)
-                    + '<div><h4>Identifiants dans les sources</h4><div class="pp-links">';
+                    + '<div class="inputContainer pp-span"><label class="inputLabel" for="ppNotes">Notes privées</label><textarea id="ppNotes" data-f="Notes" rows="3" placeholder="Visibles ici seulement, jamais envoyées à Jellyfin">' + escapeHtml(person.Notes || '') + '</textarea></div></div></div></div>'
+                    + '<div class="pp-panes" data-ppane="links">' + networksBlock(person) + '</div>'
+                    + '<div class="pp-panes" data-ppane="sources"><div><h4>Identifiants dans les sources</h4><div class="pp-links">';
                 (person.Links || []).forEach(function(link, i) {
                     html += '<div class="pp-link-row"><select data-link-prefix="' + i + '" aria-label="Source">' + sourceOptions(link.Prefix) + '</select>'
                         + '<input type="text" data-link-id="' + i + '" value="' + escapeHtml(link.ExternalId) + '" aria-label="Identifiant" />'
@@ -844,11 +958,60 @@
                     + '<div class="pp-msg" id="ppLinkMsg" hidden role="status"></div></div>'
                     + mergeBlock(person)
                     + '<div class="pp-danger"><div><strong>Supprimer cette personne</strong><span>Elle disparaît de l\'annuaire et des distributions qui la contiennent, à l\'enregistrement.</span></div>'
-                    + '<button is="emby-button" type="button" class="raised" data-delete="1"><span>Supprimer…</span></button></div>';
+                    + '<button is="emby-button" type="button" class="raised" data-delete="1"><span>Supprimer…</span></button></div></div>';
+                box.setAttribute('data-ptab', detailTab);
                 box.innerHTML = html;
+                // Jellyfin's page of a person gives the photo its own shape, from 2:3 to square
+                var tall = qs('#ppDetail .pp-tall img');
+                if (tall) {
+                    tall.loading = 'eager';
+                    var shape = function() {
+                        if (!tall.naturalWidth || !tall.parentNode) { return; }
+                        var ratio = Math.min(1, Math.max(2 / 3, tall.naturalWidth / tall.naturalHeight));
+                        tall.parentNode.style.aspectRatio = String(ratio);
+                        qs('#ppPageShape').textContent = ratio > 0.9 ? 'En carré' : 'En hauteur';
+                        qs('#ppSquareNote').hidden = ratio <= 0.9;
+                    };
+                    if (tall.complete) { shape(); } else { tall.addEventListener('load', shape); }
+                }
             }
 
-            function select(id) { selected = id; renderList(); renderDetail(); }
+            function setDetailTab(name) {
+                detailTab = name;
+                qs('#ppDetail').setAttribute('data-ptab', name);
+                Array.prototype.forEach.call(qs('#ppDetail').querySelectorAll('[data-ptab-btn]'), function(b) { b.setAttribute('aria-selected', String(b.getAttribute('data-ptab-btn') === name)); });
+            }
+
+            function select(id) {
+                selected = id;
+                renderList();
+                renderDetail();
+                qs('#ppDetail').scrollTop = 0;
+                qs('#ppDir').classList.add('pp-seen');
+                if (isNarrow()) { qs('#ppDir').scrollIntoView({ block: 'start' }); }
+            }
+            // Narrow screen: the sheet replaces the gallery (see .pp-seen)
+            function isNarrow() { return getComputedStyle(qs('#ppDir')).gridTemplateColumns.split(' ').length === 1; }
+            function backToPeople() {
+                qs('#ppDir').classList.remove('pp-seen');
+                var item = selected && qs('#ppItems [data-person="' + selected + '"]');
+                if (item) { item.scrollIntoView({ block: 'center' }); item.focus({ preventScroll: true }); }
+            }
+
+            function openAdd(open) {
+                qs('#ppAdd').hidden = !open;
+                var b = qs('#ppAddOpen');
+                b.setAttribute('aria-expanded', String(!!open));
+                b.classList.toggle('button-submit', !open);
+                b.querySelector('span').textContent = open ? 'Fermer' : 'Ajouter une personne';
+                if (!open) { qs('#ppFound').innerHTML = ''; qs('#ppAddId').value = ''; }
+            }
+
+            // On a narrow screen the card is BELOW the list: bring it into view, or a tap seems to do nothing
+            function showDetail(list, detail) {
+                var card = qs(detail);
+                if (card.getBoundingClientRect().top >= qs(list).getBoundingClientRect().bottom) { card.scrollIntoView({ block: 'start' }); }
+            }
 
             function linkMessage(text, ok) {
                 var el = qs('#ppLinkMsg');
@@ -892,8 +1055,7 @@
                 var person = { Id: newId(), Name: result.Name, Photo: result.Photo || '', Bio: result.Bio || '', BirthDate: result.BirthDate || '', DeathDate: result.DeathDate || '', BirthPlace: result.BirthPlace || '', Website: result.Website || '', Notes: '', Backdrops: (result.Backdrops || []).slice(), Networks: (result.Networks || []).map(function(n) { return { NetworkId: n.NetworkId, Value: n.Value }; }), Links: [{ Prefix: result.Prefix, ExternalId: result.ExternalId }] };
                 people.push(person);
                 markDirty();
-                qs('#ppFound').innerHTML = '';
-                qs('#ppAddId').value = '';
+                openAdd(false);
                 select(person.Id);
             }
 
@@ -906,8 +1068,7 @@
                 ['Bio', 'BirthDate', 'DeathDate', 'BirthPlace', 'Website'].forEach(function(k) { if (!match[k] && result[k]) { match[k] = result[k]; } });
                 applyExtras(match, result, false);
                 markDirty(match.Id);
-                qs('#ppFound').innerHTML = '';
-                qs('#ppAddId').value = '';
+                openAdd(false);
                 select(match.Id);
             }
 
@@ -966,7 +1127,9 @@
                 });
             }
 
-            // ---- Photo cropper: zoom and move the picture inside a square frame, then upload the result ----
+            // ---- Photo cropper ----
+            // One framing for the two places Jellyfin shows a person: a circle (casts, search…), which keeps the TOP square of
+            // the picture, and the person's page, which shows all of it. So the frame is 2:3 with the circle drawn at its top.
             function openCropper(blob) {
                 var url = URL.createObjectURL(blob);
                 var img = new Image();
@@ -976,43 +1139,67 @@
             }
 
             function showCropper(img, url) {
+                var before = document.activeElement;
+                var iw = img.naturalWidth, ih = img.naturalHeight;
                 var back = document.createElement('div');
                 back.className = 'pp-crop-back';
                 back.innerHTML = '<div class="pp-crop" role="dialog" aria-modal="true" aria-label="Ajuster la photo"><h3>Ajuster la photo</h3>'
-                    + '<div class="pp-crop-view"><img alt="" /><div class="pp-crop-guide"></div></div>'
+                    + '<p class="pp-crop-hint" id="ppCropHint"></p>'
+                    + '<div class="pp-crop-two"><div class="pp-crop-left">'
+                    + '<div class="pp-crop-view" tabindex="0" role="group" aria-label="Photo : glissez-la ou utilisez les flèches, + et − pour zoomer"><img alt="" /><div class="pp-crop-guide"></div></div>'
                     + '<div class="pp-crop-zoom"><span aria-hidden="true">−</span><input type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom" /><span aria-hidden="true">+</span></div>'
-                    + '<div class="pp-crop-hint">Glissez l\'image pour la déplacer, molette ou curseur pour zoomer.</div>'
+                    + '<div class="pp-filter" role="group" aria-label="Forme de la photo"><button type="button" data-crop-shape="1.5">En hauteur</button><button type="button" data-crop-shape="1">Carrée</button></div></div>'
+                    + '<div class="pp-crop-outs"><figure><span class="pp-crop-out"><img alt="" /></span><figcaption><strong>En rond</strong><span>Distributions, recherche, Mon année, photos</span></figcaption></figure>'
+                    + '<figure><span class="pp-crop-out pp-page"><img alt="" /></span><figcaption><strong>Sa page</strong><span>La page de la personne</span></figcaption></figure></div></div>'
                     + '<div class="pp-crop-actions"><button is="emby-button" type="button" class="raised" data-crop-cancel="1"><span>Annuler</span></button>'
                     + '<button is="emby-button" type="button" class="raised button-submit" data-crop-ok="1"><span>Valider</span></button></div></div>';
                 page.appendChild(back);
                 var view = back.querySelector('.pp-crop-view');
                 var pic = view.querySelector('img');
+                var outs = back.querySelectorAll('.pp-crop-out');
                 var range = back.querySelector('input[type=range]');
-                pic.src = url;
+                Array.prototype.forEach.call(back.querySelectorAll('img'), function(el) { el.src = url; });
                 var V = view.clientWidth;
-                var base = Math.max(V / img.naturalWidth, V / img.naturalHeight);   // scale at which the picture just covers the frame
-                var zoom = 1, ox = 0, oy = 0;
+                // A tight or wide picture would lose part of the face in a tall frame: it starts square
+                var k = ih / iw >= 1.25 ? 1.5 : 1;
+                var base, zoom = 1, ox = 0, oy = 0;
                 function clamp() {
                     var s = base * zoom;
-                    ox = Math.min(0, Math.max(V - img.naturalWidth * s, ox));
-                    oy = Math.min(0, Math.max(V - img.naturalHeight * s, oy));
+                    ox = Math.min(0, Math.max(V - iw * s, ox));
+                    oy = Math.min(0, Math.max(V * k - ih * s, oy));
                 }
                 function apply() {
                     clamp();
                     pic.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + (base * zoom) + ')';
+                    Array.prototype.forEach.call(outs, function(out) {
+                        var r = out.clientWidth / V;
+                        out.firstChild.style.transform = 'translate(' + ox * r + 'px,' + oy * r + 'px) scale(' + (base * zoom * r) + ')';
+                    });
                     range.value = zoom;
                 }
                 function setZoom(z, cx, cy) {
                     z = Math.min(4, Math.max(1, z));
-                    var k = z / zoom;
-                    ox = cx - (cx - ox) * k;   // keep the point under (cx, cy) still
-                    oy = cy - (cy - oy) * k;
+                    var f = z / zoom;
+                    ox = cx - (cx - ox) * f;   // keep the point under (cx, cy) still
+                    oy = cy - (cy - oy) * f;
                     zoom = z;
                     apply();
                 }
-                ox = (V - img.naturalWidth * base) / 2;
-                oy = (V - img.naturalHeight * base) / 2;
-                apply();
+                function setShape(shape) {
+                    k = shape;
+                    view.style.setProperty('--k', k);
+                    outs[1].style.setProperty('--k', k);
+                    base = Math.max(V / iw, V * k / ih);   // scale at which the picture just covers the frame
+                    zoom = 1;
+                    ox = (V - iw * base) / 2;
+                    oy = k > 1 ? 0 : Math.max(V - ih * base, (V - ih * base) / 3);   // a face is rarely in the lower half
+                    Array.prototype.forEach.call(back.querySelectorAll('[data-crop-shape]'), function(b) { b.setAttribute('aria-pressed', String(parseFloat(b.getAttribute('data-crop-shape')) === k)); });
+                    back.querySelector('#ppCropHint').textContent = k > 1
+                        ? 'Placez le visage dans le rond. Ce qui dépasse en dessous se voit seulement sur la page de la personne.'
+                        : 'Placez le visage dans le rond. La page de la personne montre le carré entier.';
+                    apply();
+                }
+                setShape(k);
                 var drag = null;
                 view.addEventListener('pointerdown', function(e) {
                     drag = { x: e.clientX, y: e.clientY, ox: ox, oy: oy };
@@ -1035,20 +1222,44 @@
                     var r = V / rect.width;
                     setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), (e.clientX - rect.left) * r, (e.clientY - rect.top) * r);
                 }, { passive: false });
+                view.addEventListener('keydown', function(e) {
+                    var step = { ArrowLeft: [8, 0], ArrowRight: [-8, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key];
+                    if (step) { ox += step[0]; oy += step[1]; apply(); }
+                    else if (e.key === '+' || e.key === '-') { setZoom(zoom * (e.key === '+' ? 1.1 : 1 / 1.1), V / 2, V / 2); }
+                    else { return; }
+                    e.preventDefault();
+                });
                 range.addEventListener('input', function() { setZoom(parseFloat(range.value), V / 2, V / 2); });
-                function close() { document.removeEventListener('keydown', onKey, true); back.remove(); URL.revokeObjectURL(url); }
-                function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+                function close() {
+                    document.removeEventListener('keydown', onKey, true);
+                    back.remove();
+                    URL.revokeObjectURL(url);
+                    if (before && document.contains(before)) { before.focus({ preventScroll: true }); }
+                }
+                function onKey(e) {
+                    if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+                    if (e.key !== 'Tab') { return; }
+                    var stops = Array.prototype.slice.call(back.querySelectorAll('[tabindex="0"], input, button'));
+                    var at = stops.indexOf(document.activeElement);
+                    e.preventDefault();
+                    stops[(at + (e.shiftKey ? stops.length - 1 : 1)) % stops.length].focus();
+                }
                 document.addEventListener('keydown', onKey, true);
+                view.focus({ preventScroll: true });
                 back.addEventListener('click', function(e) {
                     if (e.target === back || e.target.closest('[data-crop-cancel]')) { close(); return; }
+                    var shape = e.target.closest('[data-crop-shape]');
+                    if (shape) { setShape(parseFloat(shape.getAttribute('data-crop-shape'))); return; }
                     if (!e.target.closest('[data-crop-ok]')) { return; }
-                    var OUT = 512, s = base * zoom;
+                    var s = base * zoom;
+                    var OUT = Math.round(Math.min(800, Math.max(400, V / s)));   // as sharp as the source, never huge
                     var canvas = document.createElement('canvas');
-                    canvas.width = OUT; canvas.height = OUT;
+                    canvas.width = OUT; canvas.height = Math.round(OUT * k);
                     var ctx = canvas.getContext('2d');
                     ctx.fillStyle = '#fff';
-                    ctx.fillRect(0, 0, OUT, OUT);
-                    ctx.drawImage(img, -ox / s, -oy / s, V / s, V / s, 0, 0, OUT, OUT);
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img, -ox / s, -oy / s, V / s, V * k / s, 0, 0, canvas.width, canvas.height);
                     canvas.toBlob(function(out) {
                         close();
                         if (out) { uploadPhoto(out); } else { Dashboard.alert('Impossible de préparer la photo.'); }
@@ -1423,6 +1634,7 @@
             function showTab(name) {
                 Array.prototype.forEach.call(page.querySelectorAll('[data-pp-tab]'), function(b) { b.setAttribute('aria-selected', b.getAttribute('data-pp-tab') === name ? 'true' : 'false'); });
                 qs('#ppTabDirectory').hidden = name !== 'directory';
+                qs('#ppAddOpen').hidden = name !== 'directory';
                 qs('#ppTabEpisodes').hidden = name !== 'episodes';
                 qs('#ppTabNetworks').hidden = name !== 'networks';
                 if (name === 'networks') { renderNets(); }
@@ -1450,6 +1662,7 @@
                 else { epMode = 'library'; epSeason = null; epSeries = series.getAttribute('data-ep-series'); }
                 renderEpTree();
                 renderEpDetail();
+                showDetail('#ppEpTree', '#ppEpDetail');
             });
             qs('#ppEpDetail').addEventListener('click', function(e) {
                 if (e.target.closest('#ppIdAdd')) { addById(); return; }
@@ -2176,6 +2389,20 @@
                 var item = e.target.closest('[data-person]');
                 if (item) { select(item.getAttribute('data-person')); }
             });
+            qs('#ppItems').addEventListener('error', imageLost, true);
+            qs('#ppFilter').addEventListener('click', function(e) {
+                var b = e.target.closest('[data-people-filter]');
+                if (!b) { return; }
+                peopleFilter = b.getAttribute('data-people-filter');
+                renderList();
+                var again = qs('#ppFilter [data-people-filter="' + peopleFilter + '"]');
+                if (again) { again.focus({ preventScroll: true }); }
+            });
+            qs('#ppAddOpen').addEventListener('click', function() {
+                var open = qs('#ppAdd').hidden;
+                openAdd(open);
+                if (open) { qs(sources.length ? '#ppAddId' : '#ppAddManual').focus(); }
+            });
 
             qs('#ppDetail').addEventListener('input', function(e) {
                 var person = selected ? byId(selected) : null;
@@ -2213,11 +2440,18 @@
                 if (e.target.getAttribute('data-f') === 'Photo') { renderList(); renderDetail(); }
             });
 
-            qs('#ppDetail').addEventListener('error', function(e) {
-                if (e.target.tagName === 'IMG') { e.target.parentNode.textContent = '?'; }
-            }, true);
+            qs('#ppDetail').addEventListener('error', imageLost, true);
 
             qs('#ppDetail').addEventListener('click', function(e) {
+                var tab = e.target.closest('[data-ptab-btn]');
+                if (tab) { setDetailTab(tab.getAttribute('data-ptab-btn')); return; }
+                if (e.target.closest('[data-goto-merge]')) {
+                    setDetailTab('sources');
+                    var block = qs('#ppDetail .pp-merge');
+                    if (block) { block.scrollIntoView({ block: 'center' }); qs('#ppMergeWith').focus({ preventScroll: true }); }
+                    return;
+                }
+                if (e.target.closest('[data-people-back]')) { backToPeople(); return; }
                 var person = selected ? byId(selected) : null;
                 var t = e.target.closest('button[data-upload],[data-adjust-photo],[data-clear-photo],[data-link-add],[data-link-fill],[data-link-overwrite],[data-link-remove],[data-delete],[data-merge],[data-bd-remove],[data-bd-upload],[data-bd-add-url],[data-net-add],[data-net-remove],[data-net-manage]');
                 if (!t || !person) { return; }
@@ -2294,7 +2528,7 @@
                 if (!t) { return; }
                 if (t.hasAttribute('data-found-add') && result) { addFromResult(result); }
                 else if (t.hasAttribute('data-found-merge') && result) { mergeResult(result); }
-                else if (t.hasAttribute('data-found-open')) { select(t.getAttribute('data-found-open')); }
+                else if (t.hasAttribute('data-found-open')) { openAdd(false); select(t.getAttribute('data-found-open')); }
                 else if (t.hasAttribute('data-found-cancel')) { qs('#ppFound').innerHTML = ''; }
             });
 
@@ -2303,6 +2537,8 @@
                 people.push(person);
                 markDirty();
                 qs('#ppSearch').value = '';
+                openAdd(false);
+                detailTab = 'info';
                 select(person.Id);
                 var name = qs('#ppName');
                 if (name) { name.focus(); }
@@ -2403,7 +2639,7 @@
                     });
                 }
                 steps.then(function() {
-                    showDirty();
+                    showDirty(true);
                     qs('#ppApplyBtn').hidden = false;
                     qs('#ppApplyLater').textContent = 'Plus tard';
                     showApplyNotice();
@@ -2444,9 +2680,22 @@
                     selected = null;
                     clearDirty();
                     renderSources();
+                    // « À faire » and the like lead straight to what has to be looked at
+                    var wanted = null;
+                    try { wanted = sessionStorage.getItem('cm-people-filter'); sessionStorage.removeItem('cm-people-filter'); } catch (err) { /* private mode */ }
+                    if (wanted) {
+                        showTab('directory');
+                        peopleFilter = wanted;
+                        if (wanted === 'dup') {
+                            var dups = duplicateNames();
+                            var first = people.filter(function(p) { return dups[normalizeName(p.Name)] > 1; })[0];
+                            detailTab = 'sources';
+                            if (first && !isNarrow()) { selected = first.Id; }
+                        }
+                    }
                     renderList();
                     renderDetail();
-                    qs('#ppFound').innerHTML = '';
+                    openAdd(!people.length);
                     epOpen = null;
                     resetPhotos();
                     if (!qs('#ppTabEpisodes').hidden) { loadEpisodesTab(); renderCastView(); } else { renderDock(); }
@@ -2486,7 +2735,7 @@
                 }, function() { /* counters are a comfort: the page works without them */ });
             }
 
-            page.addEventListener('pageshow', function() { phAlbum = null; phFilter = 'all'; phShown = 120; loadNavStatus(); load(); });
+            page.addEventListener('pageshow', function() { phAlbum = null; phFilter = 'all'; phShown = 120; peopleFilter = 'all'; detailTab = 'info'; loadNavStatus(); load(); });
         })();
     </script>
 </div>
