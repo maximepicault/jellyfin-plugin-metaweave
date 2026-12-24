@@ -35,6 +35,8 @@ const withConfig = change => [/Plugins\/[^/]+\/Configuration$/i, async (request,
 const people = [
   { Id: 'a1', Name: 'Camille Durand', Photo: '', Bio: 'Comédienne.', Links: [{ Prefix: 'pe', ExternalId: 'p1' }] },
   { Id: 'a2', Name: 'Émile Lefèvre', Photo: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', Bio: '', Links: [] },
+  { Id: 'a4', Name: 'Zoé Lambert', Photo: '', Bio: '', Links: [{ Prefix: 'pe', ExternalId: 'zoe-lambert-comedienne' }],
+    Networks: [{ NetworkId: 'instagram', Value: 'https://www.instagram.com/zoe.lambert.officiel' }, { NetworkId: 'facebook', Value: 'https://www.facebook.com/profile.php?id=100012345678901' }] },
   { Id: 'a3', Name: 'camille  durand', Photo: '', Bio: '', Links: [] },
   ...Array.from({ length: 40 }, (_, i) => ({ Id: 'z' + i, Name: 'Personne ' + (i + 1), Photo: '', Bio: '', Links: [] }))];
 
@@ -209,6 +211,20 @@ const parts = {
     check('people: the card in four tabs', tabs === 'info,images,links,sources', tabs);
     for (const tab of tabs.split(',')) { await page.click(`${P}[data-ptab-btn="${tab}"]`); await axe(page, P, `people « ${tab} »`); }
     await page.click(P + '[data-ptab-btn="info"]'); await shot(page, 'D1-people-1440');
+    const half = await page.evaluate(P => document.querySelector(P + '#ppDetail').offsetWidth / document.querySelector(P + '#ppDir').offsetWidth, P);
+    check('people: the card takes half of the screen', half > 0.48 && half < 0.52, half.toFixed(2));
+    for (const width of [1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 950 });
+      await page.locator(P + '.pp-item', { hasText: 'Zoé' }).click();
+      for (const tab of ['links', 'sources']) {
+        await page.click(`${P}[data-ptab-btn="${tab}"]`);
+        const cut = await page.locator(`${P}[data-ppane="${tab}"] input[type="text"]`).evaluateAll(els => [els.length, ...els.filter(e => e.scrollWidth > e.clientWidth).map(e => `${e.clientWidth}/${e.scrollWidth}`)].join());
+        check(`people, ${width}: addresses and identifiers are shown whole (${tab})`, cut === (tab === 'links' ? '2' : '1'), cut);
+      }
+      await noOverflow(page, `people, ${width}`);
+    }
+    await page.setViewportSize({ width: 1440, height: 950 }); await page.click(P + '[data-ptab-btn="info"]');
+    await page.locator(P + '.pp-item', { hasText: 'Émile' }).click();
     await page.fill(P + '#ppName', 'Émile Lefebvre');
     check('people: a change shows the save bar', await page.isVisible(P + '#ppSave'));
     await page.click(P + '#ppSave'); await page.click(P + '[data-cmd="ok"]');   // two entries share a name: the page asks
@@ -224,6 +240,10 @@ const parts = {
     await page.locator(P + '.pp-item', { hasText: 'Camille Durand' }).first().click();
     check('people, phone: the card takes the screen', await page.isVisible(P + '#ppName') && !(await page.isVisible(P + '.pp-item >> nth=0')));
     await noOverflow(page, 'person, phone'); await shot(page, 'D3-person-412');
+    await page.click(P + '[data-people-back]'); await page.locator(P + '.pp-item', { hasText: 'Zoé' }).click(); await page.click(P + '[data-ptab-btn="links"]');
+    const lines = await page.locator(P + '.pp-net-row input').evaluateAll(els => els.map(e => e.offsetWidth / e.closest('.pp-net-row').offsetWidth));
+    check('person, phone: an address has the whole line', lines.length === 2 && lines.every(r => r > 0.99), lines.map(r => r.toFixed(2)).join());
+    await noOverflow(page, 'networks, phone'); await shot(page, 'D4-networks-412');
     await page.context().close();
   }
 };
