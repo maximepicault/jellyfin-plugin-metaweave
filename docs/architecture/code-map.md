@@ -241,7 +241,7 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Intro detection, page and file cut | `intro-ui-real.mjs` `<url> <out_dir> <host_media_dir>`; `intro-real.py`, `intro-cut-real.py` `<url> <host_media_dir>` (ffmpeg on the host) |
 | Photo albums | `albums-real.mjs`, `photos-library-real.mjs` (theme screens), `album-people-real.mjs` (linked people), `people-photos-real.mjs` (People screen, « Photos »): `<url> <out_dir> <host_media_dir>` |
 | Taxonomy | `taxonomy-real.mjs`, `taxonomy-shots.mjs` |
-| Shared UI | `diagnostic-real.mjs`, `improvements-real.mjs`, `shoot.mjs` |
+| Shared UI | `admin-ui-real.mjs`, `diagnostic-real.mjs`, `improvements-real.mjs`, `shoot.mjs` |
 | Harness | `ui-test.sh`, `server.py`, `data.py`, `gen.py`, `chrome-session.mjs` (lock + Chrome cleanup), `quiet.mjs` |
 
 ## 11. Known drift and debt (audit of 2026-11-24)
