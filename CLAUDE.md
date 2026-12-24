@@ -144,4 +144,11 @@ Full human-facing version: `CONTRIBUTING.md`. What matters for the assistant:
 
 ## Project memory
 
-At startup, read `docs/memoire/ETAT.md` and the index of `docs/memoire/DECISIONS.md` (if the folder exists; otherwise run the `memoire-init` skill when asked). After any lasting technical decision, record it through the `archiviste` agent. At the end of a session, run `memoire-fin-session`. Reference format: `docs/memoire/README.md`.
+**Read it before working, not only update it after** (asked by the maintainer). Before any change of code or design, at startup and again after a context compaction:
+
+1. `docs/memoire/ETAT.md` (state, next steps, known pitfalls) and the index of `docs/memoire/DECISIONS.md` (if the folder exists; otherwise run the `memoire-init` skill when asked).
+2. The full text of the decisions about the area, and `docs/memoire/PISTES-ECARTEES.md` before proposing an idea that may already have been rejected.
+3. `docs/architecture/code-map.md`, then the per-feature document of the area.
+4. Who calls a class or a method, before changing it.
+
+When the notes and the code disagree, trust the code and say so. After any lasting technical decision, record it through the `archiviste` agent. At the end of a session, run `memoire-fin-session`. Reference format: `docs/memoire/README.md`.
