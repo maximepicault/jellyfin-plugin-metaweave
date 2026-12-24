@@ -19,13 +19,19 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
     /// The preview video of a real episode (its source's preview.url), streamed through the server for the Projection theme's
     /// hover preview: the source's headers (API key, custom headers) stay on the server, an http source plays on an https
     /// Jellyfin, a local source's uploaded video (a loopback address) is reachable, and Range requests are forwarded so the
-    /// browser can seek. Any signed-in user (the browser passes ApiKey in the URL, a video tag sends no header).
+    /// browser can seek. A video kept by another host than the source's gets neither its key nor its private headers.
+    /// Any signed-in user (the browser passes ApiKey in the URL, a video tag sends no header).
     /// </summary>
     [ApiController]
     [Route("CustomMetadata/Preview")]
     [Authorize]
     public class PreviewController : ControllerBase
     {
+        /// <summary>Client that does not follow redirects by itself (PluginServiceRegistrator): it would carry the key along to the next host</summary>
+        public const string NoRedirectClient = "CustomMetadata.NoRedirect";
+
+        private const int MaxRedirects = 5;
+
         private readonly EpisodePreviewService _previews;
         private readonly PreviewClipService _clips;
         private readonly ILibraryManager _library;
@@ -91,16 +97,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 return;
             }
 
-            var client = _httpClientFactory.CreateClient();
-            SourceHeaders.Apply(client, source, !string.IsNullOrEmpty(source?.ApiKey) ? source.ApiKey : Plugin.Instance?.Configuration.ApiKey ?? string.Empty,
-                _logger, LogLevel.Debug, "🎞️ [PREVIEW]");
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            if (Request.Headers.TryGetValue("Range", out var range) && RangeHeaderValue.TryParse(range.ToString(), out var parsed))
+            using var upstream = await OpenAsync(url, source, cancellationToken);
+            if (upstream == null)
             {
-                request.Headers.Range = parsed;
+                Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
             }
 
-            using var upstream = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!upstream.IsSuccessStatusCode)
             {
                 _logger.LogWarning("🎞️ [PREVIEW] {Url} answered {Status}", url, (int)upstream.StatusCode);
@@ -124,6 +127,52 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             {
                 // the pointer left the card: the browser dropped the request
             }
+        }
+
+        /// <summary>The video's answer, redirects followed one by one so that each host only gets the headers meant for it. Null: no answer</summary>
+        private async Task<HttpResponseMessage> OpenAsync(string url, SourceConfiguration source, CancellationToken cancellationToken)
+        {
+            var key = !string.IsNullOrEmpty(source?.ApiKey) ? source.ApiKey : Plugin.Instance?.Configuration.ApiKey ?? string.Empty;
+            for (var hop = 0; hop <= MaxRedirects; hop++)
+            {
+                // away from the source's host nothing private is sent: the usual client, which follows the rest by itself
+                var own = SourceHeaders.IsOwnAddress(source, url);
+                var client = own ? _httpClientFactory.CreateClient(NoRedirectClient) : _httpClientFactory.CreateClient();
+                SourceHeaders.ApplyFor(url, client, source, key, _logger, LogLevel.Debug, "🎞️ [PREVIEW]");
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                if (Request.Headers.TryGetValue("Range", out var range) && RangeHeaderValue.TryParse(range.ToString(), out var parsed))
+                {
+                    request.Headers.Range = parsed;
+                }
+
+                HttpResponseMessage response;
+                try
+                {
+                    response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                }
+                catch (Exception ex) when (ex is HttpRequestException || ex is UriFormatException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+                {
+                    _logger.LogWarning("🎞️ [PREVIEW] {Url} did not answer: {Message}", url, ex.Message);
+                    return null;
+                }
+
+                if (!own || (int)response.StatusCode is not (301 or 302 or 303 or 307 or 308) || response.Headers.Location == null)
+                {
+                    return response;
+                }
+
+                var next = new Uri(new Uri(url), response.Headers.Location);
+                response.Dispose();
+                if (next.Scheme != Uri.UriSchemeHttp && next.Scheme != Uri.UriSchemeHttps)
+                {
+                    return null;
+                }
+
+                url = next.AbsoluteUri;
+            }
+
+            _logger.LogWarning("🎞️ [PREVIEW] {Url}: too many redirects", url);
+            return null;
         }
     }
 

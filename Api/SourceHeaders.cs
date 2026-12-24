@@ -81,9 +81,39 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             return true;
         }
 
+        // Custom headers that only say how the plugin presents itself: the only ones another host than the source's may see
+        // (any other name, whatever it is, may carry a secret)
+        private static readonly HashSet<string> PublicHeaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "User-Agent", "Accept", "Accept-Language", "Accept-Encoding", "Origin", "Referer", "Cache-Control", "Pragma", "DNT", "Priority", "Upgrade-Insecure-Requests"
+        };
+
+        private static bool IsPublicHeader(string name)
+            => PublicHeaders.Contains(name.Trim()) || name.Trim().StartsWith("Sec-", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// The address belongs to the source: same host as its base address (another port is the same machine), and not in clear
+        /// when the source is called over https
+        /// </summary>
+        public static bool IsOwnAddress(SourceConfiguration source, string url)
+            => Uri.TryCreate(source?.BaseUrl?.Trim(), UriKind.Absolute, out var own) && Uri.TryCreate(url, UriKind.Absolute, out var target)
+                && own.Host.Length > 0 && string.Equals(own.Host, target.Host, StringComparison.OrdinalIgnoreCase)
+                && (own.Scheme != Uri.UriSchemeHttps || target.Scheme == Uri.UriSchemeHttps);
+
+        /// <summary>
+        /// Headers for an address found in the source's answer. Its own host gets everything; another one (a video host, a CDN)
+        /// neither the API key nor the custom headers that may be private.
+        /// </summary>
+        public static void ApplyFor(string url, HttpClient client, SourceConfiguration source, string apiKey, ILogger logger, LogLevel detailLevel, string tag)
+        {
+            var own = IsOwnAddress(source, url);
+            Apply(client, source, own ? apiKey : null, logger, detailLevel, tag, !own);
+        }
+
         /// <param name="apiKey">Sent as X-API-Key if not empty (null for image downloads)</param>
         /// <param name="detailLevel">Level of the detailed logs (Information for the API, Debug for images)</param>
-        public static void Apply(HttpClient client, SourceConfiguration source, string apiKey, ILogger logger, LogLevel detailLevel, string tag)
+        /// <param name="publicOnly">Leaves out the custom headers that may be private (see ApplyFor)</param>
+        public static void Apply(HttpClient client, SourceConfiguration source, string apiKey, ILogger logger, LogLevel detailLevel, string tag, bool publicOnly = false)
         {
             var headers = client.DefaultRequestHeaders;
 
@@ -115,7 +145,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 if (EffectiveSendOrigin(source))
                 {
                     AddOriginOrReferer(headers, "Origin", source.OriginOverride, () => DeriveOrigin(source.BaseUrl), logger, detailLevel, tag);
-                    AddOriginOrReferer(headers, "Referer", source.RefererOverride, () => source.BaseUrl, logger, detailLevel, tag);
+                    // the base address may hold a key in its query: not for others to read
+                    AddOriginOrReferer(headers, "Referer", source.RefererOverride, () => publicOnly ? source.BaseUrl.Split('?')[0] : source.BaseUrl, logger, detailLevel, tag);
                 }
                 else
                 {
@@ -147,6 +178,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 if (!header.Enabled)
                 {
                     logger.Log(detailLevel, "{Tag} ⏭️ Custom header '{Key}' is switched off - not sent", tag, header.Key);
+                    continue;
+                }
+
+                if (publicOnly && !IsPublicHeader(header.Key))
+                {
+                    logger.Log(detailLevel, "{Tag} 🔐 Custom header '{Key}' kept for the source's own host - not sent", tag, header.Key);
                     continue;
                 }
 
