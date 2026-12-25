@@ -30,9 +30,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly PeopleStore _people;
         private readonly AlbumCastStore _store;
         private readonly ILibraryManager _library;
+        private readonly LibraryIndexService _index;
         private readonly ILogger _logger;
 
-        public AlbumCastService(PhotoLibraryService photos, SourceResolver resolver, LocalSourceStore local, CastOverlayStore overlay, PeopleStore people, AlbumCastStore store, ILibraryManager library, ILogger logger)
+        public AlbumCastService(PhotoLibraryService photos, SourceResolver resolver, LocalSourceStore local, CastOverlayStore overlay, PeopleStore people, AlbumCastStore store, ILibraryManager library, LibraryIndexService index, ILogger logger)
         {
             _photos = photos;
             _resolver = resolver;
@@ -41,6 +42,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             _people = people;
             _store = store;
             _library = library;
+            _index = index;
             _logger = logger;
         }
 
@@ -318,6 +320,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                         .SequenceEqual(existing.Select(p => Key(p) + "|" + p.Role).OrderBy(k => k, StringComparer.Ordinal)))
                     {
                         await _library.UpdatePeopleAsync(item, merged, cancellationToken);
+                        _index.Changed(item.Id);
                     }
 
                     record.Written = wantedKeys.Where(k => !theirs.Contains(k)).ToList();

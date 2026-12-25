@@ -106,7 +106,7 @@ try {
     const everyone = await api('GET', `/CustomMetadata/AlbumCast/People?parentId=${lib.Id}`);
     check('who appears in the library, with counts', everyone.find(p => p.Name === 'Lu Test')?.Count === 5, everyone.map(p => `${p.Name}:${p.Count}`));
     const ofBo = await api('GET', `/CustomMetadata/AlbumCast/Items?person=${encodeURIComponent('bo test')}`);
-    check('the items of a person, any case, albums first', ofBo.length === 5 && ofBo[0] === at(SEA).Id, ofBo);
+    check('the items of a person, any case, albums first, with how many albums and videos', ofBo.Ids.length === 5 && ofBo.Ids[0] === at(SEA).Id && ofBo.Albums === 1 && ofBo.Videos === 1, ofBo);
 
     // a user without access to the library sees nobody
     limited = await api('POST', '/Users/New', { Name: 'cm-people-limited', Password: 'cm-people-limited' });
@@ -116,7 +116,7 @@ try {
     const hidden = await api('GET', '/CustomMetadata/AlbumCast/Items?person=Bo%20Test', undefined, LH);
     const none = await api('GET', '/CustomMetadata/AlbumCast/People', undefined, LH);
     let status = 200; try { await api('GET', `/CustomMetadata/AlbumCast/Item/${at('phare.jpg').Id}`, undefined, LH); } catch (e) { status = e.status; }
-    check('a user without the library: nothing listed, named or served', hidden.length === 0 && none.length === 0 && status === 404, [hidden, none, status]);
+    check('a user without the library: nothing listed, named or served', hidden.Ids.length === 0 && hidden.Albums === 0 && none.length === 0 && status === 404, [hidden, none, status]);
     check('without a signed-in user: refused', (await fetch(`${url}/CustomMetadata/AlbumCast/People`)).status === 401);
 
     // changes: the People screen's « Appliquer », then a local « Appliquer »
@@ -158,7 +158,7 @@ try {
 
     const pluginConfig = await api('GET', `/Plugins/${plugin.Id}/Configuration`);
     await api('POST', `/Plugins/${plugin.Id}/Configuration`, { ...pluginConfig, EnableCasting: false });
-    const off = [await names('phare.jpg'), (await api('GET', '/CustomMetadata/AlbumCast/People')).length, (await api('GET', '/CustomMetadata/AlbumCast/Items?person=Bo%20Test')).length];
+    const off = [await names('phare.jpg'), (await api('GET', '/CustomMetadata/AlbumCast/People')).length, (await api('GET', '/CustomMetadata/AlbumCast/Items?person=Bo%20Test')).Ids.length];
     check('casting off: nobody is named, counted or listed', off[0] === '' && off[1] === 0 && off[2] === 0, off);
     await relink(cascading('al-b', 'pzed01'), 'al-b');
     await api('POST', `/Plugins/${plugin.Id}/Configuration`, pluginConfig);

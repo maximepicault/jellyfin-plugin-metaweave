@@ -84,7 +84,7 @@
 | `WatchMarksService` (also a hosted service) | the database (read), `IUserDataManager`, `MediaPrints` | library and user data events, `WatchHistoryTask`, `WatchHistoryUserDeleted` |
 | `NotificationService` (hosted) | `IHttpClientFactory`; listens to static `SourceHealth.Changed` | `MissingEpisodeService`, `VideoDownloadService`, Maintenance controller |
 | `DiagnosticService` | library, `CustomApiClient` | Diagnostic controller |
-| `LibraryIndexService` (hosted) | Jellyfin's database context (read only), library, `IDtoService` | LibraryIndex controller (`theme-index.md`), Discover controller (`theme-discover.md`) |
+| `LibraryIndexService` (hosted) | Jellyfin's database context (read only), library, `IDtoService` | LibraryIndex controller (`theme-index.md`), Discover controller (`theme-discover.md`), `WatchHistoryService`; told by `CastApplyService` and `AlbumCastService` when they write people |
 
 Helpers get a non-generic `ILogger` from the registrator, so their log lines carry their own category (CLAUDE.md, logging).
 
@@ -281,7 +281,7 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Episode photo gallery | `photos-real.mjs` `<url> <out_dir> [media_dir]` (folders, access rights, signed links, viewer) |
 | Photo albums | `albums-real.mjs`, `photos-library-real.mjs` (theme screens), `album-people-real.mjs` (linked people), `people-photos-real.mjs` (People screen, « Photos »): `<url> <out_dir> <host_media_dir>`; `episode-albums-real.mjs` (albums sharing an episode's id) |
 | Taxonomy | `taxonomy-real.mjs`, `taxonomy-shots.mjs` |
-| Theme: lists and library screens | `index-real.mjs`; speed: `index-perf.mjs` on the library of `big-library.sh` |
+| Theme: lists and library screens | `index-real.mjs`; `index-fresh-real.mjs` `<url> <host_films_dir>` (a change shows at once, scans and rights included); speed: `index-perf.mjs` on the library of `big-library.sh` |
 | Theme: home, search, year in review | `discover-real.mjs`, `year-split-series.mjs` |
 | Theme: look | `theme-seed.mjs` (varied data, first), `theme-audit.mjs` (every page), `theme-shots.mjs`, `theme-probe.mjs` (debugging aid) |
 | Shared UI | `admin-ui-real.mjs`, `diagnostic-real.mjs`, `improvements-real.mjs`, `shoot.mjs` |

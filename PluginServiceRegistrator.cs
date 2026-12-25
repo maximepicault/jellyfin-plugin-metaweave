@@ -121,6 +121,7 @@ namespace Jellyfin.Plugin.CustomMetadata
                 sp.GetRequiredService<PeopleStore>(),
                 sp.GetRequiredService<AlbumCastStore>(),
                 sp.GetRequiredService<MediaBrowser.Controller.Library.ILibraryManager>(),
+                sp.GetRequiredService<LibraryIndexService>(),
                 sp.GetRequiredService<ILogger<AlbumCastService>>()));
 
             // Pictures chosen for genres and tags

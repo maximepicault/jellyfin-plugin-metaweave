@@ -71,6 +71,7 @@ dotnet build --configuration Release      # output: bin/Release/net10.0/Jellyfin
 - `IChapterManager.SaveChapters` silently drops every chapter of a video whose length is unknown.
 - A member can disappear or change type between server versions and still compile elsewhere: a plugin build only runs on the version it was compiled for.
 - **Saving an element writes all of it** (`UpdateToRepositoryAsync`), and a scan saves a new one three or four times on different copies. Write either inside the `ItemUpdated` / `ItemAdded` event, on the copy it carries, or on the element read again just before (`GetItemById`; null = deleted, saving it would bring it back). Never from another thread a moment later, never on a copy kept from the start of a long round (D064).
+- `ItemUpdated` comes BEFORE the element's people are written, and `UpdatePeopleAsync` raises no event: call `LibraryIndexService.Changed(id)` after writing people (D065).
 - An element saved without a studio is read back with `Studios = [""]`.
 
 **Feature flags.** Each metadata provider returns early when `EnableMetadata` is off. `CustomImageProvider` checks `EnableImages`, and `CastMapper` checks `EnableCasting`. The season name falls back as follows: API title → folder name with the `{PREFIX-ID}` tag stripped → `DefaultSourceName`. All of these are editable in `config.html`.

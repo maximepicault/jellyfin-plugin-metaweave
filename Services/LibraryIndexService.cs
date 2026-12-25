@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Data.Enums;
@@ -48,16 +50,28 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>An episode with its own picture (primary image)</summary>
         public bool HasThumb;
         public string Overview;
+
+        /// <summary>Parental rating (« 12 », « Tous publics »...)</summary>
+        public string Classification;
+
+        /// <summary>The parental rating Jellyfin filters by: its own, one typed over it, or the one of the series</summary>
+        public int? AccessRating;
+        public int? AccessSubRating;
+
+        /// <summary>A series: Continuing, Ended or Unreleased, as Jellyfin names them</summary>
+        public string Status;
         public string[] Genres;
         public string[] Tags;
         public string[] Studios;
         public string[] People;
 
-        /// <summary>The place of the item's season in its series (see <see cref="LibraryIndexService"/>)</summary>
+        /// <summary>The place of the item's season in its series (see <see cref="LibraryIndexService"/>): depends on the other items</summary>
+        [JsonIgnore]
         public int SeasonOrder;
+
+        public IndexEntry Copy() => (IndexEntry)MemberwiseClone();
     }
 
-    /// <summary>The library's video items as read at one moment. Shared between requests: never modified.</summary>
     public sealed class PlayedItem
     {
         public bool Played;
@@ -66,26 +80,45 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         public long PositionTicks;
     }
 
+    /// <summary>The library's video items as read at one moment. Shared between requests: never modified.</summary>
     public sealed class IndexSnapshot
     {
         public IReadOnlyList<IndexEntry> Entries;
         public IReadOnlyDictionary<Guid, IndexEntry> ById;
-        public long Version;
-        public DateTime BuiltUtc;
+
+        /// <summary>
+        /// Another number each time who may see what can differ: an item added, gone or moved, its tags or its parental rating.
+        /// Other people or another title do not make it move.
+        /// </summary>
+        public long AccessVersion;
+
+        /// <summary>When the whole library was read; what changed since then was read again item by item</summary>
+        public DateTime ReadUtc;
     }
 
     /// <summary>
     /// What the theme's filtered lists (« Index ») need to filter, count and page a library on the server: one snapshot of
     /// every video item (genres, tags, studios, cast), kept in memory and read from Jellyfin's database in a few queries
     /// (asking the library item by item for the cast would cost one query per item). READ ONLY: nothing is ever written
-    /// (D005). Which items a user may see is asked to Jellyfin's own library (access, parental rating, blocked tags), and
-    /// the watched states are read at each request. Log tag <c>🗂️ [LIBRARY INDEX]</c>.
+    /// (D005). An item that changed is read again at the next request, alone, so an edit shows at once. Which items a user may
+    /// see is asked to Jellyfin's own library (access, parental rating, blocked tags), and the watched states are read at each
+    /// request. Log tag <c>🗂️ [LIBRARY INDEX]</c>.
     /// </summary>
     public sealed class LibraryIndexService : IHostedService
     {
-        // a scan raises events without pause: a snapshot just built is served as it is
-        private static readonly TimeSpan MinAge = TimeSpan.FromSeconds(20);
+        // a scan announces changes without pause: after a read, what is known is served for five times as long as it took,
+        // never so long that somebody who has just edited something would notice
+        private const int Rest = 5;
+        private static readonly TimeSpan MaxRest = TimeSpan.FromMilliseconds(500);
         private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(10);
+
+        // Jellyfin announces a refreshed item BEFORE it writes its people (MetadataService.SaveItemAsync): a change is read
+        // again for this long, or a read made in between would leave the new people out until the next whole read
+        private static readonly TimeSpan Settling = TimeSpan.FromSeconds(10);
+
+        // more changes than this (a scan that finds files by the thousand): the whole library is read instead, and less often
+        private const int MaxAgain = 2000;
+        private static readonly TimeSpan MaxRestWhole = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan AccessAge = TimeSpan.FromSeconds(60);
 
         private static readonly BaseItemKind[] Kinds =
@@ -98,9 +131,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly IDtoService _dtos;
         private readonly ILogger<LibraryIndexService> _logger;
         private readonly ConcurrentDictionary<(Guid User, Guid Parent), (HashSet<Guid> Ids, long Version, DateTime BuiltUtc)> _access = new();
-        private readonly object _building = new();
+        private readonly ConcurrentDictionary<Guid, DateTime> _changed = new();
+        private readonly object _reading = new();
         private IndexSnapshot _snapshot;
-        private long _version;
+        private long _restUntil;
 
         public LibraryIndexService(IDbContextFactory<JellyfinDbContext> database, ILibraryManager library, IDtoService dtos, ILogger<LibraryIndexService> logger)
         {
@@ -130,35 +164,63 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         {
             if (e?.Item is Episode || e?.Item is Series || e?.Item is Season || e?.Item is Video)
             {
-                Interlocked.Increment(ref _version);
+                Changed(e.Item.Id);
             }
         }
 
+        /// <summary>
+        /// This item is to be read again. Called by whoever writes the people of an item directly: Jellyfin announces nothing
+        /// when only they change (<c>ILibraryManager.UpdatePeopleAsync</c>).
+        /// </summary>
+        public void Changed(Guid id) => _changed[id] = DateTime.UtcNow;
+
         public IndexSnapshot Snapshot()
         {
-            var current = _snapshot;
-            if (current != null && IsFresh(current))
+            var known = _snapshot;
+            if (known != null && !IsDue(known))
             {
-                return current;
+                return known;
             }
 
-            lock (_building)
+            lock (_reading)
             {
-                current = _snapshot;
-                if (current != null && IsFresh(current))
+                known = _snapshot;
+                if (known != null && !IsDue(known))
                 {
-                    return current;
+                    return known;
                 }
 
-                _snapshot = Build();
+                var watch = Stopwatch.StartNew();
+                var started = DateTime.UtcNow;
+                var changed = _changed.ToArray();
+                try
+                {
+                    _snapshot = known == null || changed.Length > MaxAgain || started - known.ReadUtc > MaxAge
+                        ? ReadAll(known, started)
+                        : ReadAgain(known, changed.Select(c => c.Key).ToHashSet());
+                    foreach (var change in changed.Where(c => started - c.Value > Settling))
+                    {
+                        // stays when it changed once more during the read
+                        _changed.TryRemove(change);
+                    }
+                }
+                catch (Exception ex) when (known != null)
+                {
+                    // the changes stay listed: the next request tries again
+                    _logger.LogWarning(ex, "🗂️ [LIBRARY INDEX] ⚠️ The library could not be read again, what is known is served: {Message}", ex.Message);
+                }
+
+                var rest = watch.Elapsed * Rest;
+                var most = changed.Length > MaxAgain ? MaxRestWhole : MaxRest;
+                Interlocked.Exchange(ref _restUntil, (DateTime.UtcNow + (rest < most ? rest : most)).Ticks);
                 return _snapshot;
             }
         }
 
-        private bool IsFresh(IndexSnapshot snapshot)
+        private bool IsDue(IndexSnapshot known)
         {
-            var age = DateTime.UtcNow - snapshot.BuiltUtc;
-            return age < MinAge || (age < MaxAge && snapshot.Version == Interlocked.Read(ref _version));
+            var now = DateTime.UtcNow;
+            return now.Ticks >= Interlocked.Read(ref _restUntil) && (!_changed.IsEmpty || now - known.ReadUtc > MaxAge);
         }
 
         /// <summary>
@@ -168,7 +230,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         public HashSet<Guid> Visible(User user, Guid parentId, IndexSnapshot snapshot)
         {
             var key = (user.Id, parentId);
-            if (_access.TryGetValue(key, out var kept) && kept.Version == snapshot.Version && DateTime.UtcNow - kept.BuiltUtc < AccessAge)
+            if (_access.TryGetValue(key, out var kept) && kept.Version == snapshot.AccessVersion && DateTime.UtcNow - kept.BuiltUtc < AccessAge)
             {
                 return kept.Ids;
             }
@@ -202,7 +264,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 ids = _library.GetItemIds(query).ToHashSet();
             }
 
-            _access[key] = (ids, snapshot.Version, DateTime.UtcNow);
+            _access[key] = (ids, snapshot.AccessVersion, DateTime.UtcNow);
             return ids;
         }
 
@@ -291,10 +353,76 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return found;
         }
 
-        private IndexSnapshot Build()
+        private IndexSnapshot ReadAll(IndexSnapshot known, DateTime started)
         {
             var watch = Stopwatch.StartNew();
-            var version = Interlocked.Read(ref _version);
+            var entries = Read(null);
+            OrderSeasons(entries);
+            _logger.LogInformation("🗂️ [LIBRARY INDEX] {Count} videos read in {Ms} ms", entries.Count, watch.ElapsedMilliseconds);
+            return new IndexSnapshot { Entries = entries, ById = entries.ToDictionary(e => e.Id), AccessVersion = (known?.AccessVersion ?? 0) + 1, ReadUtc = started };
+        }
+
+        /// <summary>The same library with these items as they are now: changed, new or gone.</summary>
+        private IndexSnapshot ReadAgain(IndexSnapshot known, HashSet<Guid> ids)
+        {
+            var watch = Stopwatch.StartNew();
+            var read = Read(ids.ToList()).ToDictionary(e => e.Id);
+            var differ = ids.Where(id => !Same(known.ById.GetValueOrDefault(id), read.GetValueOrDefault(id))).ToHashSet();
+            if (differ.Count == 0)
+            {
+                return known;
+            }
+
+            var access = differ.Any(id => !SameAccess(known.ById.GetValueOrDefault(id), read.GetValueOrDefault(id)));
+
+            // the seasons of a series are ordered among themselves: its items are copied, those of the known list being in use
+            var series = differ.SelectMany(id => new[] { known.ById.GetValueOrDefault(id)?.SeriesId, read.GetValueOrDefault(id)?.SeriesId }).Where(id => id.HasValue).ToHashSet();
+            var entries = new List<IndexEntry>(known.Entries.Count + differ.Count);
+            var ordered = new List<IndexEntry>();
+            foreach (var entry in known.Entries)
+            {
+                if (differ.Contains(entry.Id))
+                {
+                    // its place in the list is kept: the automatic pictures of the genres depend on it
+                    if (read.Remove(entry.Id, out var now))
+                    {
+                        entries.Add(now);
+                        ordered.Add(now);
+                    }
+                }
+                else if (entry.SeriesId.HasValue && series.Contains(entry.SeriesId))
+                {
+                    var copy = entry.Copy();
+                    entries.Add(copy);
+                    ordered.Add(copy);
+                }
+                else
+                {
+                    entries.Add(entry);
+                }
+            }
+
+            var added = read.Values.Where(e => differ.Contains(e.Id)).ToList();
+            entries.AddRange(added);
+            ordered.AddRange(added);
+            OrderSeasons(ordered);
+            _logger.LogDebug("🗂️ [LIBRARY INDEX] {Count} changed videos read again in {Ms} ms", differ.Count, watch.ElapsedMilliseconds);
+            return new IndexSnapshot { Entries = entries, ById = entries.ToDictionary(e => e.Id), AccessVersion = known.AccessVersion + (access ? 1 : 0), ReadUtc = known.ReadUtc };
+        }
+
+        private static readonly JsonSerializerOptions EveryField = new() { IncludeFields = true };
+
+        // most announcements (a picture, a scan that found nothing new) change nothing of what is kept here
+        private static bool Same(IndexEntry a, IndexEntry b)
+            => a == null || b == null ? a == b : JsonSerializer.Serialize(a, EveryField) == JsonSerializer.Serialize(b, EveryField);
+
+        private static bool SameAccess(IndexEntry a, IndexEntry b)
+            => a != null && b != null && a.TopParentId == b.TopParentId && a.SeriesId == b.SeriesId && a.SeasonId == b.SeasonId && a.IsVirtual == b.IsVirtual
+                && a.Classification == b.Classification && a.AccessRating == b.AccessRating && a.AccessSubRating == b.AccessSubRating && a.Tags.SequenceEqual(b.Tags, StringComparer.Ordinal);
+
+        /// <summary>The video items as the database holds them, or only those of <paramref name="only"/></summary>
+        private List<IndexEntry> Read(List<Guid> only)
+        {
             var types = new Dictionary<string, string>
             {
                 [typeof(Series).FullName] = "Series",
@@ -313,36 +441,48 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             using var db = _database.CreateDbContext();
             var items = db.BaseItems.AsNoTracking().Where(i => typeNames.Contains(i.Type));
+            var links = db.PeopleBaseItemMap.AsNoTracking();
+            var images = db.BaseItemImageInfos.AsNoTracking();
+            if (only != null)
+            {
+                items = items.Where(i => only.Contains(i.Id));
+                links = links.Where(m => only.Contains(m.ItemId));
+                images = images.Where(m => only.Contains(m.ItemId));
+            }
+
+            var seriesType = typeof(Series).FullName;
 
             // extras (trailers, bonus videos) and alternate versions are not items of their own in a list.
             // PrimaryVersionId is read by name: its type changed with Jellyfin 12, reading it this way does not bind to it
             var rows = items.Where(i => i.ExtraType == null && EF.Property<object>(i, "PrimaryVersionId") == null).Select(i => new
             {
                 i.Id, i.Type, i.Name, i.SortName, i.SeriesId, i.SeriesName, i.SeasonId, i.SeasonName, i.TopParentId, i.IndexNumber, i.ParentIndexNumber,
-                i.PremiereDate, i.DateCreated, i.ProductionYear, i.IsVirtualItem, i.CommunityRating, i.RunTimeTicks, i.Overview, i.Genres, i.Tags, i.Studios
+                i.PremiereDate, i.DateCreated, i.ProductionYear, i.IsVirtualItem, i.CommunityRating, i.RunTimeTicks, i.Overview, i.OfficialRating, i.InheritedParentalRatingValue, i.InheritedParentalRatingSubValue, i.Genres, i.Tags, i.Studios,
+                // a series' status has no column: Jellyfin keeps it in the JSON of what has none
+                Data = i.Type == seriesType ? i.Data : null
             }).ToList();
 
-            var cast = db.PeopleBaseItemMap.AsNoTracking()
+            var cast = links
                 .Where(m => items.Any(i => i.Id == m.ItemId))
                 .Select(m => new { m.ItemId, m.People.Name })
                 .ToList()
                 .GroupBy(m => m.ItemId)
                 .ToDictionary(g => g.Key, g => g.Select(m => Shared(m.Name)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
 
-            var backdrops = db.BaseItemImageInfos.AsNoTracking()
+            var backdrops = images
                 .Where(m => m.ImageType == ImageInfoImageType.Backdrop)
                 .Select(m => m.ItemId)
                 .Distinct()
                 .ToHashSet();
 
             var episodeType = typeof(Episode).FullName;
-            var thumbs = db.BaseItemImageInfos.AsNoTracking()
+            var thumbs = images
                 .Where(m => m.ImageType == ImageInfoImageType.Primary && items.Any(i => i.Id == m.ItemId && i.Type == episodeType))
                 .Select(m => m.ItemId)
                 .Distinct()
                 .ToHashSet();
 
-            var entries = rows.Select(r => new IndexEntry
+            return rows.Select(r => new IndexEntry
             {
                 Id = r.Id,
                 Type = types[r.Type],
@@ -365,15 +505,33 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 HasBackdrop = backdrops.Contains(r.Id),
                 HasThumb = thumbs.Contains(r.Id),
                 Overview = r.Overview,
+                Classification = Shared(r.OfficialRating),
+                AccessRating = r.InheritedParentalRatingValue,
+                AccessSubRating = r.InheritedParentalRatingSubValue,
+                Status = Shared(StatusIn(r.Data)),
                 Genres = Split(r.Genres),
                 Tags = Split(r.Tags),
                 Studios = Split(r.Studios),
                 People = cast.TryGetValue(r.Id, out var people) ? people : Array.Empty<string>()
             }).ToList();
+        }
 
-            OrderSeasons(entries);
-            _logger.LogInformation("🗂️ [LIBRARY INDEX] {Count} videos read in {Ms} ms", entries.Count, watch.ElapsedMilliseconds);
-            return new IndexSnapshot { Entries = entries, ById = entries.ToDictionary(e => e.Id), Version = version, BuiltUtc = DateTime.UtcNow };
+        private static string StatusIn(string data)
+        {
+            if (string.IsNullOrEmpty(data))
+            {
+                return null;
+            }
+
+            try
+            {
+                using var json = JsonDocument.Parse(data);
+                return json.RootElement.TryGetProperty(nameof(Series.Status), out var status) && status.ValueKind == JsonValueKind.String ? status.GetString() : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
 
         /// <summary>
