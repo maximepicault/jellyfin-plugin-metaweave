@@ -1,9 +1,10 @@
 # Index
+D069 | active | An element of which only texts changed is saved without its pictures being read again, and a long run saves its elements in groups (extends and amends D064) | dépend de D063 ; dépend de D064 ; dépend de D065 ; motivée par P087
 D068 | active | The search of every app is widened by an internal provider, which adds to Jellyfin's results and never replaces them; the titles stay first | dépend de D052 ; dépend de D065 ; motivée par P086
 D067 | active | Projection theme: « vu » and « favori » on the cards, screens redrawn in place when something is watched, filters « Favoris », « Statut », « Classification » and sorts by length, the four views of a photo library (amends D025 and D028) | dépend de D019 ; dépend de D025 ; dépend de D028 ; dépend de D052 ; motivée par P085
 D066 | active | The secondary facts of a source (original title, age rating, status, trailer…) go from the answer to the element as one object, `ItemDetails`; « Page d'origine » is computed when shown; the theme's similar titles serve every app | dépend de D002 ; dépend de D016 ; dépend de D052
 D065 | active | The library snapshot reads again, alone, each element that changes, and whoever writes people directly says so; a saved cast goes at once to the elements it names, and who was given is a record, not a guess (amends D025 and D007) | dépend de D007 ; dépend de D025 ; dépend de D049 ; dépend de D059 ; motivée par P083 ; motivée par P084
-D064 | active | An element is written inside the event of its save, on the copy it carries, or read again just before; never from another thread a moment later, never on a kept copy (amends how D012 and D063 write) | dépend de D005 ; dépend de D012 ; dépend de D063
+D064 | active | An element is written inside the event of its save, on the copy it carries, or read again just before; never from another thread a moment later, never on a kept copy (amends how D012 and D063 write; amended by D069: a save of texts no longer reads the pictures again, a long run saves in groups) | dépend de D005 ; dépend de D012 ; dépend de D063
 D063 | active | Studios: one directory for all the sources (names, logos, codes linked per prefix); a source is a studio, gives one, or writes none, a setting of the prefix; names are settled at every save of an element, not by the provider alone; page « Studios », same gestures as « Personnes », ninth tab (amends the tab bar of D057; amended by D064: names settled inside the save's event, no longer from another thread) | dépend de D056 ; dépend de D057 ; dépend de D058 ; dépend de D059 ; dépend de D061 ; motivée par P080 ; motivée par P081 ; motivée par P082
 D062 | active | The API key and private headers stay with the source's host through redirects and out of the log; a store follows its file, and a list cut at the page limit is an error, not a short list (extends and amends D059) | dépend de D059 ; dépend de D051 ; dépend de D030
 D061 | active | On the People page the card of a person takes the right half of the screen (`min(50%, 860px)`), and an address or an identifier never shares its line with what would cut it (amends the display part of D058) | dépend de D058 ; motivée par P078 ; motivée par P079
@@ -69,6 +70,21 @@ D002 | active | Multi-source configuration keyed by tag prefix; legacy single-so
 D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, ExcludeAssets=runtime) | remplacée par D026
 
 # Détail
+
+## D069 — An element of which only texts changed is saved without its pictures being read again, and a long run saves its elements in groups
+- Date : 2026-12-25
+- Contexte : the maintainer had linked values to a studio; the « Studios » page said more than 150 elements, the theme's filter 54, then the filter caught up by itself. The page counts an element as soon as its value is linked; the filter finds it once `StudioService.RunAsync` has rewritten it. That the 54 were those already rewritten [supposé: deduction, not checked on the server]. Cause of the slowness: saving as `ItemUpdateType.MetadataEdit` makes Jellyfin 12.4 open every picture of the element again (`LibraryManager.RunMetadataSavers` calls `UpdateImagesAsync(item, updateReason >= ItemUpdateType.ImageUpdate)`), then each save is a database transaction of its own.
+- Décision : `Services/ItemSave`.
+  1. `SaveTextsAsync(item)` asks for the NFO file apart (`IProviderManager.SaveMetadataAsync` with `MetadataEdit`), then saves as `MetadataImport`, which only reads the pictures that changed.
+  2. `SaveTextsAsync(items)` saves the elements of one folder in one `ILibraryManager.UpdateItemsAsync`. A group that fails is saved one by one; a video with other versions is saved alone, because only `Video.UpdateToRepositoryAsync` copies its genres to them.
+  3. The two long runs (studios, genres and tags) take 25 elements at a time in the order of the paths, each read again just before its group. Their last log line gives the duration.
+  4. Saves that change a picture keep `ImageUpdate`.
+- Alternatives écartées : the theme's filter working out the studio names itself → P087.
+- Conséquences : extends D064, « just before » is now « just before its group », and amends its point 5. Used by StudioService, TaxonomyService, EpisodeAlbumSync, SeasonNumbers, MissingEpisodeService, SourceRefreshService (11 saves).
+- Liens : dépend de D063 ; dépend de D064 ; dépend de D065 ; motivée par P087
+- Code : Services/ItemSave.cs, Services/StudioService.cs, Services/TaxonomyService.cs, Services/EpisodeAlbumSync.cs, Services/SeasonNumbers.cs, Services/MissingEpisodeService.cs, Services/SourceRefreshService.cs; tools/ui-test/studios-real.mjs
+- À réévaluer si : a Jellyfin version changes `RunMetadataSavers`, the order of `ItemUpdateType` or `UpdateItemsAsync`; the durations in the server's log stay long.
+- Fiabilité : [vérifié: read in Jellyfin's source, and proven on the bench] the pictures read again: a poster replaced behind Jellyfin's back, with its former file date, got a new BlurHash after a link with the former code, and keeps it with the new one. [vérifié: measured on the bench] 60 episodes with one 3840x2160 picture each: 9.2 s before, 5.2 s without reading the pictures, 0.4 s in groups. [vérifié: tools/ui-test/studios-real.mjs] new checks: pictures left alone (seen failing on the former code), NFO file rewritten, 30 elements in two folders. Not checked: duration on the real server, the one-by-one fallback, a video with several versions.
 
 ## D068 — The search of every app is widened by an internal provider, which adds to Jellyfin's results and never replaces them
 - Date : 2026-12-25 (ffe2d8f)
@@ -158,6 +174,7 @@ D001 | remplacée par D026 | Build against Jellyfin 10.11.6 exactly (net9.0, Exc
   3. Only Jellyfin's own entries, studio items and genres (`EnsureGenres`), are made in the background.
   4. A name that leads back to itself would rewrite the element for ever, each save raising the event again. Rules A → B and B → A are broken when saved and when read (`TaxonomyStore.BreakLoops`); a studio that reaches no end in 10 steps leaves the element's studios as they are, logged once (`StudioStore.Settle`).
   5. The save of a rename stays `MetadataEdit`, although Jellyfin then measures the images again: with `MetadataImport` the NFO files would keep the former names.
+     Amendement (2026-12-25, D069) : the NFO file is asked apart, and the element is saved as `MetadataImport`, without the pictures being read again.
 - Alternatives écartées (by the assistant) : reading the element again, then writing from the other thread → a gap stays between the read and the write, in which the scan saves; a delay before writing → the same gap, longer; a lock per element → Jellyfin's own saves would not take it.
 - Conséquences : amends D012 and D063 (point 4), still at every save but inside the event, and always through Jellyfin's own save (D005). Never write an element from another thread a moment later, nor a copy kept from the start of a long round (rule in CLAUDE.md, « Jellyfin 12 constraints »). The scan waits for the rewrite; new elements are read faster, one save less each. What the former code damaged comes back at the next library scan, nothing to repair by hand.
 - Liens : dépend de D005 ; dépend de D012 ; dépend de D063

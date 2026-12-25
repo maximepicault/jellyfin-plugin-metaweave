@@ -1,5 +1,5 @@
 # État du projet
-Dernière mise à jour : 2026-12-25 (D064 to D068 committed on develop; the former text of this file is in git at fcee1c7)
+Dernière mise à jour : 2026-12-25 (D069 recorded; D064 to D068 committed on develop; the former text of this file is in git at fcee1c7)
 
 ## Objectif
 Jellyfin 12.4 (only, D026; 10.11.6 up to 0.0.8) metadata/image provider plugin (`Jellyfin.Plugin.CustomMetadata`, version 0.0.8 alpha) enriching media from user-configured sources (REST API, Local, People, Dump). The `{PREFIX-ID}` tag in a file or folder name selects the source.
@@ -8,21 +8,22 @@ Jellyfin 12.4 (only, D026; 10.11.6 up to 0.0.8) metadata/image provider plugin (
 Commits, test results, known limits and what was not verified: in each decision.
 - Sources and metadata: multi-source and multi-tag files (D002, D003), local sources (D007, D010), dumps (D008, D016), genres and tags with pictures (D012, D048), studios (D063), posters (D011), dates (D060), season numbers (D050), secondary facts, source page and similar titles (D066), search in every app (D068); missing episodes and downloads (D009, D014, D015).
 - People, photos, intros: people directory and casts (D007, D030, D033, D038, D065), episode photos (D022, D034), photo albums (D027, D029, D035 to D037, D039), prepared pictures (D031), intros and cuts (D040 to D043).
-- Safety: source down or unreadable file (D049, D059), keys and cut lists (D062), elements written inside their save (D064), backup (D051), years kept (D053), watched states after a rename (D055).
+- Safety: source down or unreadable file (D049, D059), keys and cut lists (D062), elements written inside their save (D064), saved without re-reading pictures (D069), backup (D051), years kept (D053), watched states after a rename (D055).
 - Administration screens: D056 to D058, D061, Diagnostic page in four tabs (e6b9549). Projection theme: D013, D017 to D021, D023 to D025, D028, D032, D044 to D047, D052, D054, D067.
 
 ## Déployé
-Last successful deployment: fcee1c7, develop, 2026-12-24
-- Semaphore task 398, backup 20261224-221413. It holds every commit recorded here up to D063 [vérifié: git ancestry, 2026-12-24].
+Last successful deployment: aeeafed, develop, 2026-12-25
+- Semaphore task 400, backup 20261225-133746. It holds every commit recorded here up to D068 [vérifié: deployment log, 2026-12-25].
 - Tried there by the maintainer: People page (led to D061), « Mon année » (the 10 h missing are back, D053), repair of watched states (D055: 19 + 23 given back, 117 left for linking by hand), one cut (D043). The rest is not reported as tried on the real server.
-- **Two defects in service there until the next deployment**: a scan can make a season lose its title and identifier, which the next scan gives back (since fcee1c7, D064); the theme's home stays empty when the server refuses its data (D067).
 
 ## En cours
-- D064 to D068 committed on develop (1229f74, 2b2ff1d, 6b87895, 90c944f, f811ff7, ffe2d8f, f51a19d; test scripts b12beb9), deployment to follow.
+- D064 to D068 are committed on develop (1229f74, 2b2ff1d, 6b87895, 90c944f, f811ff7, ffe2d8f, f51a19d; test scripts b12beb9) and deployed, to be tried by the maintainer on the real server.
+- D069: done and tested on the bench, to be tried on the real server once deployed.
 - Never commit `theme/previews/` (untracked mockups and screenshots). `.claude/hooks/` is untracked too (Stop hook reminding to update this file).
 
 ## Prochaines étapes
 - D064 to D068, real server, once deployed: search a tag and a person in a phone or TV app; put « Custom Metadata Provider » first in « Fournisseurs d'articles similaires » of each library; refresh one source of each kind and look at the new facts (an age rating hides elements from a limited user); give somebody to a series and look at the filters; mark something as seen on a second device; times on the large library.
+- D069, real server: link a value carried by many elements, then read the duration in the log (`[STUDIOS] ✅ … in x s`).
 - D063, real server: fill « Studio » in one source of each kind (is a studio, gives one), link a code, look at « Voir sa page » and at the time « Studios » takes to open on the large library.
 - D053, before the end of the year: on the real server check that the task « Enregistrer les bilans annuels » runs and that `watch-history/` fills; what is not copied by then can be lost.
 - D062, real server: no source fails with 401/403 because of a redirect (the error names the host to put in the base URL), no season reports a list that is too long (else raise « Nombre de pages maximum »).
@@ -44,7 +45,7 @@ Those of Jellyfin 12 are in `CLAUDE.md`, those of an area in its `docs/architect
 
 ## Questions ouvertes
 - Seen in passing, not changed: `missing-ignored.json` (`MissingEpisodeService.LoadIgnored` / `SetIgnored`) has the defect of D059, unreadable = empty then written over, and is written without a temporary file; after a restore, API answers kept in memory stay until they expire (`CacheTTLHours`, 24 h by default) [vérifié: read in the code, 2026-12-24].
-- Assistant's choices never confirmed by the maintainer, listed in the decisions: D025, D027 to D032, D035, D036, D040 to D043, D044, D048, D053, D062, D064 to D067; for D063 (all but the page's variant) it was not reported.
+- Assistant's choices never confirmed by the maintainer, listed in the decisions: D025, D027 to D032, D035, D036, D040 to D043, D044, D048, D053, D062, D064 to D067, D069; for D063 (all but the page's variant) it was not reported.
 - Which stylesheet does the server load? `theme/` is not on `origin/main` (local reference read on 2026-12-24), so the public `@main` import (README) works only after the release pull request; the maintainer was advised to use the plugin's route (D013, D018, D046).
 - D026: facts read or tested on 10.11 (D005, D009 internals, library pages) are not reported as checked again on 12.
 - Films tagged for an API or local source are not enriched: the movie provider keeps its old identifier lookup (D004), the maintainer's agreement is needed.
