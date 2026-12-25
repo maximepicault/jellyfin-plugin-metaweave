@@ -858,6 +858,7 @@
 <div class="cm-setrow"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Récupérer les métadonnées</span><span class="cm-row-hint">Titre, synopsis, date, note, tags et genres.</span></span><input type="checkbox" class="cm-switch" id="chkEnableMetadata" /></label></div>
 <div class="cm-setrow"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Récupérer les images</span><span class="cm-row-hint">Affiches, fonds, miniatures, logos et bannières.</span></span><input type="checkbox" class="cm-switch" id="chkEnableImages" /></label></div>
 <div class="cm-setrow"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Importer le casting</span><span class="cm-row-hint">Acteurs, réalisateurs, scénaristes… (champ « Cast » des mappings).</span></span><input type="checkbox" class="cm-switch" id="chkEnableCasting" /></label></div>
+<div class="cm-setrow"><label class="cm-row"><span class="cm-row-text"><span class="cm-row-title">Recherche étendue</span><span class="cm-row-hint">La recherche de toutes les applis trouve aussi par tag, genre, personne, studio et synopsis.</span></span><input type="checkbox" class="cm-switch" id="chkEnableWideSearch" /></label><details class="cm-more"><summary>En savoir plus</summary><p>À partir de trois lettres, pour les séries, films, épisodes et vidéos. Les résultats trouvés par leur titre restent en premier ; la musique et les photos gardent la recherche de Jellyfin.</p></details></div>
 <div class="cm-setrow"><div class="cm-row cm-row-static"><label class="cm-row-text" for="txtDefaultSourceName"><span class="cm-row-title">Nom de saison par défaut</span><span class="cm-row-hint">Quand l'API ne donne pas de titre et que le dossier ne porte que son tag.</span></label><div class="inputContainer"><input is="emby-input" type="text" id="txtDefaultSourceName" name="txtDefaultSourceName" aria-label="Nom de saison par défaut" /></div></div></div>
 </section>
 <section class="cm-rows" data-set-section="missing" aria-labelledby="set-missing">
@@ -2113,6 +2114,7 @@
                     document.querySelector('#chkEnableMetadata').checked = config.EnableMetadata !== false;
                     document.querySelector('#chkEnableImages').checked = config.EnableImages !== false;
                     document.querySelector('#chkEnableCasting').checked = config.EnableCasting !== false;
+                    document.querySelector('#chkEnableWideSearch').checked = config.EnableWideSearch !== false;
                     document.querySelector('#chkEnableThemeScript').checked = config.EnableThemeScript === true;
                     document.querySelector('#chkPrepareLibraryImages').checked = config.PrepareLibraryImages === true;
                     document.querySelector('#chkPrepareWideScreenImages').checked = config.PrepareWideScreenImages === true;
@@ -2179,6 +2181,7 @@
                 currentConfig.EnableMetadata = document.querySelector('#chkEnableMetadata').checked;
                 currentConfig.EnableImages = document.querySelector('#chkEnableImages').checked;
                 currentConfig.EnableCasting = document.querySelector('#chkEnableCasting').checked;
+                currentConfig.EnableWideSearch = document.querySelector('#chkEnableWideSearch').checked;
                 currentConfig.EnableThemeScript = document.querySelector('#chkEnableThemeScript').checked;
                 currentConfig.PrepareLibraryImages = document.querySelector('#chkPrepareLibraryImages').checked;
                 currentConfig.PrepareWideScreenImages = document.querySelector('#chkPrepareWideScreenImages').checked;
@@ -3872,7 +3875,7 @@
             function showSettingsState() {
                 var on = function(id) { return qs('#' + id).checked; };
                 var say = {
-                    meta: ['chkEnableMetadata', 'chkEnableImages', 'chkEnableCasting'].filter(on).length + ' sur 3',
+                    meta: ['chkEnableMetadata', 'chkEnableImages', 'chkEnableCasting', 'chkEnableWideSearch'].filter(on).length + ' sur 4',
                     missing: on('chkCreateVirtualEpisodes') ? 'activé' : 'désactivé',
                     theme: on('chkEnableThemeScript') ? 'activé' : 'désactivé',
                     notify: { '': 'aucune', discord: 'Discord', ntfy: 'ntfy', json: 'JSON' }[qs('#selNotificationType').value] || '',

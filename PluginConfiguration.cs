@@ -105,6 +105,12 @@ namespace Jellyfin.Plugin.CustomMetadata
         public bool EnableCasting { get; set; } = true;
 
         /// <summary>
+        /// The search of every app also finds by tag, genre, person, studio and synopsis, after the titles (CustomSearchProvider).
+        /// On by default: Jellyfin's own results stay as they are, first.
+        /// </summary>
+        public bool EnableWideSearch { get; set; } = true;
+
+        /// <summary>
         /// Adds the Projection theme's scripts (theme/projection.js and projection-index.js, served by ThemeController)
         /// to jellyfin-web's index.html through ThemeScriptMiddleware: hover previews, episode numbers, previous/next,
         /// progress counts, the filtered lists and library screens ("Index").

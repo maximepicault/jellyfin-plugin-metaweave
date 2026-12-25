@@ -18,6 +18,7 @@
 ## Search (`#/search`)
 
 - `Discover/Search?q=&type=&limit=`: every word must be found somewhere. Order of the kinds: title, people, tags, genres, studios, series, season, synopsis (start of a word only). `Reasons` says which matched. Accents and case are folded character for character (`LibraryDiscovery.Plain`), so positions stay valid.
+- **The other apps** get the same matches through `Providers/CustomSearchProvider` (`IInternalSearchProvider`: `/Items?searchTerm=`, `/Search/Hints`). Internal, because the results of an external provider replace Jellyfin's, music and people included. Its points stay under 50, the least Jellyfin gives a title. It checks the rights itself for each result: Jellyfin does not check the library of what an internal provider names. Nothing is added when photos are asked too (a photo library counts what titles find), nor under three letters.
 - Music, books, collections, playlists, photos and channels are asked from Jellyfin by name (« Autres »). A search opened from music, live TV or books stays stock.
 - The address follows with `history.replaceState`: no history entry per letter.
 

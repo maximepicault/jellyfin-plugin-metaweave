@@ -77,6 +77,8 @@ The **Personnes** screen holds the directory (add by identifier from a people so
 
 « Similar » series and films, in every Jellyfin app, can come from what they really share (rare tags, people, genres) instead of a random pick: in each library's options, move « Custom Metadata Provider » to the top of the similar item providers.
 
+The search of every app also finds by tag, genre, person, studio, series and synopsis, after the titles (setting « Recherche étendue », on by default).
+
 ### Studios
 
 The « Studios » tab shows every studio of your library, as a gallery with a sheet beside it: name, other names, text, website, country, year, logo. One logo file is enough: the plugin draws from it the 16:9 picture Jellyfin shows, on a colour you can change.

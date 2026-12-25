@@ -37,6 +37,7 @@
 | `SourcePageUrlProvider` | `IExternalUrlProvider` | « Page d'origine » link of a tagged element, from the addresses typed in its source (`VideoPageUrl`, `SeasonPageUrl`, `SeriesPageUrl`); nothing is stored |
 | `CustomPersonProvider` | `IRemoteMetadataProvider<Person, PersonLookupInfo>` | Details of a person of the directory when Jellyfin meets them (`people-cast.md`) |
 | `CustomSimilarItemsProvider` | `ILocalSimilarItemsProvider` | « Similar » series and films in every app, from `LibraryDiscovery` (`theme-discover.md`) |
+| `CustomSearchProvider` | `IInternalSearchProvider` | The search of every app also finds by tag, genre, person, studio and synopsis (`LibraryDiscovery.Search`), always under Jellyfin's own title results; setting `EnableWideSearch` (`theme-discover.md`) |
 | `ImageFolderIgnoreRule` | `IResolverIgnoreRule` | Keeps image sub-folders (`Primary/`, `Backdrop/`…) of a tagged series/season out of the library, and numbered photo folders when the photo gallery is on |
 | `PreviewMediaSourceProvider` | `IMediaSourceProvider` | Makes a virtual episode playable through its preview trailer (`PreviewMapper`) |
 | `PersonNetworkSlot00…` (`PersonNetworkUrlProviders.cs`) | `IExternalUrlProvider` | Fixed pool of link slots on Jellyfin's person page, filled at runtime from `PersonNetworkStore` |
@@ -287,6 +288,7 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Photo albums | `albums-real.mjs`, `photos-library-real.mjs` (theme screens), `album-people-real.mjs` (linked people), `people-photos-real.mjs` (People screen, « Photos »): `<url> <out_dir> <host_media_dir>`; `episode-albums-real.mjs` (albums sharing an episode's id) |
 | Taxonomy | `taxonomy-real.mjs`, `taxonomy-shots.mjs` |
 | Theme: lists and library screens | `index-real.mjs`; `index-fresh-real.mjs` `<url> <host_films_dir>` (a change shows at once, scans and rights included); speed: `index-perf.mjs` on the library of `big-library.sh` |
+| `app-search-real.mjs` | The search of every app (`CustomSearchProvider`): fields, order, kinds, library, rights of the user, setting |
 | Theme: home, search, year in review | `discover-real.mjs`, `year-split-series.mjs` |
 | Theme: look | `theme-seed.mjs` (varied data, first), `theme-audit.mjs` (every page), `theme-shots.mjs`, `theme-probe.mjs` (debugging aid) |
 | Shared UI | `admin-ui-real.mjs`, `diagnostic-real.mjs`, `improvements-real.mjs`, `shoot.mjs` |
