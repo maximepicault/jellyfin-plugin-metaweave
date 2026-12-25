@@ -303,6 +303,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             return watched;
         }
 
+        /// <summary>The items the user put among their favourites</summary>
+        public HashSet<Guid> Favorites(Guid userId)
+        {
+            using var db = _database.CreateDbContext();
+            return db.UserData.AsNoTracking().Where(u => u.UserId == userId && u.IsFavorite).Select(u => u.ItemId).ToHashSet();
+        }
+
         /// <summary>What the user played: when for the last time, how often, and where it was left. One line per item.</summary>
         public Dictionary<Guid, PlayedItem> Plays(Guid userId)
         {

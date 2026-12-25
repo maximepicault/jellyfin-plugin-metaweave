@@ -68,20 +68,15 @@
         if (why) { node.appendChild(h('div', { 'class': 'pj-dc-why' }, why)); }
         return node;
     }
-    // jellyfin-web's own container element: its item actions (play, menu, right click) work inside
-    function container(cls) {
-        var holder = h('div');
-        holder.innerHTML = '<div is="emby-itemscontainer"></div>';
-        holder.firstChild.className = cls;
-        return holder.firstChild;
-    }
+    // jellyfin-web's own container element: its item actions (play, menu, selection) work inside
+    var container = C.container;
     // a row that scrolls sideways, with arrows for a mouse
-    function row(title, cards, more) {
+    function row(title, list) {
         var line = container('pj-dc-line');
-        cards.forEach(function (c) { line.appendChild(c); });
+        fill(line, list);
         var move = function (side) { return button('pj-dc-arrow', { 'data-move': side, 'aria-label': side < 0 ? 'Vers la gauche' : 'Vers la droite' }, icon(side < 0 ? 'chevron_left' : 'chevron_right')); };
         var arrows = h('div', { 'class': 'pj-dc-arrows' }, [move(-1), move(1)]);
-        var section = h('section', { 'class': 'pj-dc-row' }, [h('header', null, [h('h2', null, title), more, arrows]), line]);
+        var section = h('section', { 'class': 'pj-dc-row' }, [h('header', null, [h('h2', null, title), arrows]), line]);
         var fit = function () {
             var room = line.scrollWidth - line.clientWidth;
             arrows.hidden = room < 8;
@@ -95,6 +90,18 @@
         line.addEventListener('scroll', fit, { passive: true });
         if (window.ResizeObserver) { new ResizeObserver(fit).observe(line); }
         return section;
+    }
+    // the cards of a row, each made already or [item, what is written under it]: those that still say the same stay in place
+    function fill(line, list) {
+        var had = C.cardsById(line);
+        C.keepFocus(line, function () {
+            C.arrange(line, list.map(function (c) {
+                if (c.nodeType) { return c; }
+                var old = had.get(c[0].Id), why = old && old.querySelector('.pj-dc-why');
+                return old && (why ? why.textContent : '') === (c[1] || '') && C.same(old, c[0]) || card(c[0], c[1]);
+            }));
+        });
+        line.dispatchEvent(new Event('scroll'));   // its arrows
     }
     function termHref(t) { return t.Kind === 'genres' ? '#/list?genreId=' + bare(t.Id) + '&serverId=' + C.serverId() : '#/list?type=tag&tag=' + encodeURIComponent(t.Name) + '&serverId=' + C.serverId(); }
     function tiles(terms, words) {
@@ -147,11 +154,12 @@
         return s;
     }
     // what "back" finds again, kept as it changes
-    function keep(s) { if (s.hash === location.hash) { memory.set(visit(), { top: window.scrollY, budget: s.budget, type: s.type }); } }
+    function keep(s) { if (s.hash === location.hash && !C.dialogOpen()) { memory.set(visit(), { top: window.scrollY, budget: s.budget, type: s.type }); } }
     function drop(host) {
         var s = host.__pjDc;
         if (!s) { return; }
         s.run++;
+        C.endSelection(s.root);
         s.root.remove();
         host.classList.remove('pj-dc-on');
         host.__pjDc = null;
@@ -164,6 +172,8 @@
         if (!alive(s)) { return; }
         refused.add(s.hash);
         drop(s.host);
+        // with the sections of its home that ours had replaced: hidden, they left an empty page
+        DEFAULTS.forEach(function (_, i) { s.host.classList.remove('pj-dc-hide-' + i, 'pj-dc-libs-' + i); });
         veil();
     }
 
@@ -194,8 +204,8 @@
                 return ask('Items/Latest', Object.assign({ userId: user(), parentId: v.Id, limit: video ? 60 : 16, groupItems: !video }, ITEM)).then(function (items) {
                     // one series added whole must not fill the row
                     var per = {};
-                    return { name: v.Name, items: items.filter(function (it) { var k = it.SeriesId; if (!k) { return true; } per[k] = (per[k] || 0) + 1; return per[k] <= 3; }).slice(0, 16) };
-                }).catch(function () { return { name: v.Name, items: [] }; });
+                    return { id: v.Id, name: v.Name, items: items.filter(function (it) { var k = it.SeriesId; if (!k) { return true; } per[k] = (per[k] || 0) + 1; return per[k] <= 3; }).slice(0, 16) };
+                }).catch(function () { return { id: v.Id, name: v.Name, items: [] }; });
             }));
         }).then(function (rows) { return rows.filter(function (r) { return r.items.length; }); });
     }
@@ -216,28 +226,44 @@
                 latest()
             ]).then(function (all) {
                 if (!alive(s) || run !== s.run) { return; }
+                if (C.selecting()) { s.stale = true; return; }   // the cards being chosen stay: asked again afterwards
                 var data = { resume: all[0].Items || [], next: all[1].Items || [], latest: all[2] };
-                var text = JSON.stringify(data);
-                if (s.shown !== text) { drawHome(s, data); }
+                // compared with what is on screen now: a card marked in the meantime already shows it
+                if (!s.data || JSON.stringify(s.data) !== JSON.stringify(data)) { drawHome(s, data); }
                 remember(user() + ' home', data);
+            }).catch(function (e) {
+                if (!alive(s) || run !== s.run) { return; }   // a later one tells
+                if (s.data) { warn('home refresh', e); } else { failed(s, e); }
             });
         };
-        s.refresh().catch(function (e) { if (had) { warn('home refresh', e); } else { failed(s, e); } });
+        s.refresh();
         // the menu leads to the year; a layout without that menu keeps a link here
         if (!document.querySelector('.MuiAppBar-root')) {
             s.root.appendChild(h('a', { 'class': 'pj-dc-band', href: yearHref(new Date().getFullYear()) }, [h('b', { text: 'Mon année' }), icon('arrow_forward')]));
         }
     }
+    // drawn again, only what changed is: the page does not jump, a row stays where it was moved to
     function drawHome(s, data) {
-        s.shown = JSON.stringify(data);
-        var first = data.resume[0] || data.next[0] || (data.latest[0] || { items: [] }).items[0];
-        s.heroBox.replaceChildren(first ? hero(first, data.resume[0] === first) : h('p', { 'class': 'pj-ix-empty', text: 'Rien à regarder pour l’instant : ajoutez des vidéos à une médiathèque.' }));
-        var others = function (list) { return list.filter(function (it) { return !first || it.Id !== first.Id; }); };
-        var rows = [], resume = others(data.resume), next = others(data.next);
-        if (resume.length) { rows.push(row('Reprendre aussi', resume.map(function (it) { return card(it, left(it)); }))); }
-        if (next.length) { rows.push(row('À suivre', next.map(function (it) { return card(it); }))); }
-        data.latest.forEach(function (l) { rows.push(row(data.latest.length > 1 ? 'Ajouté récemment · ' + l.name : 'Ajouté récemment', l.items.map(function (it) { return card(it); }))); });
-        s.rowsBox.replaceChildren.apply(s.rowsBox, rows);
+        s.data = data;
+        var first = data.resume[0] || data.next[0] || (data.latest[0] || { items: [] }).items[0], started = data.resume[0] === first;
+        var said = JSON.stringify([first, started]);
+        if (s.said !== said) {
+            s.said = said;
+            s.heroBox.replaceChildren(first ? hero(first, started) : h('p', { 'class': 'pj-ix-empty', text: 'Rien à regarder pour l’instant : ajoutez des vidéos à une médiathèque.' }));
+        }
+        var lines = [], had = s.lines || new Map(), others = function (list) { return list.filter(function (it) { return !first || it.Id !== first.Id; }); };
+        lines.push(['resume', 'Reprendre aussi', others(data.resume).map(function (it) { return [it, left(it)]; })]);
+        lines.push(['next', 'À suivre', others(data.next).map(function (it) { return [it]; })]);
+        data.latest.forEach(function (l) { lines.push([l.id, data.latest.length > 1 ? 'Ajouté récemment · ' + l.name : 'Ajouté récemment', l.items.map(function (it) { return [it]; })]); });
+        s.lines = new Map();
+        lines.forEach(function (l) {
+            var key = l[0] + ' ' + l[1], section = had.get(key);
+            if (!l[2].length) { return; }
+            if (section) { fill(section.querySelector('.pj-dc-line'), l[2]); } else { section = row(l[1], l[2]); }
+            s.lines.set(key, section);
+        });
+        // the last card of a row takes the row with it
+        C.keepFocus(s.rowsBox, function () { C.arrange(s.rowsBox, Array.from(s.lines.values())); });
     }
     function hero(it, started) {
         var box = container('pj-dc-hero');
@@ -287,15 +313,28 @@
         });
         if (s.budget) { fitting(s); }
     }
+    // also asked again for the time on screen (`fitted`), once something was watched: what was leaves the row, the rest stays
     function fitting(s) {
-        var wanted = s.budget;
-        if (!wanted) { s.timeRow.replaceChildren(); return; }
+        var wanted = s.budget, run = s.timed = (s.timed || 0) + 1;
+        if (!wanted) { s.fitted = 0; C.endSelection(s.timeRow); s.timeRow.replaceChildren(); return; }
         ask('CustomMetadata/Discover/Time', { minutes: wanted }).then(function (a) {
-            if (!alive(s) || s.budget !== wanted) { return; }
-            var rows = joined(a), span = wanted < 60 ? wanted + ' minutes' : wanted === 60 ? 'une heure' : wanted / 60 + ' heures';
-            s.timeRow.replaceChildren(rows.length ? row(plural(a.Total, 'vidéo tient', 'vidéos tiennent') + ' en ' + span, rows.map(function (r) { return card(r.raw, left(r.raw) || minutes(r.LeftTicks)); }))
-                : h('p', { 'class': 'pj-dc-none', text: 'Rien d’assez court parmi ce que vous n’avez pas vu.' }));
-        }).catch(function (e) { warn('time', e); s.timeRow.replaceChildren(h('p', { 'class': 'pj-dc-none', text: 'La recherche n’a pas abouti. Réessayez.' })); });
+            if (!alive(s) || run !== s.timed) { return; }
+            var again = s.fitted === wanted;
+            if (again && C.selecting()) { s.stale = true; return; }
+            s.fitted = wanted;
+            var span = wanted < 60 ? wanted + ' minutes' : wanted === 60 ? 'une heure' : wanted / 60 + ' heures';
+            var list = joined(a).map(function (r) { return [r.raw, left(r.raw) || minutes(r.LeftTicks)]; });
+            var title = plural(a.Total, 'vidéo tient', 'vidéos tiennent') + ' en ' + span, line = again && list.length && s.timeRow.querySelector('.pj-dc-line');
+            if (line) { s.timeRow.querySelector('h2').textContent = title; fill(line, list); return; }
+            C.endSelection(s.host);   // in whatever row it was: these cards would have no box
+            C.keepFocus(s.timeRow, function () { s.timeRow.replaceChildren(list.length ? row(title, list) : h('p', { 'class': 'pj-dc-none', text: 'Rien d’assez court parmi ce que vous n’avez pas vu.' })); });
+        }).catch(function (e) {
+            warn('time', e);
+            if (run !== s.timed || s.fitted === wanted) { return; }
+            s.fitted = 0;
+            C.endSelection(s.timeRow);
+            s.timeRow.replaceChildren(h('p', { 'class': 'pj-dc-none', text: 'La recherche n’a pas abouti. Réessayez.' }));
+        });
     }
 
     // ---------- search ----------
@@ -342,7 +381,7 @@
     }
     function find(s, arriving) {
         var run = ++s.run, q = s.q.trim(), type = s.type, c = client(), key = [user(), 'search', q, type].join(' ');
-        var words = split(q), draw = function (data) { if (words.length) { results(s, data, words); } else { nothing(s, data); } };
+        var words = split(q), draw = function (data) { C.endSelection(s.out); if (words.length) { results(s, data, words); } else { nothing(s, data); } };
         var had = kept.get(key);
         if (had) { draw(had); if (arriving && s.back.top) { window.scrollTo(0, s.back.top); } }
         s.root.classList.add('pj-dc-busy');
@@ -419,18 +458,23 @@
     function spirit(page) {
         var id = C.params().get('id');
         if (!/^#\/details/.test(location.hash) || !id || !page.classList.contains('itemDetailPage') || page.__pjSpirit === id) { return; }
+        if (C.selecting()) { return; }   // its cards would have no box: asked once the selection ends
         var spot = page.querySelector('#similarCollapsible');
         if (!spot) { return; }
         page.__pjSpirit = id;
-        clearSpirit(page);
+        // a page shown again keeps its row while it is asked for: the page stays where it was scrolled to
+        var had = page.querySelector('.pj-dc-spirit');
+        if (had && had.getAttribute('data-for') !== id) { clearSpirit(page); had = null; }
         var show = function (a) {
-            var rows = joined(a);
-            if (page.__pjSpirit !== id || !rows.length || SPIRIT.indexOf(rows[0].raw.Type) < 0) { return; }
+            var rows = joined(a).map(function (r) { return [r.raw, 'En commun : ' + r.Reasons.map(function (x) { return x.Text; }).join(', ')]; });
+            if (page.__pjSpirit !== id) { return; }
+            if (C.selecting()) { page.__pjSpirit = null; return; }
+            if (!rows.length || SPIRIT.indexOf(rows[0][0].Type) < 0) { clearSpirit(page); return; }
+            if (had && had.isConnected) { fill(had.querySelector('.pj-dc-line'), rows); return; }
             clearSpirit(page);
-            var section = row('Dans le même esprit', rows.map(function (r) {
-                return card(r.raw, ['En commun : ' + r.Reasons.map(function (x) { return x.Text; }).join(', ')]);
-            }));
+            var section = row('Dans le même esprit', rows);
             section.classList.add('pj-dc-spirit', 'pj-ix');
+            section.setAttribute('data-for', id);
             section.addEventListener('click', function (ev) {
                 var tag = ev.target.closest('.pj-ix-tag');
                 if (tag) { ev.preventDefault(); ev.stopPropagation(); location.hash = termHref({ Kind: 'tags', Name: tag.getAttribute('data-v') }); }
@@ -693,12 +737,18 @@
         if (host && !refused.has(location.hash)) {
             var s = host.__pjDc;
             if (!s || s.hash !== location.hash || !host.contains(s.root)) { build(host, r); }
+            else if (C.dialogOpen()) { return; }   // the menu of a card is no new visit
             // back on a home still built: what was watched meanwhile shows
-            else if (last !== visit() && s.refresh) { s.refresh().catch(function (e) { warn('refresh', e); }); }
+            else if (s.refresh && (last !== visit() || s.stale && !C.selecting())) { again(s); }
             last = visit();
         } else { last = ''; }
         spirit(page);
         veil();
+    }
+    function again(s) {
+        s.stale = false;
+        s.refresh();
+        if (s.budget) { fitting(s); }
     }
     function schedule(delay) { if (!scheduled) { scheduled = setTimeout(run, delay); } }
     // the place reached on a screen, for "back"
@@ -711,6 +761,11 @@
             if (s) { keep(s); }
         }, 200);
     }, { passive: true });
+    // something was watched, or marked so (projection-index.js, follow): it leaves « Reprendre », the next one comes up
+    document.addEventListener('pj-watched', function () {
+        var host = hostOf(route(), C.currentPage()), s = host && host.__pjDc;
+        if (s && s.kind === 'home') { again(s); }
+    });
     window.addEventListener('hashchange', function () { veil(); menu(); schedule(30); });
     document.addEventListener('viewshow', function (ev) {
         veil();

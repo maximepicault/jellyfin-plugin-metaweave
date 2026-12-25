@@ -51,6 +51,8 @@ async function open(layout, w, h, mobile = false) {
   page.on('pageerror', e => { if (e.message !== 'player cannot be null') errors.push(`${layout} ${w}: ${e.message}`); });
   page.on('console', m => { if (/\[projection/.test(m.text())) errors.push(`${layout} ${w}: ${m.text()}`); });
   await page.goto(`${J}/web/#/login`);
+  // a server that lists its accounts shows them first, the form behind a button
+  if (!await page.waitForSelector('#txtManualName', { timeout: 5000 }).catch(() => null)) { await page.click('.btnManual'); }
   await page.fill('#txtManualName', 'admin'); await page.fill('#txtManualPassword', 'admin');
   await page.click('.manualLoginForm button[type=submit]');
   await page.waitForFunction(() => !location.hash.includes('login'));
@@ -328,8 +330,8 @@ try {
   check('missing: removed from the title, hidden again', (await state(page)).types.Episode === present);
 
   // ---------- pages left alone ----------
-  await go(page, `#/list?type=Movie&IsFavorite=true&serverId=${S}`); await wait(2500);
-  check('a favourites list stays jellyfin-web\'s', await page.locator(ix).count() === 0);
+  await go(page, `#/list?type=nextup&serverId=${S}`); await wait(2500);
+  check('a list of another kind stays jellyfin-web\'s', await page.locator(ix).count() === 0);
   await go(page, `#/details?id=${person.Id}&serverId=${S}`); await wait(3000);
   check('a detail page gets no index', await page.locator(ix).count() === 0);
   check('away from the screens, Jellyfin\'s backdrop and colours are left alone', await page.evaluate(() => !document.documentElement.matches('.pj-ix-shown, .pj-ix-art-on')));

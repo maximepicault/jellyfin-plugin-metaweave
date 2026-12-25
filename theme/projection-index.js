@@ -10,10 +10,11 @@
  * The screen:
  * - the filter is the title, written over a picture of the results; a click on a word removes it;
  * - one ribbon: item types, a few useful refinements, "Tous les filtres", the sort order;
- * - results by type, episodes grouped by series, with jellyfin-web's own play and item menu actions;
- * - the index ("Tous les filtres" or "/"): every genre, tag, studio, person, year and playback state across the whole
- *   width, with one search field for all of them.
- * Genres, tags, studios and people narrow each other; years and playback states widen within their own kind.
+ * - results by type, episodes grouped by series, with jellyfin-web's own play, item menu and selection actions, and its
+ *   two marks (seen, favourite);
+ * - the index ("Tous les filtres" or "/"): every genre, tag, studio, person, year, playback state, series' status and
+ *   parental rating across the whole width, with one search field for all of them.
+ * Genres, tags, studios and people narrow each other; the others widen within their own kind.
  * Missing episodes are left out until the ribbon's « Manquants » switch (or the « Manquants » playback state) asks for them.
  *
  * Nothing is filtered in the browser: the plugin (CustomMetadata/Index) answers one page of results and the filters on
@@ -32,11 +33,12 @@
     var TYPES = { '': ['Tout', 'élément', 'éléments'], Series: ['Séries', 'série', 'séries'], Movie: ['Films', 'film', 'films'], Season: ['Saisons', 'saison', 'saisons'], Episode: ['Épisodes', 'épisode', 'épisodes'], Video: ['Vidéos', 'vidéo', 'vidéos'] };
     var TYPE_ORDER = ['', 'Series', 'Movie', 'Season', 'Episode', 'Video'];
     var ALL_TITLES = { '': 'Toute la bibliothèque', Series: 'Toutes les séries', Movie: 'Tous les films', Season: 'Toutes les saisons', Episode: 'Tous les épisodes', Video: 'Toutes les vidéos' };
-    var FACETS = { genres: 'Genres', tags: 'Étiquettes', studios: 'Studios', people: 'Personnes', years: 'Années', state: 'Lecture' };
-    var TITLE_ORDER = ['genres', 'tags', 'studios', 'people', 'years', 'months', 'state', 'letter'];
-    var JOIN = { genres: '+', tags: '+', studios: 'chez', people: 'avec', years: 'en', months: 'en', state: '', letter: 'en' };
+    var FACETS = { genres: 'Genres', tags: 'Étiquettes', studios: 'Studios', people: 'Personnes', years: 'Années', state: 'Lecture', status: 'Statut', ratings: 'Classification' };
+    var TITLE_ORDER = ['fav', 'genres', 'tags', 'studios', 'people', 'years', 'months', 'state', 'status', 'ratings', 'letter'];
+    var JOIN = { genres: '+', tags: '+', studios: 'chez', people: 'avec', years: 'en', months: 'en', state: '', status: '', ratings: 'classé', letter: 'en' };
     var STATES = { unseen: 'Non vus', resume: 'En cours', seen: 'Vus', miss: 'Manquants' };
-    var SORTS = [['serie', 'Par série'], ['name', 'Par nom'], ['date', 'Plus récents'], ['oldest', 'Plus anciens'], ['added', 'Ajoutés récemment'], ['rating', 'Les mieux notés'], ['random', 'Au hasard']];
+    var STATUS = { Continuing: 'En cours', Ended: 'Terminées', Unreleased: 'À venir' };   // a series', as Jellyfin names them
+    var SORTS = [['serie', 'Par série'], ['name', 'Par nom'], ['date', 'Plus récents'], ['oldest', 'Plus anciens'], ['added', 'Ajoutés récemment'], ['rating', 'Les mieux notés'], ['long', 'Les plus longs'], ['short', 'Les plus courts'], ['random', 'Au hasard']];
     // the other views a user may choose as a library's default one: they stay jellyfin-web's
     var STOCK_VIEWS = ['suggestions', 'favorites', 'collections', 'genres', 'studios', 'upcoming', 'playlists'];
     // the views of a library that stay jellyfin-web's, with their tab number (experimental layout)
@@ -85,10 +87,12 @@
         else if (q.get('studioId')) { base = { k: 'studios', id: q.get('studioId') }; }
         else if (q.get('personId')) { base = { k: 'people', id: q.get('personId') }; }
         else if (type === 'tag' && q.get('tag')) { base = { k: 'tags', v: q.get('tag') }; }
+        // the headings of jellyfin-web's « Favoris » page
+        else if (q.get('IsFavorite') === 'true' && TYPES[type]) { base = { k: 'fav', v: 'favorite' }; }
         else { return null; }
         if (type === 'MusicVideo') { type = 'Video'; }
         if (type && type !== 'tag' && !TYPES[type]) { return null; }   // music, programmes...: jellyfin-web's list
-        if (q.get('IsFavorite')) { return null; }
+        if (q.get('IsFavorite') && base.k !== 'fav') { return null; }
         return { base: base, type: type && TYPES[type] ? type : '', parentId: q.get('parentId'), library: null };
     }
     // the view an address of the experimental layout opens: the one it names, else the user's default one for this
@@ -143,6 +147,16 @@
         (answer.Details || []).forEach(function (it) { byId.set(it.Id.replace(/-/g, ''), it); });
         return (answer.Items || []).map(function (r) { return { group: r.Group, raw: byId.get(r.Id.replace(/-/g, '')) }; }).filter(function (r) { return r.raw; });
     }
+    // the first results, as many as wanted: by pieces of what one answer may hold, asked together
+    function first(ix, wanted) {
+        var asks = [];
+        for (var at = 0; at < wanted; at += MAX_PAGE) { asks.push(query(ix, { Summary: !at, StartIndex: at, Limit: Math.min(MAX_PAGE, wanted - at) })); }
+        return Promise.all(asks).then(function (answers) {
+            return answers.reduce(function (all, a) {
+                return Object.assign(all, { Items: (all.Items || []).concat(a.Items || []), Details: (all.Details || []).concat(a.Details || []), Groups: Object.assign({}, all.Groups, a.Groups) });
+            });
+        });
+    }
     function signature(rows) { return JSON.stringify(rows); }
 
     // ---------- seen before ----------
@@ -167,52 +181,62 @@
     // `named`: on the first load, the requests for the names the header shows, made beside the search
     function load(ix, keep, quiet, named) {
         var run = ++ix.run, alive = function () { return run === ix.run && ix.host.__pjIx === ix; };
-        var wanted = keep ? Math.min(MAX_PAGE, Math.max(PAGE, keep)) : PAGE;
+        var wanted = Math.max(PAGE, keep || 0);
         ix.growing = false;   // a next page on its way no longer belongs here
-        ix.refreshing = false;
+        ix.refreshing = !!quiet;   // and none is asked for until the first ones are checked
         var had = named && seen.get(seenKey(ix, wanted));
         if (had) {
             return named.then(function () {
                 if (!alive()) { return null; }
                 show(ix, had.answer, had.rows, had.asked, true);
-                var again = load(ix, wanted, true);
-                ix.refreshing = true;   // no next page until the first ones are checked
-                return again.catch(function (e) {
+                return load(ix, wanted, true).catch(function (e) {
                     // no longer allowed or gone: nothing kept may stay on screen; a passing failure leaves it there
                     if (e && [401, 403, 404].indexOf(e.status) >= 0) { seen.clear(); throw e; }
-                    ix.refreshing = false;
                     warn('refresh', e);
                 });
-            });
+            }, function (e) { if (!alive()) { return null; } throw e; });
         }
         if (!quiet) { ix.busy = true; ix.root.classList.add('pj-ix-busy'); header(ix); ribbon(ix); }
-        return Promise.all([query(ix, { Summary: true, StartIndex: 0, Limit: wanted }), named]).then(function (both) {
+        return Promise.all([first(ix, wanted), named]).then(function (both) {
             var answer = both[0];
             if (!alive()) { return null; }
+            if (quiet && selecting()) { ix.refreshing = false; ix.stale = true; return null; }
             // a type with nothing left under these filters: show everything (a library keeps its type)
             if (ix.type && !answer.Total && answer.Types[''] && !ix.route.library) { ix.type = ''; return load(ix, keep, quiet); }
             var rows = details(answer);
             var changed = !quiet || signature(rows) !== signature(ix.rows) || answer.Total !== ix.answer.Total;
-            show(ix, answer, rows, (answer.Items || []).length, changed);
+            show(ix, answer, rows, (answer.Items || []).length, changed, quiet);
+        }).catch(function (e) {
+            // replaced, or the screen left: the request that followed tells, its failure included
+            if (!alive()) { return null; }
+            // what is on screen stays, with its next pages
+            if (quiet) { ix.refreshing = false; watchEnd(ix); }
+            throw e;
         });
     }
-    function show(ix, answer, rows, asked, redraw) {
+    // `again`: the same screen, with what changed
+    function show(ix, answer, rows, asked, redraw, again) {
         ix.answer = answer; ix.rows = rows.slice(); ix.groups = Object.assign({}, answer.Groups); ix.asked = asked;
         ix.busy = false; ix.loaded = true; ix.refreshing = false; ix.root.classList.remove('pj-ix-busy');
         header(ix); ribbon(ix); letters(ix);
-        if (redraw) { drawResults(ix); }
+        if (redraw) { drawResults(ix, again); }
         remember(ix);
         if (panel && panel.ix === ix) { refreshPanel(); }
-        // the end may be in view already: watch again
-        if (ix.watch) { ix.watch.unobserve(ix.more); ix.watch.observe(ix.more); }
+        watchEnd(ix);
+        release(ix);
     }
+    // the end of the results may be in view already: watched afresh, so that it is said again
+    function watchEnd(ix) { if (ix.watch) { ix.watch.unobserve(ix.more); ix.watch.observe(ix.more); } }
+    function refresh(ix) { load(ix, ix.rows.length, true).catch(function (e) { warn('refresh', e); }); }
     // the next page, appended
     function grow(ix) {
         if (ix.busy || ix.growing || ix.refreshing || !ix.loaded || ix.asked >= ix.answer.Total) { return; }
+        if (selecting()) { ix.held = true; return; }
         var run = ix.run, alive = function () { return run === ix.run && ix.host.__pjIx === ix; };
         ix.growing = true;
         query(ix, { StartIndex: ix.asked, Limit: PAGE }).then(function (answer) {
             if (!alive()) { return; }
+            if (selecting()) { ix.held = true; return; }
             var asked = (answer.Items || []).length, rows = details(answer);
             // an empty page: nothing more to ask for, whatever the total said
             ix.asked = asked ? ix.asked + asked : ix.answer.Total;
@@ -221,16 +245,36 @@
             append(ix, rows);
             remember(ix);
             ix.growing = false;
-            // still in view after this page: watch again
-            if (ix.watch) { ix.watch.unobserve(ix.more); ix.watch.observe(ix.more); }
-        }).catch(function (e) { warn('next page', e); }).then(function () { if (run === ix.run) { ix.growing = false; } });
+            watchEnd(ix);
+        }).catch(function (e) {
+            warn('next page', e);
+            // asked again a little later, if the end is still looked at
+            setTimeout(function () { if (alive()) { watchEnd(ix); } }, 5000);
+        }).then(function () { if (run === ix.run) { ix.growing = false; } });
+    }
+
+    // ---------- jellyfin-web's selection of several items ----------
+    // It puts a box on the cards that are there when it starts, and keeps the chosen ids to itself: a card added meanwhile
+    // would be dead to a click, one taken away would still be acted on, unseen. So whatever changes the cards waits for its
+    // end (`held`: the next page; `stale`: a refresh), and where they must go all the same (other filters, another screen)
+    // it ends first.
+    function selecting() { return !!document.querySelector('.selectionCommandsPanel'); }
+    function endSelection(box) {
+        var close = box.querySelector('.chkItemSelect:checked') && document.querySelector('.selectionCommandsPanel .btnCloseSelectionPanel');
+        if (close) { close.click(); }
+    }
+    function release(ix) {
+        if (!ix || ix.busy || !ix.loaded || selecting()) { return; }
+        var stale = ix.stale, held = ix.held;
+        ix.stale = ix.held = false;
+        if (stale) { refresh(ix); } else if (held) { watchEnd(ix); }
     }
 
     // ---------- filtering ----------
     function has(ix, k, v) { return !!(ix.sel[k] && ix.sel[k].has(v)); }
     function chosen(ix) { var out = []; TITLE_ORDER.forEach(function (k) { if (ix.sel[k]) { ix.sel[k].forEach(function (v) { out.push([k, v]); }); } }); return out; }
     // a month ('2023-04') is only chosen from a person's statistics: it has no tab of its own
-    function label(k, v) { return k === 'state' ? STATES[v] || v : k === 'months' ? new Date(v + '-15').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : v; }
+    function label(k, v) { return k === 'state' ? STATES[v] || v : k === 'fav' ? 'Favoris' : k === 'status' ? 'Séries ' + (STATUS[v] || v).toLowerCase() : k === 'months' ? new Date(v + '-15').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : v; }
     function toggle(ix, k, v) {
         var set = ix.sel[k] || new Set(), had = set.has(v);
         if (k === 'letter') { set.clear(); }   // one letter at a time, as in jellyfin-web
@@ -246,9 +290,53 @@
         if (panel && panel.ix === ix) { panelChosen(); }
     }
 
+    // ---------- jellyfin-web's own item actions ----------
+    // Its container element plays an item, opens its menu and starts a selection. jellyfin-web only loads it with some of its
+    // pages: where none of them was visited yet (a library opened by F5 or a bookmark), ours is a plain box. What happens on
+    // our cards is then handed, with its real target, to the live container of jellyfin-web's own view, under our screen.
+    var HANDED = ['click', 'command', 'contextmenu', 'mousedown', 'mousemove', 'mouseup', 'mouseleave', 'touchstart', 'touchmove', 'touchend', 'touchcancel'];
+    function container(cls) {
+        var holder = h('div');
+        holder.innerHTML = '<div is="emby-itemscontainer"></div>';
+        var list = holder.removeChild(holder.firstChild);
+        list.className = cls;
+        HANDED.forEach(function (type) {
+            list.addEventListener(type, function (ev) {
+                if (alive(list)) { return; }
+                if (hand(type, ev.target, ev)) { ev.preventDefault(); ev.stopPropagation(); }
+                else if (type === 'click' && ev.target.closest('.itemAction')) { ev.preventDefault(); ev.stopPropagation(); later(list, ev.target, Date.now()); }
+            }, { passive: /^touch/.test(type) });
+        });
+        return list;
+    }
+    function alive(list) { return typeof list.refreshItems === 'function'; }
+    // true: it was jellyfin-web's business
+    function hand(type, target, ev) {
+        var theirs = Array.prototype.filter.call(document.querySelectorAll('.page:not(.hide) .itemsContainer'), function (n) { return !n.closest('.pj-ix'); })[0];
+        if (!theirs) { return false; }
+        var copy = new Event(type, { cancelable: true });
+        Object.defineProperty(copy, 'target', { value: target });
+        ['clientX', 'clientY', 'changedTouches', 'detail'].forEach(function (k) { if (ev && ev[k] !== undefined) { Object.defineProperty(copy, k, { value: ev[k] }); } });
+        return !theirs.dispatchEvent(copy);
+    }
+    // jellyfin-web's view is still on its way: again in a moment, and the item's own page if it never comes (empty view)
+    function later(list, target, since) {
+        setTimeout(function () {
+            if (!target.isConnected) { return; }
+            if (alive(list)) { target.click(); return; }
+            if (hand('click', target)) { return; }
+            if (Date.now() - since < 3000) { later(list, target, since); return; }
+            var item = target.closest('.pj-ix-item');
+            if (item) { location.hash = detailsHref(item.getAttribute('data-id')); }
+        }, 200);
+    }
+
     // ---------- the screen ----------
     var memory = new Map();   // history entry → filters, so that "back" finds the screen as it was left
     // (the classic layout keeps one address for all of a library's tabs: each has its own memory)
+    // jellyfin-web gives each dialog it opens (the menu of a card, a playlist to choose) its own entry in the history: the
+    // screen under it is still the same visit, or it would be built again without its filters
+    function dialogOpen() { var usr = history.state && history.state.usr; return !!(usr && usr.dialogs && usr.dialogs.length); }
     function visitKey(r) { return ((history.state && history.state.key) || location.hash) + '|' + location.hash + '|' + (r.library ? r.library + r.type : ''); }
 
     function build(host, r) {
@@ -260,11 +348,10 @@
         ix.picBox = ix.heroBox.appendChild(h('div', { 'class': 'pj-ix-pic', 'aria-hidden': 'true' }));
         ix.titleBox = ix.heroBox.appendChild(h('div', { 'class': 'pj-ix-title' }));
         ix.ribbonBox = root.appendChild(h('div', { 'class': 'pj-ix-ribbon' }));
-        // jellyfin-web's own container element: its item actions (play, menu, right click) work on our cards
         var holder = root.appendChild(h('div', { 'class': 'pj-ix-results' }));
-        holder.innerHTML = '<div is="emby-itemscontainer" class="pj-ix-list"></div>';
-        ix.list = holder.firstChild;
-        ix.list.notifyRefreshNeeded = function () { load(ix, ix.rows.length, true).catch(function (e) { warn('refresh', e); }); };
+        ix.list = holder.appendChild(container('pj-ix-list'));
+        // also called while the results are still on their way: they are then asked again
+        ix.list.notifyRefreshNeeded = function () { ix.stale = true; release(ix); };
         ix.more = root.appendChild(h('div', { 'class': 'pj-ix-more', 'aria-hidden': 'true' }));
         ix.letterBox = holder.appendChild(h('nav', { 'class': 'pj-ix-alpha', 'aria-label': 'Première lettre' }));
         root.addEventListener('click', function (ev) { onClick(ix, ev); });
@@ -291,6 +378,7 @@
     }
     function drop(ix) {
         ix.run++;
+        endSelection(ix.list);
         if (ix.stuck) { ix.stuck.disconnect(); }
         if (ix.watch) { ix.watch.disconnect(); }
         ix.root.remove();
@@ -374,7 +462,7 @@
         var title = h('h1', { 'class': 'pj-ix-h1' + (terms.length > 2 || terms.some(function (t) { return t[1].length > 18; }) ? ' pj-ix-long' : '') });
         var last = null;
         terms.forEach(function (t, i) {
-            var k = t[0], join = i === 0 ? (k === 'people' || k === 'studios' || k === 'years' || k === 'months' || k === 'letter' ? JOIN[k] : '') : (k === last && (k === 'years' || k === 'months' || k === 'state')) ? 'ou' : JOIN[k] || ',';
+            var k = t[0], join = i === 0 ? (['people', 'studios', 'years', 'months', 'ratings', 'letter'].indexOf(k) >= 0 ? JOIN[k] : '') : (k === last && ['years', 'months', 'state', 'status', 'ratings'].indexOf(k) >= 0) ? 'ou' : JOIN[k] || '·';
             last = k;
             if (join) { title.appendChild(h('span', { 'class': 'pj-ix-join', text: join })); }
             title.appendChild(button('pj-ix-term', { 'data-k': k, 'data-v': t[1], title: 'Retirer ce filtre', 'aria-label': 'Retirer le filtre ' + label(k, t[1]) }, [
@@ -383,7 +471,7 @@
         // jellyfin-web 12 gives the library's view menu a whole row of its bar: the title offers the views instead
         var views = !!ix.route.library && !ix.route.tabbed;
         if (!terms.length) {
-            var name = !ix.route.library ? (!ix.loaded && ix.route.base ? ix.route.base.v || '…' : ALL_TITLES[ix.type]) : views && ix.route.type === 'Episode' ? 'Épisodes' : ix.scope || '…';
+            var name = !ix.route.library ? (!ix.loaded && ix.route.base ? (ix.route.base.v ? label(ix.route.base.k, ix.route.base.v) : '…') : ALL_TITLES[ix.type]) : views && ix.route.type === 'Episode' ? 'Épisodes' : ix.scope || '…';
             title.appendChild(views ? viewSwitch(name, 'pj-ix-viewtitle') : h('span', { text: name }));
         }
         title.appendChild(button('pj-ix-plus', { 'data-open': 'all', 'aria-label': 'Ajouter un filtre', title: 'Ajouter un filtre', text: '+' }));
@@ -528,7 +616,9 @@
         });
         var mini = button('pj-ix-mini', { 'data-top': true, title: 'Revenir en haut', text: chosen(ix).map(function (c) { return label(c[0], c[1]); }).join(' + ') });
         var open = button('pj-ix-open', { 'data-open': 'all', 'aria-haspopup': 'dialog' }, [icon('tune'), 'Tous les filtres', h('kbd', { 'aria-hidden': 'true', text: '/' })]);
-        var sort = h('select', { 'class': 'pj-ix-sort', 'aria-label': 'Trier' }, SORTS.filter(function (s) { return s[0] !== 'serie' || ix.type === '' || ix.type === 'Episode' || ix.type === 'Season' || ix.sort === 'serie' && !ix.route.library; }).map(function (s) { return h('option', { value: s[0], text: s[1] }); }));
+        var sort = h('select', { 'class': 'pj-ix-sort', 'aria-label': 'Trier' }, SORTS.filter(function (s) { return s[0] !== 'serie' || ix.type === '' || ix.type === 'Episode' || ix.type === 'Season' || ix.sort === 'serie' && !ix.route.library; }).filter(function (s) {
+            return s[0] !== 'long' && s[0] !== 'short' || (ix.type !== 'Series' && ix.type !== 'Season') || ix.sort === s[0];
+        }).map(function (s) { return h('option', { value: s[0], text: s[1] }); }));
         sort.value = ix.sort;
         // missing episodes are left out until asked for; a chosen playback state decides by itself
         var missing = !(ix.sel.state && ix.sel.state.size) && (ix.missing || answer.Missing) ? button('pj-ix-missing', { 'data-missing': true, 'aria-pressed': String(ix.missing), title: ix.missing ? 'Masquer les manquants' : 'Afficher aussi les manquants' }, [
@@ -579,56 +669,228 @@
         var sub = r.Type === 'Episode' ? (inSeries ? episodeNumber(r) : [r.SeriesName, episodeNumber(r)].filter(Boolean).join(', ')) : r.Type === 'Season' ? r.SeriesName || '' : r.ProductionYear ? String(r.ProductionYear) : '';
         var url = cardImage(r, wide);
         var link = h('a', { 'class': 'pj-ix-link', href: href, 'aria-label': [r.Name, sub].filter(Boolean).join(', ') }, url ? h('img', { alt: '', loading: 'lazy', src: url }) : h('span', { 'class': 'pj-ix-noimg', text: r.Name }));
-        var frame = h('div', { 'class': 'pj-ix-frame' }, link);
-        if (miss) { frame.appendChild(h('em', { 'class': 'pj-ix-badge', text: 'Manquant' })); }
-        else if (ud.Played) { frame.appendChild(h('em', { 'class': 'pj-ix-badge', text: '✓ Vu' })); }
-        else if (folder && ud.UnplayedItemCount) { frame.appendChild(h('em', { 'class': 'pj-ix-badge', text: nf(ud.UnplayedItemCount) + ' à voir' })); }
+        // "card" and "cardBox" are what jellyfin-web's selection (long press, « Sélectionner ») looks for
+        var frame = h('div', { 'class': 'cardBox pj-ix-frame' }, link);
         var time = wide || r.Type === 'Movie' ? runtime(r.RunTimeTicks) : '';
         if (time) { frame.appendChild(h('u', { 'class': 'pj-ix-time', text: time })); }
-        if (!ud.Played && ud.PlayedPercentage) { frame.appendChild(h('span', { 'class': 'pj-ix-progress' }, h('i', { style: 'width:' + Math.round(ud.PlayedPercentage) + '%' }))); }
         var tags = h('div', { 'class': 'pj-ix-tags' }, (r.Tags || []).filter(function (t) { return !has(ix, 'tags', t); }).slice(0, 4).map(function (t) { return button('pj-ix-tag', { 'data-k': 'tags', 'data-v': t, title: 'Ajouter ce filtre', text: t }); }));
         var actions = h('div', { 'class': 'pj-ix-actions' }, [
             !miss ? button('itemAction pj-ix-act', { 'data-action': 'resume', title: 'Lire', 'aria-label': 'Lire ' + r.Name }, icon('play_arrow')) : null,
             button('itemAction pj-ix-act', { 'data-action': 'menu', title: 'Plus', 'aria-label': 'Autres actions pour ' + r.Name }, icon('more_vert'))]);
         frame.appendChild(h('div', { 'class': 'pj-ix-over' }, [tags, actions]));
-        return h('article', {
-            'class': 'pj-ix-item' + (miss ? ' pj-ix-miss' : ''), 'data-id': r.Id, 'data-type': r.Type, 'data-serverid': r.ServerId || serverId(),
+        var node = h('article', {
+            'class': 'card pj-ix-item' + (miss ? ' pj-ix-miss' : ''), 'data-id': r.Id, 'data-type': r.Type, 'data-serverid': r.ServerId || serverId(),
             'data-mediatype': r.MediaType || '', 'data-isfolder': String(!!r.IsFolder), 'data-positionticks': String(ud.PlaybackPositionTicks || 0), 'data-seriesid': r.SeriesId || null
         }, [frame, h('a', { 'class': 'pj-ix-name', href: href, tabindex: '-1', text: r.Name }), h('div', { 'class': 'pj-ix-sub', text: sub })]);
+        node.__pjRaw = r;
+        watched(node);
+        return node;
     }
-    function drawResults(ix) {
-        ix.list.replaceChildren();
-        ix.sections = new Map();
+    // what depends on the user: seen or how much is left, how far it was watched, and the two marks (again after a change)
+    function watched(node) {
+        var r = node.__pjRaw, ud = r.UserData || {}, frame = node.querySelector('.pj-ix-frame'), folder = r.Type === 'Series' || r.Type === 'Season';
+        Array.prototype.forEach.call(frame.querySelectorAll('.pj-ix-badge, .pj-ix-progress, .pj-ix-marks'), function (n) { n.remove(); });
+        var badge = r.LocationType === 'Virtual' ? 'Manquant' : ud.Played ? '✓ Vu' : folder && ud.UnplayedItemCount ? nf(ud.UnplayedItemCount) + ' à voir' : '';
+        if (badge) { frame.appendChild(h('em', { 'class': 'pj-ix-badge', text: badge })); }
+        if (!ud.Played && ud.PlayedPercentage) { frame.appendChild(h('span', { 'class': 'pj-ix-progress' }, h('i', { style: 'width:' + Math.round(ud.PlayedPercentage) + '%' }))); }
+        node.setAttribute('data-positionticks', String(ud.PlaybackPositionTicks || 0));
+        var marks = marksOf(r).map(function (m) { return button('pj-ix-act pj-ix-mark', { 'data-mark': m.what, 'aria-pressed': String(m.on), title: m.text, 'aria-label': m.text + ' : ' + r.Name }, icon(m.icon)); });
+        if (marks.length) { frame.appendChild(h('div', { 'class': 'pj-ix-marks' }, marks)); }
+    }
+
+    // ---------- seen and favourite ----------
+    // the rules are jellyfin-web's (itemHelper: canMarkPlayed, canRate)
+    function marksOf(r) {
+        var ud = r.UserData, out = [];
+        if (!ud) { return out; }
+        if (r.LocationType !== 'Virtual' && (r.MediaType === 'Video' || r.MediaType === 'Book' || /^(AudioBook|Series|Season|BoxSet|Folder)$/.test(r.Type)) && r.Type !== 'TvChannel') {
+            out.push({ what: 'seen', on: !!ud.Played, icon: 'check', text: ud.Played ? 'Marquer comme non vu' : 'Marquer comme vu' });
+        }
+        if (!/^(Program|Timer|SeriesTimer|CollectionFolder|UserView|Channel)$/.test(r.Type)) {
+            out.push({ what: 'fav', on: !!ud.IsFavorite, icon: ud.IsFavorite ? 'favorite' : 'favorite_border', text: ud.IsFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris' });
+        }
+        return out;
+    }
+    function mark(node, what) {
+        var r = node.__pjRaw, c = client(), me = c.getCurrentUserId(), on = what === 'seen' ? !r.UserData.Played : !r.UserData.IsFavorite;
+        var asked = what === 'fav' ? c.updateFavoriteStatus(me, r.Id, on) : on ? c.markPlayed(me, r.Id, new Date()) : c.markUnplayed(me, r.Id);
+        return asked.then(function (now) {
+            if (!now.ItemId) { now.ItemId = r.Id; }
+            follow([now]);
+        }).catch(function (e) { warn('mark', e); });
+    }
+    // Every card of ours follows what the server says of what was watched or liked, here or elsewhere: another device,
+    // « Marquer comme lu » on a selection (of the pages open in one browser, the server only tells the last active)
+    function follow(list) {
+        list.forEach(function (now) {
+            var nodes = document.querySelectorAll('.pj-ix-item[data-id="' + String(now.ItemId).replace(/-/g, '') + '"]');
+            if (!nodes.length) { follow.elsewhere = true; }
+            Array.prototype.forEach.call(nodes, function (node) { node.__pjRaw.UserData = now; remark(node); });
+        });
+        clearTimeout(follow.soon);
+        // a list held to a playback state or to the favourites, the rows of the home: what no longer belongs leaves. And of
+        // an episode seen elsewhere the server announces its season, not its series: how many are left is asked again
+        follow.soon = setTimeout(function () {
+            var ix = shownIndex(), elsewhere = follow.elsewhere;
+            follow.elsewhere = false;
+            if (ix && (['state', 'fav'].some(function (k) { return ix.sel[k] && ix.sel[k].size; }) || elsewhere && ix.list.querySelector('.pj-ix-item[data-type="Series"]'))) { ix.list.notifyRefreshNeeded(); }
+            document.dispatchEvent(new CustomEvent('pj-watched'));
+        }, 400);
+    }
+    // a card's marks drawn again; the focus stays on the one that had it
+    function remark(node) {
+        var held = document.activeElement && node.contains(document.activeElement) && document.activeElement.getAttribute('data-mark');
+        watched(node);
+        var again = held && node.querySelector('[data-mark="' + held + '"]');
+        if (again) { again.focus({ preventScroll: true }); }
+    }
+    var heard = null;
+    function listen() {
+        var c = client();
+        if (!c || c === heard || !c.subscribe) { return; }
+        heard = c;
+        c.subscribe(['UserDataChanged', 'LibraryChanged'], function (message) {
+            var data = message.Data || {}, ix = shownIndex();
+            if (data.UserDataList) { if (data.UserId === c.getCurrentUserId()) { follow(data.UserDataList); } return; }
+            // jellyfin-web's container follows its library by itself, a plain box does not (see "container")
+            if (ix && !alive(ix.list) && ((data.ItemsAdded || []).length || (data.ItemsRemoved || []).length)) { ix.list.notifyRefreshNeeded(); }
+        });
+    }
+    document.addEventListener('click', function (ev) {
+        var b = ev.target.closest && ev.target.closest('.pj-ix-item [data-mark]');
+        // while a selection is on, a click chooses the card
+        if (!b || selecting()) { return; }
+        ev.preventDefault(); ev.stopPropagation();
+        mark(b.closest('.pj-ix-item'), b.getAttribute('data-mark'));
+    }, true);
+
+    // jellyfin-web's item menu has neither: its cards only offer them under the mouse, so a phone had no way to them. Both
+    // are added to the menu opened from one of our cards, at the end of its first group (playing)
+    var menuOf = null;
+    ['click', 'contextmenu'].forEach(function (type) {
+        document.addEventListener(type, function (ev) {
+            var node = ev.target.closest && ev.target.closest('.pj-ix-item');
+            menuOf = node && (type === 'contextmenu' || ev.target.closest('[data-action="menu"]')) ? { node: node, at: Date.now() } : null;
+        }, true);
+    });
+    function extendMenu() {
+        var sheet = menuOf && document.querySelector('.actionSheet:not([data-pj-ix])'), list = sheet && sheet.querySelector('.actionSheetScroller');
+        var model = list && list.querySelector('.actionSheetMenuItem');
+        if (!model) { return; }
+        var next = list.querySelector('.actionsheetDivider') || model;
+        var node = menuOf.node, late = Date.now() - menuOf.at > 5000, before = sheet.offsetHeight;
+        menuOf = null;
+        sheet.setAttribute('data-pj-ix', '');
+        if (late) { return; }
+        marksOf(node.__pjRaw).forEach(function (m) {
+            // a copy of an entry of this menu: the same look, whatever the version; jellyfin-web closes the menu and does nothing else
+            var entry = model.cloneNode(true), sign = entry.querySelector('.material-icons');
+            entry.setAttribute('data-id', 'pj-' + m.what);
+            entry.querySelector('.actionSheetItemText').textContent = m.text;
+            if (sign) { sign.className = 'actionsheetMenuItemIcon listItemIcon listItemIcon-transparent material-icons ' + (m.what === 'seen' && m.on ? 'remove_done' : m.icon); sign.removeAttribute('style'); }
+            entry.addEventListener('click', function () { mark(node, m.what); });
+            list.insertBefore(entry, next);
+        });
+        // it was placed for its own height
+        if (sheet.style.top) { sheet.style.top = Math.max(10, Math.min(parseFloat(sheet.style.top) - (sheet.offsetHeight - before) / 2, window.innerHeight - sheet.offsetHeight - 20)) + 'px'; }
+    }
+    // `again`: the same screen, with what changed
+    function drawResults(ix, again) {
+        endSelection(ix.list);
         if (!ix.rows.length) {
             var why = !ix.missing && ix.answer.Missing && !(ix.sel.state && ix.sel.state.size) ? 'Seuls des épisodes manquants correspondent : activez « Manquants » pour les voir.'
                 : chosen(ix).length ? 'Rien ne réunit tous ces filtres. Cliquez un mot du titre pour le retirer.' : 'Rien à afficher ici.';
-            ix.list.appendChild(h('p', { 'class': 'pj-ix-empty', text: why }));
-            return;
+            ix.sections = new Map();
+            keepFocus(ix.list, function () { ix.list.replaceChildren(h('p', { 'class': 'pj-ix-empty', text: why })); });
+        } else if (again && ix.sections) {
+            redraw(ix);
+        } else {
+            ix.sections = new Map();
+            ix.list.replaceChildren();
+            append(ix, ix.rows);
         }
-        append(ix, ix.rows);
     }
-    // adds rows to their sections: one per type, and one per series for episodes sorted by series
-    function append(ix, rows) {
-        rows.forEach(function (row) {
-            var group = ix.groups[row.group] || { Type: row.raw.Type, Count: 0 };
-            var grid = ix.sections.get(row.group);
-            if (!grid) {
-                var box = h('section', { 'class': 'pj-ix-group' });
-                var title = group.SeriesId ? group.SeriesName || TYPES.Episode[0] : ix.type ? '' : (TYPES[group.Type] || TYPES.Video)[0];
-                if (title) { box.appendChild(h('h2', null, [group.SeriesId ? h('a', { href: detailsHref(group.SeriesId.replace(/-/g, '')), text: title }) : title, h('small', { text: nf(group.Count) })])); }
-                grid = box.appendChild(h('div', { 'class': 'pj-ix-grid ' + (isWide(row.raw) ? 'pj-ix-wide' : 'pj-ix-posters') }));
-                ix.sections.set(row.group, grid);
-                ix.list.appendChild(box);
-            }
-            grid.appendChild(card(ix, row.raw, !!group.SeriesId));
+    // the section a row goes in: one per type, and one per series for episodes sorted by series
+    function titleOf(ix, group) { return group.SeriesId ? group.SeriesName || TYPES.Episode[0] : ix.type ? '' : (TYPES[group.Type] || TYPES.Video)[0]; }
+    function section(ix, row) {
+        var grid = ix.sections.get(row.group);
+        if (grid) { return grid; }
+        var group = ix.groups[row.group] || { Type: row.raw.Type, Count: 0 };
+        var box = h('section', { 'class': 'pj-ix-group' });
+        var title = titleOf(ix, group);
+        if (title) { box.appendChild(h('h2', null, [group.SeriesId ? h('a', { href: detailsHref(group.SeriesId.replace(/-/g, '')), text: title }) : title, h('small', { text: nf(group.Count) })])); }
+        grid = box.appendChild(h('div', { 'class': 'pj-ix-grid ' + (isWide(row.raw) ? 'pj-ix-wide' : 'pj-ix-posters') }));
+        ix.sections.set(row.group, grid);
+        ix.list.appendChild(box);
+        return grid;
+    }
+    function cardOf(ix, row) { return card(ix, row.raw, !!(ix.groups[row.group] || {}).SeriesId); }
+    function append(ix, rows) { rows.forEach(function (row) { section(ix, row).appendChild(cardOf(ix, row)); }); }
+    function redraw(ix) {
+        var had = cardsById(ix.list), now = new Map();
+        keepFocus(ix.list, function () {
+            ix.rows.forEach(function (row) {
+                var grid = section(ix, row);
+                if (!now.has(grid)) { now.set(grid, []); }
+                now.get(grid).push(same(had.get(row.raw.Id), row.raw) || cardOf(ix, row));
+            });
+            ix.sections.forEach(function (grid, key) {
+                if (!now.has(grid)) { ix.sections.delete(key); return; }
+                var group = ix.groups[key] || {}, total = grid.parentNode.querySelector('h2 > small'), name = grid.parentNode.querySelector('h2 > a');
+                if (total) { total.textContent = nf(group.Count || 0); }
+                if (name) { name.textContent = titleOf(ix, group); }   // the series may have been renamed
+                arrange(grid, now.get(grid));
+            });
+            arrange(ix.list, Array.from(now.keys()).map(function (grid) { return grid.parentNode; }));
         });
+    }
+
+    // ---------- cards drawn again ----------
+    // A refresh leaves alone what still says the same, so that the page does not jump: the pictures, the place, how far a row
+    // was moved and the keyboard's focus stay.
+    function all(box) { return Array.prototype.slice.call(box.querySelectorAll('.pj-ix-item')); }
+    function cardsById(box) { return new Map(all(box).map(function (n) { return [n.getAttribute('data-id'), n]; })); }
+    // the card on screen, if the item still says the same; what was watched or liked is brought up to date on it
+    function same(node, r) {
+        var said = function (x) { return JSON.stringify(Object.assign({}, x, { UserData: null })); };
+        if (!node || said(node.__pjRaw) !== said(r)) { return null; }
+        var before = JSON.stringify(node.__pjRaw.UserData);
+        node.__pjRaw = r;
+        if (JSON.stringify(r.UserData) !== before) { remark(node); }
+        return node;
+    }
+    // these elements in this order: one already there only moves if it must (moved, it would lose its scroll and the focus)
+    function arrange(box, nodes) {
+        var wanted = new Set(nodes);
+        Array.prototype.slice.call(box.children).forEach(function (n) { if (!wanted.has(n)) { n.remove(); } });
+        var at = box.firstElementChild;
+        nodes.forEach(function (n) { if (n === at) { at = at.nextElementSibling; } else { box.insertBefore(n, at); } });
+    }
+    // the card the keyboard was on is gone (marked in a list of unseen ones): the one now in its place takes the focus, or,
+    // after the last one, the words that say so. `change` may hold another call, for a part of the box
+    function keepFocus(box, change) {
+        var had = document.activeElement, node = had && box.contains(had) && had.matches(':focus-visible') ? had.closest('.pj-ix-item') : null;
+        var at = node ? all(box).indexOf(node) : -1;
+        change();
+        if (!node || box.contains(document.activeElement)) { return; }
+        var to = had.isConnected ? had : null, now = to ? [] : all(box);
+        if (now.length) {
+            var next = now.filter(function (n) { return n.getAttribute('data-id') === node.getAttribute('data-id'); })[0] || now[Math.min(at, now.length - 1)];
+            var what = ['data-mark', 'data-action'].filter(function (k) { return had.hasAttribute(k); })[0];
+            to = what && next.querySelector('[' + what + '="' + had.getAttribute(what) + '"]') || next.querySelector('.pj-ix-link');
+        } else if (!to) {
+            to = box.querySelector('.pj-ix-empty, .pj-dc-none');
+            if (to) { to.setAttribute('tabindex', '-1'); }
+        }
+        if (to) { to.focus({ preventScroll: true }); }
     }
 
     // the pieces projection-discover.js (home, search, similar items, year) is built from: one kind of card everywhere
     window.__projectionCards = {
-        h: h, button: button, icon: icon, nf: nf, plain: plain, client: client, image: image, params: params, detailsHref: detailsHref, runtime: runtime, episodeNumber: episodeNumber,
+        h: h, button: button, icon: icon, nf: nf, plain: plain, client: client, image: image, params: params, detailsHref: detailsHref, runtime: runtime, episodeNumber: episodeNumber, dialogOpen: dialogOpen,
         currentPage: currentPage, serverId: serverId, isWide: isWide,
-        card: function (raw) { return card({ sel: {} }, raw, false); },
+        card: function (raw) { return card({ sel: {} }, raw, false); }, container: container,
+        cardsById: cardsById, same: same, arrange: arrange, keepFocus: keepFocus, selecting: selecting, endSelection: endSelection,
         face: function (name, person, width) { return personFace({ people: new Map([[name, person]]) }, name, width); },
         tiled: function (t, width) { return t.Image ? client().getUrl('CustomMetadata/Taxonomy/Image/' + t.Image) : t.Picture ? image(t.Picture.replace(/-/g, ''), t.Thumb ? 'Primary' : 'Backdrop', null, width) : null; }
     };
@@ -638,13 +900,11 @@
         query(ix, { Play: shuffle ? 'shuffle' : 'all' }).then(function (answer) {
             var ids = answer.PlayIds || [];
             if (!ids.length || ix.host.__pjIx !== ix) { return; }
-            var holder = h('div', { hidden: true });
-            holder.innerHTML = '<div is="emby-itemscontainer"></div>';
-            var queue = holder.firstChild;
+            var holder = h('div', { hidden: true }), queue = holder.appendChild(container(''));
             ids.forEach(function (id) { queue.appendChild(h('div', { 'class': 'pj-ix-q itemAction', 'data-action': 'playallfromhere', 'data-id': id.replace(/-/g, ''), 'data-serverid': serverId(), 'data-type': 'Video', 'data-mediatype': 'Video' })); });
             ix.root.appendChild(holder);
             // the container element listens once it is in the page
-            setTimeout(function () { if (queue.firstChild) { queue.firstChild.click(); } setTimeout(function () { holder.remove(); }, 1000); }, 50);
+            setTimeout(function () { if (queue.firstChild) { queue.firstChild.click(); } setTimeout(function () { holder.remove(); }, 4000); }, 50);
         }).catch(function (e) { warn('play', e); });
     }
 
@@ -746,9 +1006,9 @@
     // values holding the searched text
     function refreshPanel() {
         var p = panel, ix = p.ix, run = ++p.run, q = p.q, tab = p.tab;
-        var overview = query(ix, { Facets: Object.keys(FACETS), FacetLimit: 30 });
+        var overview = query(ix, { Facets: Object.keys(FACETS).concat('fav'), FacetLimit: 30 });
         var detail = q ? query(ix, { Facets: ['genres', 'tags', 'studios', 'people'], FacetQuery: q, FacetLimit: 120 })
-            : tab === 'all' || tab === 'years' || tab === 'state' ? Promise.resolve(null)
+            : ['all', 'years', 'state', 'status', 'ratings'].indexOf(tab) >= 0 ? Promise.resolve(null)
             : query(ix, { Facets: [tab], FacetLimit: tab === 'people' ? p.people : 0 });
         p.body.classList.add('pj-ix-busy');
         return Promise.all([overview, detail]).then(function (answers) {
@@ -826,12 +1086,23 @@
             return b;
         }));
     }
-    function states(list) {
-        var n = new Map(list.map(function (e) { return [e.Value, e.Count]; }));
-        return h('div', { 'class': 'pj-ix-states' }, Object.keys(STATES).filter(function (s) { return n.has(s); }).map(function (s) {
-            return choice('pj-ix-state', 'state', s, [h('b', { text: STATES[s] }), h('small', { text: count(n.get(s), panel.ix.type) })]);
+    // a few big buttons: [facet, value, words, count]
+    function options(list, brief) {
+        return h('div', { 'class': 'pj-ix-states' }, list.map(function (o) {
+            var many = count(o[3], panel.ix.type);
+            var b = choice('pj-ix-state' + (o[0] === 'fav' ? ' pj-ix-fav' : ''), o[0], o[1], [h('b', null, (o[0] === 'fav' ? [icon('favorite')] : []).concat(marked(o[2]))), h('small', { text: brief ? nf(o[3]) : many })]);
+            if (brief) { b.title = many; }
+            return b;
         }));
     }
+    function optionsOf(all, k) {
+        var order = k === 'state' ? Object.keys(STATES) : k === 'status' ? Object.keys(STATUS) : null;
+        var values = all[k].Values.slice();
+        if (order) { values.sort(function (a, b) { return order.indexOf(a.Value) - order.indexOf(b.Value); }); }
+        return values.map(function (e) { return [k, e.Value, k === 'status' ? STATUS[e.Value] || e.Value : label(k, e.Value), e.Count]; });
+    }
+    // how it was watched, and the favourites
+    function watching(all, brief) { return options(optionsOf(all, 'state').concat(optionsOf(all, 'fav')), brief); }
     function block(title, content, tab, more) {
         return h('section', { 'class': 'pj-ix-sec' }, [h('header', null, [h('h3', { text: title }), tab ? button('pj-ix-textbtn', { 'data-tab': tab, text: more }) : null])].concat(content));
     }
@@ -848,8 +1119,10 @@
         var data = panel.data, ix = panel.ix, all = data.overview;
         if (panel.shown) {
             var d = data.detail, g = d.genres.Values, t = d.tags.Values, s = d.studios.Values, p = d.people.Values;
-            var first = g[0] || t[0] || s[0] || p[0], out = [];
+            var asked = plain(panel.shown), other = ['state', 'fav', 'status', 'ratings'].reduce(function (list, k) { return list.concat(optionsOf(all, k)); }, []).filter(function (o) { return plain(label(o[0], o[1])).indexOf(asked) >= 0; });
+            var first = other[0] && { Value: label(other[0][0], other[0][1]) } || g[0] || t[0] || s[0] || p[0], out = [];
             if (first) { out.push(h('p', { 'class': 'pj-ix-note pj-ix-enter', text: 'La touche Entrée choisit « ' + first.Value + ' »' })); }
+            if (other.length) { out.push(block('Autres filtres', [options(other.map(function (o) { return [o[0], o[1], label(o[0], o[1]), o[3]]; }))])); }
             if (g.length) { out.push(block(FACETS.genres, [genreTiles(g)])); }
             if (t.length) { out.push(block(FACETS.tags, [tiles('tags', t)])); }
             if (s.length) { out.push(block(FACETS.studios, [words('studios', s)])); }
@@ -859,7 +1132,8 @@
         var none = [note('Rien de plus à choisir dans les résultats actuels.')];
         var tab = panel.tab;
         if (tab === 'years') { return [block(FACETS.years, [histogram(all.years.Values)])]; }
-        if (tab === 'state') { return [block(FACETS.state, [states(all.state.Values)])]; }
+        if (tab === 'state') { return [block(FACETS.state, [watching(all)])]; }
+        if (tab === 'status' || tab === 'ratings') { return [block(FACETS[tab], [options(optionsOf(all, tab))])]; }
         if (tab !== 'all') {
             var facet = data.detail && data.detail[tab];
             if (!facet || !facet.Values.length) { return none; }
@@ -876,7 +1150,10 @@
         add('tags', all.tags.Total > 12 ? 'Étiquettes les plus fréquentes' : FACETS.tags, 12, function (v) { return tiles('tags', v.slice().sort(function (a, b) { return byName(a.Value, b.Value); })); }, 'étiquettes');
         // people: one line of portraits, whatever fits
         if (all.people.Total) { overview.appendChild(block(FACETS.people, [faces(all.people.Values.slice(0, 16), ' pj-ix-oneline')], all.people.Total > 6 ? 'people' : null, 'Voir les ' + nf(all.people.Total) + ' personnes')); }
-        overview.appendChild(h('div', { 'class': 'pj-ix-pair' }, [all.years.Total ? block(FACETS.years, [histogram(all.years.Values)]) : null, block(FACETS.state, [states(all.state.Values)])]));
+        overview.appendChild(h('div', { 'class': 'pj-ix-pair' }, [all.years.Total ? block(FACETS.years, [histogram(all.years.Values)]) : null, h('div', { 'class': 'pj-ix-stack' }, [block(FACETS.state, [watching(all, true)])].concat(['status', 'ratings'].map(function (k) {
+            var list = optionsOf(all, k), more = list.length > 4;
+            return list.length ? block(FACETS[k], [options(list.slice(0, 4), true)], more ? k : null, 'Voir les ' + nf(list.length)) : null;
+        })))]));
         return [overview];
     }
     function panelTabs() {
@@ -884,7 +1161,7 @@
         var offered = function (k) { return !data || data.overview[k].Total > 0; };
         if (data && panel.tab !== 'all' && !offered(panel.tab)) { panel.tab = 'all'; }
         var kept = panel.tabs.contains(document.activeElement) ? document.activeElement.getAttribute('data-tab') : null;
-        panel.tabs.replaceChildren.apply(panel.tabs, [['all', 'Aperçu']].concat(Object.keys(FACETS).filter(function (k) { return k === 'studios' ? data && offered(k) : offered(k); }).map(function (k) { return [k, FACETS[k]]; })).map(function (t) {
+        panel.tabs.replaceChildren.apply(panel.tabs, [['all', 'Aperçu']].concat(Object.keys(FACETS).filter(function (k) { return ['studios', 'status', 'ratings'].indexOf(k) >= 0 ? data && offered(k) : offered(k); }).map(function (k) { return [k, FACETS[k]]; })).map(function (t) {
             var sized = data && (t[0] === 'genres' || t[0] === 'tags' || t[0] === 'studios' || t[0] === 'people');
             return button('pj-ix-tab', { 'data-tab': t[0], 'aria-pressed': String(!panel.q && panel.tab === t[0]) }, [t[1], sized ? h('small', { text: nf(data.overview[t[0]].Total) }) : null]);
         }));
@@ -969,7 +1246,9 @@
     function run() {
         scheduled = null; soon = false;
         if (!client() || !themed()) { return; }
+        listen();
         try { views(); } finally { followBar(); veil(); }
+        release(shownIndex());   // a selection may just have ended
     }
     function views() {
         var page = currentPage();
@@ -987,11 +1266,12 @@
         if (page.__pjIx && page.__pjIx.hash !== location.hash && host !== page) { drop(page.__pjIx); }
         if (!host || ignored.has(location.hash)) { lastKey = ''; return; }
         var ix = host.__pjIx, key = visitKey(r);
+        if (ix && ix.hash === location.hash && host.contains(ix.root) && dialogOpen()) { return; }
         if (!ix || ix.hash !== location.hash || !host.contains(ix.root)) { build(host, r); }
         // a new visit of the same address (its link clicked again) starts from its own filter; "back" keeps the key
         else if (ix.keyed && ix.key !== key && history.state && history.state.key) { build(host, r); }
         // back on a screen already built: what was watched meanwhile shows
-        else if (lastKey !== key && ix.loaded && !ix.busy) { load(ix, ix.rows.length, true).catch(function (e) { warn('refresh', e); }); }
+        else if (lastKey !== key && ix.loaded && !ix.busy) { refresh(ix); }
         lastKey = key;
     }
     // changes are gathered for a moment, except when a screen waits for the page that just arrived
@@ -1011,6 +1291,7 @@
         openPanel(ix, 'all', document.activeElement);
     });
     new MutationObserver(function (records) {
+        if (menuOf) { extendMenu(); }
         var waiting = veil();   // at once: this runs before the new content is painted
         // our own additions do not count
         for (var i = 0; i < records.length; i++) {

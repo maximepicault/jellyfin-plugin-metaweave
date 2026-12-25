@@ -1,15 +1,16 @@
 // End-to-end test of the theme's home, search, similar items and year screens (theme/projection-discover.js and the plugin's
 // CustomMetadata/Discover) in the real jellyfin-web. It makes its own user, with a watching history over two years, and
 // deletes it at the end. Needs the theme script setting on, the theme's CSS as custom CSS, and theme-seed.mjs run once.
-// Usage: node discover-real.mjs <base_url> <out_dir>
+// Usage: node discover-real.mjs <base_url> <out_dir> [--home]
+//   --home: only the home, at one width (the inner loop, about a minute)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const AxeBuilder = require('@axe-core/playwright').default;
-const [J, out] = process.argv.slice(2);
-if (!J || !out) { console.error('usage: node discover-real.mjs <base_url> <out_dir>'); process.exit(2); }
+const [J, out] = process.argv.slice(2).filter(a => !a.startsWith('--')), homeOnly = process.argv.includes('--home');
+if (!J || !out) { console.error('usage: node discover-real.mjs <base_url> <out_dir> [--home]'); process.exit(2); }
 fs.mkdirSync(out, { recursive: true });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0, passed = 0;
@@ -109,6 +110,23 @@ try {
   check('similar: the shared tag is really there', like.Rows.every(r => r.Reasons.filter(x => x.Kind === 'tags').every(x => !(tags.get(r.Id.replace(/-/g, '')) || []).length || tags.get(r.Id.replace(/-/g, '')).includes(x.Text))));
   check('similar: not itself', !like.Rows.some(r => r.Id.replace(/-/g, '') === tagged.Id));
   check('similar: an item it does not know', (await api(T, 'GET', `/CustomMetadata/Discover/Similar?id=${U}`)).status === 404);
+  // the other apps ask Jellyfin itself: the same list, once the plugin's provider is first in the library's options
+  const libraries = (await api(admin, 'GET', '/Library/VirtualFolders')).body.filter(l => ['tvshows', 'movies'].includes(l.CollectionType)), LEAD = ['Custom Metadata Provider', 'Local Genre/Tag'];
+  const setOptions = (l, options) => api(admin, 'POST', '/Library/VirtualFolders/LibraryOptions', { Id: l.ItemId, LibraryOptions: options });
+  let spirited;   // a series with some of its kind
+  try {
+    for (const l of libraries) {
+      const options = structuredClone(l.LibraryOptions), type = l.CollectionType === 'movies' ? 'Movie' : 'Series', kept = (options.TypeOptions || []).find(t => t.Type === type) || { Type: type };
+      await setOptions(l, { ...options, TypeOptions: [...(options.TypeOptions || []).filter(t => t !== kept), { ...kept, SimilarItemProviders: LEAD, SimilarItemProviderOrder: LEAD }] });
+    }
+    const compared = [];
+    for (const i of (await get(`/Items?userId=${U}&Recursive=true&IncludeItemTypes=Series,Movie&Limit=30`)).Items) {
+      const ours = (await get(`/CustomMetadata/Discover/Similar?id=${i.Id}`)).Rows.map(r => r.Id.replace(/-/g, ''));
+      if (ours.length && i.Type === 'Series') { spirited ||= i.Id; }
+      if (ours.length) { compared.push({ name: i.Name, ours: ours.join(), theirs: (await get(`/Items/${i.Id}/Similar?userId=${U}&limit=${ours.length}`)).Items.map(x => x.Id).join() }); }
+    }
+    check('similar: series and films, the same list for every app', compared.length > 0 && compared.every(c => c.ours === c.theirs), JSON.stringify(compared.filter(c => c.ours !== c.theirs)) + ' of ' + compared.length);
+  } finally { for (const l of libraries) { await setOptions(l, l.LibraryOptions); } }
 
   const search = async q => get(`/CustomMetadata/Discover/Search?q=${encodeURIComponent(q)}`);
   const accents = await search('EXPÉDITION'), without = await search('expedition');
@@ -132,7 +150,8 @@ try {
     const p = await context.newPage();
     if (before) { await before(p); }
     p.on('pageerror', e => { if (/Theme\/projection/.test(e.stack || '')) { errors.push(e.message); } });
-    p.on('console', m => { if (/projection discover/.test(m.text())) { errors.push(m.text()); } });
+    // `__refusing`: a test makes the server refuse, which the script is right to tell the console
+    p.on('console', m => { if (/projection discover/.test(m.text()) && !p.__refusing) { errors.push(m.text()); } });
     await p.goto(J + '/web/'); await wait(2500);
     if (!await p.locator('#txtManualName').isVisible()) { const b = p.locator('.btnManual'); if (await b.isVisible()) { await b.click(); } }
     await p.locator('#txtManualName').fill(NAME); await p.locator('#txtManualPassword').fill(PASSWORD); await p.keyboard.press('Enter');
@@ -144,6 +163,57 @@ try {
   const axe = async (p, scope) => (await new AxeBuilder({ page: p }).include(scope).withTags(['wcag2a', 'wcag2aa']).analyze()).violations.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(x => x.target).join(' ')}`);
   const shot = (p, name, full = true) => p.screenshot({ path: `${out}/${name}.png`, fullPage: full });
 
+  // the home after a mark: only what changed is drawn again
+  const inPlace = async p => {
+    const rows = () => p.evaluate(() => { const w = window, here = l => l.filter(n => n.isConnected).length; return { left: Math.round(w.__line.scrollLeft), cards: here(w.__cards), of: w.__cards.length, hero: here([w.__hero]) }; });
+    const asked = () => p.waitForResponse(r => /\/Items\/Latest/.test(r.url()), { timeout: 8000 }).then(() => wait(900), () => {});
+    // the longest row, moved to the right (in a window narrow enough for it to be cut), one of its cards, and one of another row
+    await p.setViewportSize({ width: 760, height: 900 }); await wait(500);
+    const [card, other] = await p.evaluate(async () => {
+      const w = window, lines = [...document.querySelectorAll('.pj-dc-rows .pj-dc-line')].sort((x, y) => y.scrollWidth - x.scrollWidth), cards = l => [...l.querySelectorAll('.pj-ix-item')], id = c => c.getAttribute('data-id');
+      w.__line = lines[0]; w.__cards = cards(lines[0]); w.__hero = document.querySelector('.pj-dc-hero');
+      w.__line.setAttribute('data-test-line', ''); w.__line.scrollIntoView({ block: 'center' }); w.__line.scrollLeft = 300; await new Promise(r => setTimeout(r, 500));
+      const edge = w.__line.getBoundingClientRect().left + 20, known = w.__cards.map(id);
+      return [w.__cards.find(c => c.getBoundingClientRect().left > edge), lines.slice(1).flatMap(cards).find(c => c.querySelector('[data-mark=seen][aria-pressed=false]') && c.getAttribute('data-type') === 'Episode' && !known.includes(id(c)))].map(id);
+    });
+    const before = await rows(), frame = p.locator(`[data-test-line] [data-id="${card}"] .pj-ix-frame`), same = async () => before.left > 0 && JSON.stringify(await rows()) === JSON.stringify(before);
+    const press = async what => { await frame.hover(); await wait(250); const done = asked(); await frame.locator(`[data-mark=${what}]`).click(); await done; };
+    await press('fav');
+    check('home: a mark leaves its card where it was', await same() && await frame.locator('[data-mark=fav]').getAttribute('aria-pressed') === 'true', JSON.stringify([before, await rows()]));
+    await press('fav');
+    let done = asked(); await mark(other, true); await done;
+    check('home: an episode seen leaves its row, the others stay where they were', !await p.locator(`.pj-dc-rows [data-id="${other}"]`).count() && await same(), JSON.stringify([before, await rows()]));
+    done = asked(); await mark(other, false); await done;
+    // « J'ai 15 minutes » (chosen before): what was seen leaves the row, whose count follows; the others are not drawn again
+    await p.waitForSelector('.pj-dc-time .pj-ix-item', { timeout: 8000 });
+    const fits = () => p.evaluate(() => { const w = window, l = [...document.querySelectorAll('.pj-dc-time .pj-ix-item')]; w.__fits = w.__fits || l; return { ids: l.map(n => n.getAttribute('data-id')), kept: l.filter(n => w.__fits.includes(n)).length, count: parseInt(document.querySelector('.pj-dc-time h2').textContent.replace(/\D*(\d+).*/s, '$1'), 10) }; });
+    const fit = await fits(), short = fit.ids.find(id => id !== card && id !== started.Id);
+    await mark(short, true); await p.waitForFunction(id => !document.querySelector(`.pj-dc-time [data-id="${id}"]`), short, { timeout: 8000 }).catch(() => {}); const fitted = await fits();
+    check('home: what was seen leaves « J\'ai 15 minutes » too, the rest stays', !fitted.ids.includes(short) && fitted.count === fit.count - 1 && fitted.kept >= fit.ids.length - 1, JSON.stringify([fit.count, fit.ids.length, fitted.count, fitted.ids.length, fitted.kept]));
+    await mark(short, false); await wait(1500);
+    // several cards being chosen: a change made meanwhile waits for the end
+    await frame.hover(); await wait(250); await frame.locator('[data-action=menu]').click(); await p.locator('.actionSheetMenuItem', { hasText: 'Sélectionner' }).click(); await p.waitForSelector('.selectionCommandsPanel'); await wait(500);
+    await mark(card, true); await wait(2500);
+    const during = await p.locator('.pj-dc .chkItemSelect:checked').count(), held = (await rows()).cards;
+    await p.locator('.btnCloseSelectionPanel').click();
+    const gone = await p.waitForFunction(() => window.__cards.some(c => !c.isConnected), null, { timeout: 8000 }).then(() => true, () => false), end = await rows();
+    check('home: what is being chosen stays until the end of the selection', during === 1 && held === before.of && gone && end.cards === before.of - 1, JSON.stringify({ during, held, gone, end }));
+    await mark(card, false); await wait(1500);
+    // another time chosen during a selection: its cards could not be chosen, so the selection ends
+    const choose = async at => { const c = p.locator('[data-test-line] .pj-ix-item').nth(at); await c.scrollIntoViewIfNeeded(); await c.locator('.pj-ix-frame').hover(); await wait(250); await c.locator('[data-action=menu]').click(); await p.locator('.actionSheetMenuItem', { hasText: 'Sélectionner' }).click(); await p.waitForSelector('.selectionCommandsPanel'); await wait(500); };
+    const pill = m => p.locator(`.pj-dc-budget [data-min="${m}"]`).click(), title = () => p.locator('.pj-dc-time h2').textContent({ timeout: 500 }).catch(() => '');
+    await choose(1); await pill(30); await p.waitForFunction(() => /30 minutes/.test(document.querySelector('.pj-dc-time h2')?.textContent), null, { timeout: 8000 }).catch(() => {}); await wait(500);
+    check('home: another time chosen ends the selection', /30 minutes/.test(await title()) && !await p.locator('.selectionCommandsPanel').count(), await title());
+    if (await p.locator('.btnCloseSelectionPanel').count()) { await p.locator('.btnCloseSelectionPanel').click(); await wait(400); }
+    // the answer for a time left since comes last, and is a failure: it says nothing
+    const LATE = /Discover\/Time\?.*minutes=60/; p.__refusing = true;
+    await p.route(LATE, async r => { await wait(1500); await r.fulfill({ status: 500, body: '' }); });
+    await pill(60); await wait(200); await pill(15); await wait(3000);
+    check('home: the failure of a time left since does not replace the row', /15 minutes/.test(await title()) && await p.locator('.pj-dc-time .pj-ix-item').count() > 0, await p.locator('.pj-dc-time').textContent());
+    await p.unroute(LATE); p.__refusing = false;
+    await p.setViewportSize({ width: 1440, height: 900 }); await wait(1500);
+    await p.evaluate(() => scrollTo(0, 0));
+  };
   const widths = async (width, height) => {
     const p = await open(width, height), tag = ` (${width})`, main = width === 1440;
     await wait(1500);
@@ -159,6 +229,8 @@ try {
       await first.click(); await p.waitForFunction(h => location.hash === h, href); await wait(1500);
       await p.goBack(); await p.waitForSelector('.pj-dc-home .pj-dc-row'); await wait(600);
       check('home: back finds the chosen time', await p.locator('.pj-dc-budget [data-min="15"]').getAttribute('aria-pressed') === 'true');
+      await inPlace(p);
+      if (homeOnly) { await p.context().close(); return; }
     }
     await go(p, '#/search', '.pj-dc-search .pj-ix-tile');
     await p.locator('.pj-dc-field').fill('montagne'); await p.waitForSelector('.pj-dc-search .pj-ix-item'); await wait(700);
@@ -183,6 +255,24 @@ try {
     await p.locator('.page:not(.hide) .pj-dc-spirit').scrollIntoViewIfNeeded(); await wait(500);
     bad = await axe(p, '.page:not(.hide) .pj-dc-spirit'); check('similar: axe' + tag, !bad.length, bad.join(' | '));
     await shot(p, `similar-${width}`, false);
+    if (main) {
+      const row = '.page:not(.hide) .pj-dc-spirit';
+      await p.evaluate(s => { window.__spirit = document.querySelector(s); }, row);
+      await p.locator(`${row} .pj-ix-link`).first().click(); await p.waitForFunction(id => !location.hash.includes(id), tagged.Id); await wait(1500);
+      await p.goBack(); await p.waitForFunction(id => location.hash.includes(id), tagged.Id); await wait(1500);
+      check('similar: the row is still there on "back"', await p.evaluate(s => document.querySelector(s) === window.__spirit && document.querySelectorAll(s).length === 1 && window.__spirit.querySelectorAll('.pj-ix-item').length > 0, row));
+      // its answer arrives while seasons are being chosen: it shows once that is over
+      const SIMILAR = /Discover\/Similar\?/; let sent = 0;
+      await p.route(SIMILAR, async r => { const a = await r.fetch(); if (!sent++) { await wait(4000); } await r.fulfill({ response: a }).catch(() => {}); });
+      await go(p, `#/details?id=${spirited}`, '.page:not(.hide) #listChildrenCollapsible .card[data-type="Season"]');
+      const season = p.locator('.page:not(.hide) #listChildrenCollapsible .card[data-type="Season"]').first(); await season.scrollIntoViewIfNeeded();
+      await season.click({ button: 'right' }); await p.locator('.actionSheetMenuItem', { hasText: 'Sélectionner' }).click(); await p.waitForSelector('.selectionCommandsPanel');
+      for (let i = 0; i < 40 && !sent; i++) { await wait(150); } await wait(5000);
+      const meanwhile = await p.locator(`${row} .pj-ix-item`).count(), choosing = await p.locator('.selectionCommandsPanel').count();
+      await p.locator('.btnCloseSelectionPanel').click();
+      check('similar: held back by a selection, the row comes after it', choosing === 1 && !meanwhile && await p.waitForSelector(`${row} .pj-ix-item`, { timeout: 8000 }).then(() => true, () => false), JSON.stringify({ choosing, meanwhile, sent }));
+      await p.unroute(SIMILAR);
+    }
     // the demo videos last two seconds: the picture of the page is taken with their lengths multiplied
     await p.route('**/CustomMetadata/Discover/Year*', async r => {
       const a = await (await r.fetch()).json(), f = 700, up = l => l.forEach(x => { x.Ticks *= f; });
@@ -269,7 +359,18 @@ try {
     check('menu: its words are back when there is room', await line() && !await p.locator('.pj-dc-short').count());
     await p.context().close();
   };
-  for (const r of await Promise.allSettled([widths(1440, 900), widths(1920, 1080), widths(390, 844), crowded()])) {
+  // the home asked for again while it is first read, and that second time refused: jellyfin-web's own home, not an empty page
+  const refused = async () => {
+    const p = await open(1100, 800), RESUME = /UserItems\/Resume\?/; let n = 0; p.__refusing = true;
+    await p.route(RESUME, async r => { if (n++) { await r.fulfill({ status: 500, body: '' }); } else { const a = await r.fetch(); await wait(3000); await r.fulfill({ response: a }).catch(() => {}); } });
+    await p.reload(); for (let i = 0; i < 60 && !n; i++) { await wait(100); }
+    await p.evaluate(() => document.dispatchEvent(new CustomEvent('pj-watched'))); await wait(5000);
+    const seen = await p.evaluate(() => ({ ours: document.querySelectorAll('.pj-dc-home').length, rows: document.querySelectorAll('.pj-dc-home .pj-dc-row').length, theirs: [...document.querySelectorAll('#homeTab .sections .verticalSection')].filter(s => s.offsetHeight).length }));
+    check('home: first read again and refused, never an empty page', n > 1 && (seen.rows > 0 || !seen.ours && seen.theirs > 0), JSON.stringify({ n, ...seen }));
+    await shot(p, 'home-refused', false);
+    await p.context().close();
+  };
+  for (const r of await Promise.allSettled(homeOnly ? [widths(1440, 900), refused()] : [widths(1440, 900), widths(1920, 1080), widths(390, 844), crowded(), refused()])) {
     if (r.reason) { failed++; console.log('FAIL stopped:', r.reason.stack.split('\n').slice(0, 4).join(' ')); }
   }
   check('no script error', !errors.length, [...new Set(errors)].join(' | '));

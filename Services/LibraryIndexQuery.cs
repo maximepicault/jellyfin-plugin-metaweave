@@ -13,7 +13,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>A library to stay in; empty for everything the user sees</summary>
         public Guid? ParentId { get; set; }
 
-        /// <summary>Chosen values by facet: genres, tags, studios, people, years, months ("2023-04"), state, letter</summary>
+        /// <summary>
+        /// Chosen values by facet: genres, tags, studios, people, years, months ("2023-04"), state, fav ("favorite"),
+        /// status (Continuing, Ended, Unreleased), ratings (parental ratings), letter
+        /// </summary>
         public Dictionary<string, string[]> Filters { get; set; }
 
         /// <summary>Series, Movie, Season, Episode, Video; empty for all</summary>
@@ -22,7 +25,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>Also show the missing (virtual) items: they are left out otherwise, unless the playback state "miss" is chosen</summary>
         public bool Missing { get; set; }
 
-        /// <summary>serie (default), name, date, oldest, added, rating, random</summary>
+        /// <summary>serie (default), name, date, oldest, added, rating, long, short, random</summary>
         public string Sort { get; set; }
 
         /// <summary>Keeps a random order the same from one page to the next</summary>
@@ -149,8 +152,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
     /// <summary>
     /// The filtering, counting, ordering and paging of the theme's lists, over what one user sees. Genres, tags, studios
-    /// and people narrow each other (an item holds all the chosen ones); years, months, playback states and the letter widen
-    /// within their own kind. Missing items are left out until asked for.
+    /// and people narrow each other (an item holds all the chosen ones); years, months, playback states, series' statuses,
+    /// parental ratings and the letter widen within their own kind. Missing items are left out until asked for.
     /// </summary>
     public sealed class LibraryIndexQuery
     {
@@ -158,21 +161,27 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         public const int PlayLimit = 200;
 
         private static readonly string[] Narrowing = { "genres", "tags", "studios", "people" };
-        private static readonly string[] Widening = { "years", "months", "state", "letter" };
+        private static readonly string[] Widening = { "years", "months", "state", "fav", "status", "ratings", "letter" };
+
+        // a histogram or a set of buttons, never a long list: always whole, whatever the limit
+        private static readonly string[] Whole = { "years", "months", "ages", "state", "fav", "status", "ratings" };
+        private static readonly string[] Favorite = { "favorite" };
         private static readonly string[] TypeOrder = { "Series", "Movie", "Season", "Episode", "Video" };
         private static readonly StringComparer Text = StringComparer.Create(CultureInfo.GetCultureInfo("fr-FR"), CompareOptions.IgnoreCase);
 
         private readonly IReadOnlyList<IndexEntry> _entries;
         private readonly IReadOnlyDictionary<Guid, IndexEntry> _byId;
         private readonly Dictionary<Guid, string> _states = new();
+        private readonly IReadOnlySet<Guid> _favorites;
         private readonly Dictionary<string, HashSet<string>> _chosen = new();
         private readonly string _type;
         private readonly bool _showMissing;
         private readonly DateTime? _born;
 
-        public LibraryIndexQuery(IReadOnlyList<IndexEntry> visible, IReadOnlyDictionary<Guid, IndexEntry> byId, Dictionary<Guid, bool> watched, IndexRequest request)
+        public LibraryIndexQuery(IReadOnlyList<IndexEntry> visible, IReadOnlyDictionary<Guid, IndexEntry> byId, Dictionary<Guid, bool> watched, IndexRequest request, IReadOnlySet<Guid> favorites = null)
         {
             _entries = visible;
+            _favorites = favorites ?? new HashSet<Guid>();
             _byId = byId;
             _type = request.Type ?? string.Empty;
             _showMissing = request.Missing;
@@ -234,10 +243,25 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             "years" => e.Year.HasValue ? new[] { e.Year.Value.ToString(CultureInfo.InvariantCulture) } : Array.Empty<string>(),
             "months" => e.Premiere is DateTime date ? new[] { date.ToString("yyyy-MM", CultureInfo.InvariantCulture) } : Array.Empty<string>(),
             "state" => new[] { _states[e.Id] },
+            "fav" => _favorites.Contains(e.Id) ? Favorite : Array.Empty<string>(),
+            "status" => Own(e, i => i.Status),
+            "ratings" => Own(e, i => i.Classification),
             "ages" => Age(e) is int age ? new[] { age.ToString(CultureInfo.InvariantCulture) } : Array.Empty<string>(),
             "letter" => new[] { Letter(e) },
             _ => Array.Empty<string>()
         };
+
+        // the value of the item, else the one of its series: an episode or a season has no status, and rarely a rating of its own
+        private string[] Own(IndexEntry e, Func<IndexEntry, string> value)
+        {
+            var own = value(e);
+            if (string.IsNullOrEmpty(own) && e.SeriesId.HasValue && _byId.TryGetValue(e.SeriesId.Value, out var series))
+            {
+                own = value(series);
+            }
+
+            return string.IsNullOrEmpty(own) ? Array.Empty<string>() : new[] { own };
+        }
 
         // full years between the birth and the release; unknown without both, or for a release before the birth
         private int? Age(IndexEntry e)
@@ -354,9 +378,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             var ordered = facet == "years" || facet == "months" || facet == "ages"
                 ? values.OrderBy(v => v.Key, StringComparer.Ordinal).ToList()
+                : facet == "ratings"
+                ? values.OrderBy(v => AgeIn(v.Key)).ThenBy(v => v.Key, Text).ToList()
                 : values.OrderByDescending(v => IsChosen(facet, v.Key)).ThenByDescending(v => v.Value).ThenBy(v => v.Key, Text).ToList();
-            // years, months, ages and playback states are always whole: a histogram or a set of buttons, never a long list
-            if (facet == "years" || facet == "months" || facet == "ages" || facet == "state")
+            if (Whole.Contains(facet))
             {
                 limit = 0;
             }
@@ -367,6 +392,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 Without = _entries.Count(e => OfType(e) && Passes(e) && !ValuesOf(e, facet).Any()),
                 Values = (limit > 0 ? ordered.Take(limit) : ordered).Select(v => new IndexValue { Facet = facet, Value = v.Key, Count = v.Value }).ToList()
             };
+        }
+
+        // the age a parental rating speaks of (« 12 », « FR-16 », « TV-14 »); one without a number (« Tous publics ») comes first
+        private static int AgeIn(string rating)
+        {
+            var digits = new string(rating.SkipWhile(c => !char.IsAsciiDigit(c)).TakeWhile(char.IsAsciiDigit).ToArray());
+            return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var age) ? age : 0;
         }
 
         /// <summary>The refinements worth proposing: frequent values that would leave some results out.</summary>
@@ -459,6 +491,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 "oldest" => typed.ThenBy(e => Released(e) == DateTime.MinValue ? DateTime.MaxValue : Released(e)),
                 "added" => typed.ThenByDescending(e => e.Created ?? DateTime.MinValue),
                 "rating" => typed.ThenByDescending(e => e.Rating ?? -1),
+                "long" => typed.ThenByDescending(e => e.Ticks),
+                // an unknown length comes last both ways
+                "short" => typed.ThenBy(e => e.Ticks > 0 ? e.Ticks : long.MaxValue),
                 "random" => typed.ThenBy(e => Shuffle(e.Id, seed)),
                 // by series: its episodes together, season by season
                 _ => typed.ThenBy(SeriesSortName, Text).ThenBy(e => e.SeriesId ?? e.Id).ThenBy(e => e.SeasonOrder)

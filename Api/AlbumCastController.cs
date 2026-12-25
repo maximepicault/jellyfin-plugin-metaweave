@@ -85,15 +85,23 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 .OrderByDescending(p => p.Count).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList());
 
-        /// <summary>Ids of the albums, photos and videos a person is linked to</summary>
+        /// <summary>The albums, photos and videos a person is linked to</summary>
         [HttpGet("Items")]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public ActionResult<List<string>> Items([FromQuery] string person, [FromQuery] Guid parentId)
-            => Ok(Seen(parentId)
+        public ActionResult<AlbumPersonItems> Items([FromQuery] string person, [FromQuery] Guid parentId)
+        {
+            var items = Seen(parentId)
                 .Where(x => x.Record.Members.Any(m => string.Equals(m.Name, person?.Trim(), StringComparison.OrdinalIgnoreCase)))
-                .OrderBy(x => x.Item.IsFolder ? 0 : 1).ThenBy(x => x.Item.SortName, StringComparer.OrdinalIgnoreCase)
-                .Select(x => x.Item.Id.ToString("N"))
-                .ToList());
+                .Select(x => x.Item)
+                .OrderBy(i => i.IsFolder ? 0 : 1).ThenBy(i => i.SortName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            return Ok(new AlbumPersonItems
+            {
+                Ids = items.ConvertAll(i => i.Id.ToString("N")),
+                Albums = items.Count(i => i.IsFolder),
+                Videos = items.Count(i => i is Video)
+            });
+        }
     }
 
     public class AlbumPerson
@@ -101,5 +109,14 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         public string Name { get; set; }
         public string Image { get; set; }
         public int Count { get; set; }
+    }
+
+    /// <summary>What a person is linked to: the ids, albums first, and how many albums and videos are among them. The screens
+    /// read the elements a page at a time, and say from the start how many there are.</summary>
+    public class AlbumPersonItems
+    {
+        public List<string> Ids { get; set; }
+        public int Albums { get; set; }
+        public int Videos { get; set; }
     }
 }

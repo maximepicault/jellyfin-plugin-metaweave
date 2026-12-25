@@ -5,14 +5,16 @@
 ## Shared
 
 - Cards, tiles and portraits come from `projection-index.js` through `window.__projectionCards`: change them there.
-- A screen is a `.pj-dc` root inside `#homeTab` or `#searchPage`; `html.pj-dc-wait` hides jellyfin-web's own page meanwhile (6 s at most). A screen that cannot be built is dropped and the stock page shows (`refused`).
+- A screen is a `.pj-dc` root inside `#homeTab` or `#searchPage`; `html.pj-dc-wait` hides jellyfin-web's own page meanwhile (6 s at most). A screen that cannot be built is dropped and the stock page shows (`refused`), the sections of jellyfin-web's home that ours replaces (`pj-dc-hide-N`) included.
 - Last answers are kept in memory, drawn at once, then asked again. `memory` holds what "back" needs (scroll, chosen time, chosen type), by history entry.
 - Rights and watched states are always the caller's own; an API key gets 400. Items come from `LibraryIndexService.Details`, which asks Jellyfin's rights again for each. Missing episodes never appear.
 
 ## Home (`#/home`)
 
-- Resume, next up and latest are Jellyfin's own routes. The hero is the first item to resume, else the next up, else the latest. An episode's own picture is used when it is wide enough, else its series' backdrop.
+- Resume, next up and latest are Jellyfin's own routes. The hero is the first item to resume, else the next up, else the latest. An episode's own picture is used when it is wide enough, else its series' backdrop; with neither (`pj-dc-nopic`), the hero is only as tall as its text, instead of an empty band above the title.
 - `Discover/Time?minutes=`: under way first (counted from where it stopped), then the next episode of each series, then the rest, longest first.
+- Something watched or marked (event `pj-watched` of `projection-index.js`) asks the home again, the chosen time included (`fitting`; `s.fitted` is the time on screen): it leaves « Reprendre » and « J'ai 15 minutes », and the next episode comes up. **Only what changed is drawn again** (`s.lines`, `s.said`, `fill`): a row keeps its cards and how far it was moved. While several items are being chosen on the home, it waits for the end of the selection (`theme-index.md`); another time chosen meanwhile ends the selection, as its new cards could not be chosen.
+- **Of several requests on their way, the last one tells** (`s.run`, `s.timed`), its failure included: with nothing drawn yet the page goes back to jellyfin-web, otherwise what is on screen stays.
 - jellyfin-web's sections are read from the display preferences (`homesection0…9`): those with an equivalent are hidden (`REPLACED`), the others stay below. Library tiles show under 900 px, where the app bar has no library links.
 
 ## Search (`#/search`)
@@ -26,6 +28,7 @@
 
 - `Discover/Similar?id=`: same type, weight = rarity of each shared tag, person (×0.8) or genre (×0.5). Words carried by 40 % of the items or more are ignored, and genres alone are not enough (both only from 20 items). Same series ×0.7, already seen ×0.6, four per series at most, neighbours in the season left out. No common point, no row.
 - An episode without tags or genres is described by its series.
+- On "back" the row stays while it is asked for again (`data-for` = the item it speaks of), or the page would lose its place. During a selection it is not added: it is asked for once the selection is over.
 - **The other apps** get the same list for series and films through `Providers/CustomSimilarItemsProvider` (`ILocalSimilarItemsProvider`, « Custom Metadata Provider » among a library's « similar » providers). Local providers are always on. Jellyfin asks them in the library's order and stops once it has enough; without an order its own « Local Genre/Tag » leads (at random among what shares a genre or a tag), and the plugin's only completes the list: move it to the top in the library's options. Episodes have no such providers in 12.4.
 
 ## The year (`#/home?view=annee&annee=2026`)

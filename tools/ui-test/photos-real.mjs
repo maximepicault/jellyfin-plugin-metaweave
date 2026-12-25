@@ -219,7 +219,7 @@ try {
       await context.close();
     }
   }
-} finally {
+} catch (e) { failed++; console.log('FAIL stopped:', e.stack.split('\n').slice(0, 3).join(' ')); } finally {
   await browser?.close();
   if (guest) { await api('DELETE', `/Users/${guest.Id}`); }
   await api('POST', '/System/Configuration/branding', branding);

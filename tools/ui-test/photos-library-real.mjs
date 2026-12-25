@@ -130,6 +130,7 @@ try {
             if (/\/Images\//.test(u.pathname) && u.searchParams.get('quality') === '90' && /#\/(list|homevideos)/.test(page.url())) { boxes.add(`${u.searchParams.get('maxWidth')}x${u.searchParams.get('maxHeight') || ''}`); }
         });
         await page.goto(url + '/web/');
+        if (!await page.waitForSelector('#txtManualName', { timeout: 6000 }).catch(() => null)) { await page.click('.btnManual'); }   // a server that shows its users
         await page.fill('#txtManualName', 'admin'); await page.fill('#txtManualPassword', 'admin'); await page.keyboard.press('Enter');
         await page.waitForTimeout(4000);
         const P = '.page:not(.hide) .pj-ph';
@@ -299,9 +300,90 @@ try {
         check('phone: the library fits', (await fits()).length === 0, await fits());
         await shot('P9-library-mobile');
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(`${url}/web/#/homevideos?topParentId=${lib.Id}&tab=1`); await page.waitForTimeout(3000);
-        check('another view: the app bar row is back', await page.locator('[aria-controls="library-view-menu"]').isVisible());
-        check('the other views of the library stay jellyfin-web\'s', (await page.$$(`${P}`)).length === 0 && (await page.$$('.page:not(.hide) .card')).length > 0);
+        await page.goto(`${url}/web/#/homevideos?topParentId=${lib.Id}&tab=1`);
+        await page.waitForSelector(`${P} .pj-ph-tile`, { timeout: 20000 }); await page.waitForTimeout(500);
+        const every = all.filter(item => item.Type === 'Photo').length, tiles = (await page.$$(`${P} .pj-ph-tile`)).length, current = await texts(`${P} .pj-ph-views [aria-current]`);
+        check('another view of the library is the theme\'s too: every photo, whatever its album', every > 0 && tiles === Math.min(120, every), { tiles, every });
+        check('its header says which view it is, instead of the app bar row', current.join() === 'Toutes les photos' && !await page.locator('[aria-controls="library-view-menu"]').isVisible(), current);
+        // more albums than one answer holds, at the library's own level and in « Albums photo »: answers of two, on purpose
+        const small = u => u.pathname.endsWith('/Items') && /^PhotoAlbum/.test(u.searchParams.get('IncludeItemTypes') || '') && Number(u.searchParams.get('Limit')) > 2;
+        await page.route(small, route => { const u = new URL(route.request().url()); u.searchParams.set('Limit', '2'); return route.continue({ url: u.href }); });
+        for (const [tab, name, types] of [['', 'the library', ['PhotoAlbum', 'Folder']], ['&tab=2', '« Albums photo »', ['PhotoAlbum']]]) {
+            await page.goto(`${url}/web/#/home`); await page.waitForTimeout(1200);
+            await page.goto(`${url}/web/#/homevideos?topParentId=${lib.Id}${tab}`);
+            const wanted = all.filter(item => types.includes(item.Type) && (tab || item.ParentId === lib.Id || ['Voyages', 'Portraits', 'Grande série'].includes(item.Name))).length;
+            const got = await page.waitForFunction(n => document.querySelectorAll('.page:not(.hide) .pj-ph .pj-ph-card').length >= n, wanted, { timeout: 12000 }).then(() => true, () => false);
+            await page.waitForTimeout(500);
+            const cardsNow = await texts(`${P} .pj-ph-card strong`), said = await page.textContent(`${P} .pj-ph-libhead .pj-ph-meta`);
+            check(`${name}: every album, beyond the first answer`, wanted > 2 && got && cardsNow.length === wanted && new Set(cardsNow).size === wanted && said.startsWith(`${wanted} albums`), [cardsNow, said]);
+        }
+        await page.unroute(small);
+        // somebody in more pictures than one request may name (made up): the first ones, how many there are, the rest as one scrolls
+        const linked = u => /CustomMetadata\/AlbumCast\/Items/i.test(u.pathname), photos = all.filter(item => item.Type === 'Photo').map(item => item.Id), albums = all.filter(item => item.Type === 'PhotoAlbum').map(item => item.Id);
+        const unknown = Array.from({ length: 650 }, (_, i) => (i + 1).toString(16).padStart(32, 'f'));
+        const library = async (more = '') => { await page.goto(`${url}/web/#/home`); await page.waitForTimeout(1200); await page.goto(`${url}/web/#/homevideos?topParentId=${lib.Id}${more}`); };
+        const line = () => page.textContent(`${P} .pj-ph-libhead .pj-ph-meta`), wall = () => page.$$eval(`${P} .pj-ph-tile`, a => a.length);
+        const reached = n => page.waitForFunction(n => document.querySelectorAll('.page:not(.hide) .pj-ph .pj-ph-tile').length >= n, n, { timeout: 12000 }).then(() => true, () => false);
+        await page.route(linked, route => route.fulfill({ json: { Ids: [...albums, ...photos], Albums: albums.length, Videos: 0 } }));
+        await library('&pjperson=Essai');
+        await reached(1); await page.waitForTimeout(1500);
+        const atFirst = await wall(), announced = await line();
+        check('a person: their first pictures, and how many there are', photos.length > 100 && atFirst === 100 - albums.length && announced === `${albums.length} albums · ${photos.length} photos` && (await page.$$(`${P} .pj-ph-card`)).length === albums.length, [atFirst, announced, photos.length]);
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        check('a person: the rest as one scrolls', await reached(photos.length) && (await wall()) === photos.length && (await line()) === announced, [await wall(), await line()]);
+        await page.unroute(linked);
+        await page.route(linked, route => route.fulfill({ json: { Ids: [...unknown, ...photos.slice(0, 5)], Albums: 0, Videos: 0 } }));
+        await library('&pjperson=Autre');
+        check('a person: pictures gone since are passed over, by the hundred', await reached(5) && (await wall()) === 5 && (await texts(`${P} .pj-ph-section h2`)).join().includes('avec Autre'), [await wall(), await texts(`${P} .pj-ph-section h2`)]);
+        await page.unroute(linked);
+
+        // a list that could not be read says so, and is asked again from there
+        const quiet = warnings.length, refuse = route => route.fulfill({ status: 500, body: '' }), again = page.locator(`${P} .pj-ph-note button`);
+        const unread = async () => (await again.waitFor({ timeout: 8000 }).then(() => true, () => false)) && !(await page.$$(`${P} .pj-ph-tile, ${P} .pj-ph-card`)).length && (await texts(`${P} .pj-ph-note`)).join().includes('pas pu être lue');
+        await page.route(linked, refuse);
+        await library('&pjperson=Encore');
+        const personUnread = await unread();
+        await page.unroute(linked);
+        await page.route(linked, route => route.fulfill({ json: { Ids: photos.slice(0, 5), Albums: 0, Videos: 0 } }));
+        if (personUnread) await again.click();
+        check('a person whose pictures cannot be read: said, and asked again', personUnread && await reached(5) && (await wall()) === 5, [personUnread, await wall()]);
+        await page.unroute(linked);
+        const everyPhoto = u => u.pathname.endsWith('/Items') && u.searchParams.get('IncludeItemTypes') === 'Photo' && u.searchParams.get('Limit') === '120';
+        await page.route(everyPhoto, refuse);
+        await page.reload();   // seen above: the script would show what it remembers
+        await library('&tab=1');
+        const viewUnread = await unread();
+        if (viewUnread) await shot('P10-unread');
+        await page.unroute(everyPhoto);
+        if (viewUnread) await again.click();
+        check('« Toutes les photos » that cannot be read is not an empty library', viewUnread && await reached(100), [viewUnread, await wall()]);
+        warnings.length = quiet; errors.length = 0;
+
+        // nothing at the library's own level but albums: its photos are asked for once, however long the rest takes
+        const slow = u => u.pathname.endsWith('/Items') && u.searchParams.get('IncludeItemTypes') === 'Video' && u.searchParams.get('Limit') === '0', ownAsked = [];
+        const heard = r => { const u = new URL(r.url()); if (u.pathname.endsWith('/Items') && u.searchParams.get('IncludeItemTypes') === 'Photo,Video' && u.searchParams.get('Recursive') === 'false') ownAsked.push(u.search); };
+        await page.route(slow, async route => { await sleep(2500); await route.continue().catch(() => {}); });
+        await page.reload(); page.on('request', heard);
+        await library(); await page.waitForSelector(`${P} .pj-ph-card`, { timeout: 15000 }); await page.waitForTimeout(3500);
+        check('a library of albums only: its photos are not asked for again and again', ownAsked.length === 1, ownAsked.length);
+        page.off('request', heard); await page.unroute(slow);
+
+        // many albums without a cover of their own: a picture is looked for as they come near the screen, once
+        const shelf = u => u.pathname.endsWith('/Items') && u.searchParams.get('IncludeItemTypes') === 'PhotoAlbum,Folder', cover = u => u.pathname.endsWith('/Items') && u.searchParams.get('Limit') === '5' && u.searchParams.get('Recursive') === 'true';
+        const sample = (await api('GET', `/Items?userId=${login.User.Id}&Ids=${photos[0]}`)).Items[0], covered = new Set();
+        const bare = unknown.slice(0, 90).map((Id, i) => ({ Id, Name: `Album ${i + 1}`, Type: 'PhotoAlbum', ServerId: login.ServerId, ImageTags: {} }));
+        await page.route(shelf, route => route.fulfill({ json: { Items: bare, TotalRecordCount: bare.length } }));
+        await page.route(cover, route => { covered.add(new URL(route.request().url()).searchParams.get('ParentId')); return route.fulfill({ json: { Items: [sample], TotalRecordCount: 1 } }); });
+        await library(); await page.waitForSelector(`${P} .pj-ph-frame img`, { timeout: 15000 }); await page.waitForTimeout(1000);
+        const nearby = covered.size;
+        for (let i = 0; i < 40 && covered.size < bare.length; i++) { await page.mouse.wheel(0, 900); await page.waitForTimeout(150); }
+        check('albums without a cover: one is looked for near the screen only, for each in the end', nearby > 0 && nearby < bare.length && covered.size === bare.length, [nearby, covered.size]);
+        covered.clear();
+        await library(); await page.waitForSelector(`${P} .pj-ph-frame img`, { timeout: 15000 }); await page.waitForTimeout(1000);
+        check('and shown again, they have it at once', covered.size === 0 && (await page.$$(`${P} .pj-ph-frame img`)).length === bare.length, [covered.size, (await page.$$(`${P} .pj-ph-frame img`)).length]);
+        await page.unroute(shelf); await page.unroute(cover);
+        await page.goto(`${url}/web/#/home`); await page.waitForTimeout(1500);
+        check('elsewhere: the app bar row is back', !await page.evaluate(() => document.documentElement.classList.contains('pj-ph-libon')));
         const unprepared = [...boxes].filter(box => !['640x', '1200x360', '1920x1080', '2560x1440'].includes(box));
         check('the screens ask only for the sizes the plugin prepares', boxes.size >= 3 && unprepared.length === 0, [...boxes]);
         check('no script error nor warning', errors.length === 0 && warnings.length === 0, [errors, warnings]);

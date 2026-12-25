@@ -28,7 +28,7 @@
     var NS = 'pj-';
     var warn = function (where, error) { try { console.warn('[projection] ' + where, error); } catch (e) { /* no console */ } };
 
-    // ---------- data, through the web client's ApiClient (cached per id for the life of the page) ----------
+    // ---------- data, through the web client's ApiClient (cached per id until the next screen: see the runner) ----------
     function client() { return window.ApiClient && window.ApiClient.getCurrentUserId && window.ApiClient.getCurrentUserId() ? window.ApiClient : null; }
     var itemCache = new Map();
     function getItem(id, fields) {
@@ -98,6 +98,8 @@
         clearOld(page);
         page.classList.remove(NS + 'person', NS + 'stats-on');
         page.querySelectorAll('.' + NS + 'person-count').forEach(function (n) { n.remove(); });
+        // a page drawn again by jellyfin-web was changed meanwhile (its editor, its « Actualiser »)
+        itemCache.clear();
         getItem(id, 'RecursiveItemCount,ChildCount').then(function (item) {
             if (page.getAttribute('data-pj-for') !== id) { return; }
             page.setAttribute('data-pj-type', item.Type);
@@ -105,6 +107,7 @@
             // a page already left gets its header when it is shown again (above), not now over the visible one's
             if (!page.classList.contains('hide')) { canvasHeader(page, item); }
             identity(page, item);
+            bareCard(page, item);
             editLink(page, item);
             if (item.Type === 'Episode') { episodePage(page, item).catch(function (e) { warn('episode page', e); }); }
             if (item.Type === 'Series') { seriesPage(page, item).catch(function (e) { warn('series page', e); }); }
@@ -112,12 +115,47 @@
             if (item.Type === 'Person') { personPage(page, item).catch(function (e) { warn('person page', e); }); }
         }).catch(function (e) { warn('detail', e); });
     }
+    // Answers may come in another order than they were asked for: says no for one older than what the page already shows
+    var asks = 0;
+    function newest(page, what) {
+        var mine = ++asks;
+        return function () {
+            if (page[what] > mine) { return false; }
+            page[what] = mine;
+            return true;
+        };
+    }
+    // What we wrote on a page already drawn, brought up to date in place: seen or not, when it ends, how many are left, who
+    // plays in it. jellyfin-web shows a page again as it was left (« back ») and, of a mark, only redraws its own buttons
+    function renew(page) {
+        var item = page.__pjItem;
+        if (!item || ['Series', 'Season', 'Episode', 'Movie'].indexOf(item.Type) < 0) { return; }
+        itemCache.clear();
+        var latest = newest(page, '__pjRenewed');
+        getItem(item.Id, 'RecursiveItemCount,ChildCount').then(function (now) {
+            if (page.__pjItem !== item || !latest()) { return; }
+            var looks = function (it) { return JSON.stringify([it.Name, it.ImageTags, it.BackdropImageTags, it.ParentLogoImageTag, it.ParentBackdropImageTags, it.SeriesPrimaryImageTag, it.IndexNumber, it.ParentIndexNumber]); };
+            var changed = JSON.stringify(now) !== JSON.stringify(item), redo = looks(now) !== looks(item);
+            // the same object: what is still being built reads the new values
+            Object.keys(item).forEach(function (k) { if (!(k in now)) { delete item[k]; } });
+            Object.assign(item, now);
+            var bill = page.querySelector('.' + NS + 'aff-billing');
+            if (redo && header && header.page === page) { header = null; clearCanvas(); canvasHeader(page, item); }
+            else if (changed && bill) {
+                bill.querySelectorAll(':scope > :not(.' + NS + 'aff-poster)').forEach(function (n) { n.remove(); });
+                bill.append.apply(bill, Array.from(billing(item).childNodes));
+            }
+            if (item.Type === 'Series') { return seriesPage(page, item); }
+            if (item.Type === 'Episode') { return neighbours(page, item); }
+        }).catch(function (e) { warn('renew', e); });
+    }
 
     // --- administrators: from an element to its line in the plugin
-    var editable = null;     // promise of the enabled sources' prefixes ({ prefix: true when a local source has it }), asked once
+    var editable = null, editor = null;     // promise of the enabled sources' prefixes ({ prefix: true when a local source has it }), asked once for a user
     function editablePrefixes() {
         var c = client();
-        if (!editable) {
+        if (!editable || editor !== c.getCurrentUserId()) {
+            editor = c.getCurrentUserId();
             editable = c.getCurrentUser().then(function (user) {
                 if (!user || !user.Policy || !user.Policy.IsAdministrator) { return {}; }
                 return c.getPluginConfiguration('12345678-1234-1234-1234-123456789abc').then(function (config) {
@@ -180,15 +218,18 @@
             });
         }
 
-        // previous / next in the whole series, in broadcast order
+        return neighbours(page, item);
+    }
+    // previous / next in the whole series, in broadcast order
+    function neighbours(page, item) {
         if (!item.SeriesId) { return Promise.resolve(); }
-        var c = client();
+        var c = client(), latest = newest(page, '__pjBeside');
         return c.getEpisodes(item.SeriesId, { userId: c.getCurrentUserId(), fields: 'ParentIndexNumber' }).then(function (res) {
-            if (page.getAttribute('data-pj-for') !== item.Id) { return; }
+            if (page.getAttribute('data-pj-for') !== item.Id || !latest()) { return; }
             var list = (res.Items || []);
             var at = list.findIndex(function (e) { return e.Id === item.Id; });
             if (at < 0) { return; }
-            var nav = counted(page, el('nav', NS + 'epnav'));
+            var nav = mark(el('nav', NS + 'epnav')), had = page.querySelector('.' + NS + 'epnav');
             nav.setAttribute('aria-label', 'Épisodes');
             var link = function (e, dir) {
                 var a = el('a', NS + 'epnav-' + dir);
@@ -202,7 +243,8 @@
             if (list[at - 1]) { nav.appendChild(link(list[at - 1], 'prev')); }
             if (list[at + 1]) { nav.appendChild(link(list[at + 1], 'next')); }
             var buttons = page.querySelector('.mainDetailButtons');
-            if (buttons) { buttons.parentNode.insertBefore(nav, buttons.nextSibling); }
+            if (had) { if (had.innerHTML !== nav.innerHTML) { had.replaceWith(nav); } }
+            else if (buttons) { buttons.parentNode.insertBefore(counted(page, nav), buttons.nextSibling); }
             markCurrentInRow(page, item.Id);
         });
     }
@@ -218,6 +260,19 @@
         if (to.getUTCMonth() < from.getUTCMonth() || (to.getUTCMonth() === from.getUTCMonth() && to.getUTCDate() < from.getUTCDate())) { n--; }
         return n;
     }
+    // the first letters of a name: of its words written with a capital when there are several (« Orchestre du Nord »: ON)
+    function initials(name) {
+        var words = (name || '').split(/[\s'’-]+/).filter(function (w) { return /^\p{L}/u.test(w); }), proper = words.filter(function (w) { return /^\p{Lu}/u.test(w); });
+        return (proper.length > 1 ? proper : words).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase() || (name || '?').charAt(0);
+    }
+    // an item without any picture (a collection, an artist, a person): its initials on its card, not an empty square
+    function bareCard(page, item) {
+        page.querySelectorAll('.detailImageContainer .cardImageContainer').forEach(function (frame) {
+            // the web client may show a picture borrowed from elsewhere (a series' on its season): still to load, or in place
+            if (frame.getAttribute('data-src') || /^url\(/.test(frame.style.backgroundImage) || (item.ImageTags && item.ImageTags.Primary)) { frame.removeAttribute('data-pj-initials'); }
+            else { frame.setAttribute('data-pj-initials', initials(item.Name)); }
+        });
+    }
     function personCard(person) {
         var card = el('aside', NS + 'person-card');
         card.setAttribute('aria-label', person.Name);
@@ -229,8 +284,7 @@
             var img = photo.appendChild(el('img'));
             img.alt = ''; img.src = client().getImageUrl(person.Id, { type: 'Primary', tag: tag, maxHeight: 900, quality: 92 });
         } else {
-            var initials = (person.Name || '').split(/\s+/).map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
-            photo.appendChild(el('span', NS + 'person-initials', initials)).setAttribute('aria-hidden', 'true');
+            photo.appendChild(el('span', NS + 'person-initials', initials(person.Name))).setAttribute('aria-hidden', 'true');
         }
         var facts = card.appendChild(el('dl', NS + 'person-facts'));
         var fact = function (label, text) {
@@ -806,6 +860,20 @@
         return loadImage(purl).then(done);
     }
     // the poster's billing block: tagline, credits, facts
+    // a series' status in words, and the years that go with it
+    function statusText(status) { return status === 'Ended' ? 'Terminée' : status === 'Unreleased' ? 'À venir' : 'En cours'; }
+    // when a video would end if it started now, from where it was left. Nothing under a minute: there is nothing to plan
+    function endsAt(item) {
+        var left = (item.RunTimeTicks || 0) - ((item.UserData || {}).PlaybackPositionTicks || 0);
+        if (item.MediaType !== 'Video' || item.LocationType === 'Virtual' || left < 600000000) { return ''; }
+        return 'Fin à ' + new Date(Date.now() + left / 10000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    }
+    function endFact(item) {
+        var text = endsAt(item), node = text && el('span', NS + 'aff-end', text);
+        // right for as long as the page stays open
+        var clock = node && setInterval(function () { if (node.isConnected) { node.textContent = endsAt(item); } else { clearInterval(clock); } }, 20000);
+        return node;
+    }
     function billing(item) {
         var bill = el('div', NS + 'aff-billing');
         var tagline = (item.Taglines || [])[0];
@@ -843,17 +911,24 @@
             if (left) { fact(left + ' à voir', 'continuing'); } else if (item.UserData && item.UserData.Played) { fact('Vue'); }
             if (item.ProductionYear) { fact(String(item.ProductionYear)); }
         } else if (item.Type === 'Episode') {
+            // an episode without a file: jellyfin-web says so in the header the poster replaces
+            if (item.LocationType === 'Virtual') { fact(new Date(item.PremiereDate) > new Date() ? 'Pas encore diffusé' : 'Manquant', 'missing'); }
             if (item.PremiereDate) { try { fact(new Date(item.PremiereDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })); } catch (e) { /* no date */ } }
             if (item.RunTimeTicks >= 10000000) { fact(runtimeText(item.RunTimeTicks)); }
             if (item.UserData && item.UserData.Played) { fact('Vu', 'continuing'); }
+            var end = endFact(item);
+            if (end) { facts.appendChild(end); }
         } else if (item.Type === 'Series') {
-            var ended = item.Status === 'Ended', end = item.EndDate ? new Date(item.EndDate).getFullYear() : null;
-            if (item.Status) { fact(ended ? 'Terminée' : 'En cours', ended ? 'ended' : 'continuing'); }
-            if (item.ProductionYear) { fact(ended && end && end !== item.ProductionYear ? item.ProductionYear + '–' + end : 'Depuis ' + item.ProductionYear); }
+            var ended = item.Status === 'Ended', last = item.EndDate ? new Date(item.EndDate).getFullYear() : null, year = item.ProductionYear;
+            if (item.Status) { fact(statusText(item.Status), ended ? 'ended' : 'continuing'); }
+            // « Depuis » only for a series that goes on
+            if (year) { fact(ended && last && last !== year ? year + '–' + last : ended || item.Status === 'Unreleased' ? String(year) : 'Depuis ' + year); }
             if (item.ChildCount) { fact(item.ChildCount + (item.ChildCount > 1 ? ' saisons' : ' saison')); }
         } else {
             if (item.ProductionYear) { fact(String(item.ProductionYear)); }
             if (item.RunTimeTicks >= 10000000) { fact(runtimeText(item.RunTimeTicks)); }
+            var ending = endFact(item);
+            if (ending) { facts.appendChild(ending); }
         }
         if (item.OfficialRating) { fact(item.OfficialRating, 'rating'); }
         if (item.CommunityRating) { fact('★ ' + String(Math.round(item.CommunityRating * 10) / 10).replace('.', ',')); }
@@ -899,7 +974,7 @@
             if (facts) {
                 var ended = item.Status === 'Ended';
                 var end = item.EndDate ? new Date(item.EndDate).getFullYear() : null;
-                var text = ended ? 'Terminée' + (item.ProductionYear && end && end !== item.ProductionYear ? ' · ' + item.ProductionYear + '–' + end : '') : 'En cours';
+                var text = ended ? 'Terminée' + (item.ProductionYear && end && end !== item.ProductionYear ? ' · ' + item.ProductionYear + '–' + end : '') : statusText(item.Status);
                 var chip = counted(page, el('span', NS + 'status ' + NS + (ended ? 'ended' : 'continuing'), text));
                 facts.insertBefore(chip, facts.firstChild);
             }
@@ -914,7 +989,7 @@
 
     // --- series page
     function seriesPage(page, series) {
-        var c = client();
+        var c = client(), latest = newest(page, '__pjCounted');
         // every episode with its state, in one call (/Items ignores IsMissing under a series: it counted the missing
         // ones as files); a missing episode is a virtual one
         var counts = c.getEpisodes(series.Id, { userId: c.getCurrentUserId(), fields: '', enableImages: false }).then(function (r) {
@@ -929,18 +1004,20 @@
         var nextUp = c.getNextUpEpisodes({ SeriesId: series.Id, UserId: c.getCurrentUserId(), Limit: 1, Fields: 'ParentIndexNumber' }).catch(function () { return { Items: [] }; });
         var seasons = getItems({ ParentId: series.Id, IncludeItemTypes: 'Season', Fields: 'ChildCount' }).catch(function () { return { Items: [] }; });
         return Promise.all([counts, nextUp, seasons]).then(function (all) {
-            if (page.getAttribute('data-pj-for') !== series.Id) { return; }
+            if (page.getAttribute('data-pj-for') !== series.Id || !latest()) { return; }
             var total = all[0][0], played = all[0][1], missing = all[0][2];
-            // "625 / 1 076 vus · 17 manquants" and a bar, under the facts line
+            // "625 / 1 076 vus · 17 manquants" and a bar, under the facts line (drawn again after a mark: see renew)
+            var had = page.querySelector('.detailRibbon .' + NS + 'progress');
+            if (had) { had.replaceChildren(); }
             if (total > 0) {
-                var box = counted(page, el('div', NS + 'progress'));
+                var box = had || counted(page, el('div', NS + 'progress'));
                 var bar = box.appendChild(el('span', NS + 'bar'));
                 bar.appendChild(el('i')).style.width = Math.round(100 * played / total) + '%';
                 var text = nf(played) + ' / ' + nf(total) + ' vus';
                 if (missing > 0) { text += ' · ' + nf(missing) + ' manquant' + (missing > 1 ? 's' : ''); }
                 box.appendChild(el('span', NS + 'progress-text', text));
                 var facts = page.querySelector('.detailRibbon .itemMiscInfo-primary') || page.querySelector('.detailRibbon .itemMiscInfo');
-                if (facts) { facts.parentNode.insertBefore(box, facts.nextSibling); }
+                if (facts && !had) { facts.parentNode.insertBefore(box, facts.nextSibling); }
             }
             // "Reprendre · S27 É2" on the play button once something was watched (the button already starts there)
             var next = (all[1].Items || [])[0];
@@ -948,7 +1025,7 @@
             if (next && play && played > 0) {
                 if (!play.hasAttribute('data-pj-title')) { play.setAttribute('data-pj-title', play.getAttribute('title') || ''); }
                 play.setAttribute('title', 'Reprendre · ' + epCode(next).replace(' · ', ' '));
-            }
+            } else if (play && play.hasAttribute('data-pj-title')) { play.setAttribute('title', play.getAttribute('data-pj-title')); }
             // a progress bar on each season poster
             var bySeason = new Map((all[2].Items || []).map(function (s) { return [s.Id, s]; }));
             page.__pjRows = function () { seasonBars(page, bySeason); };
@@ -961,12 +1038,14 @@
             // this route gives no PlayedPercentage: episodes seen out of the season's episodes
             var n = s && s.ChildCount, left = s && s.UserData ? s.UserData.UnplayedItemCount : null;
             var pct = n && left != null ? 100 * (n - left) / n : 0;
-            if (!s || !pct || pct >= 100 || s.UserData.Played) { return; }   // watched seasons have their tick; untouched ones no bar
-            var scal = card.querySelector('.cardScalable');
-            if (!scal || scal.querySelector('.' + NS + 'seasonbar')) { return; }
-            var bar = mark(el('span', NS + 'seasonbar'));
-            bar.appendChild(el('i')).style.width = Math.max(4, Math.round(pct)) + '%';
-            scal.appendChild(bar);
+            var scal = card.querySelector('.cardScalable'), bar = card.querySelector('.' + NS + 'seasonbar'), wide = Math.max(4, Math.round(pct)) + '%';
+            // watched seasons have their tick; untouched ones no bar
+            if (!s || !scal || !pct || pct >= 100 || s.UserData.Played) { if (bar) { bar.remove(); } return; }
+            if (!bar) {
+                bar = scal.appendChild(mark(el('span', NS + 'seasonbar')));
+                bar.appendChild(el('i'));
+            }
+            if (bar.firstChild.style.width !== wide) { bar.firstChild.style.width = wide; }
         });
     }
 
@@ -1005,8 +1084,9 @@
             badge + '{position:absolute;z-index:1;right:.45rem;bottom:.45rem;padding:.1rem .45rem;border-radius:3px;background:rgba(0,0,0,.74);color:#ebe6d9;font:700 .72rem/1.5 system-ui,sans-serif;pointer-events:none}' +
             '.cardScalable:has(.itemProgressBar)>' + badge + '{bottom:.75rem}' +
             // a card's buttons come up on hover; on touch its play button holds the right corner
+            '.card:focus-within ' + badge + '{opacity:0}' +
             '@media (hover:hover){.card:hover ' + badge + '{opacity:0}}' +
-            '@media (hover:none){.card ' + badge + '{right:auto;left:.45rem}}' +
+            '@media (hover:none){.card ' + badge + ',.card:focus-within ' + badge + '{right:auto;left:.45rem;opacity:1}}' +
             '.' + NS + 'stocktime{display:none!important}');
         style.id = NS + 'duration-style';
         document.head.appendChild(style);
@@ -1036,7 +1116,7 @@
     function durations() {
         var ask = [];
         durationStyle();
-        document.querySelectorAll('.card[data-id], .listItem[data-id]').forEach(function (node) {
+        document.querySelectorAll('.card[data-id]:not(.chapterCard):not(.pj-ix-item), .listItem[data-id]').forEach(function (node) {
             if (TIMED.indexOf(node.getAttribute('data-type')) < 0 || node.querySelector('.' + NS + 'duration')) { return; }
             var id = node.getAttribute('data-id');
             if (!ticksById.has(id)) { ticksById.set(id, null); ask.push(id); return; }
@@ -1528,7 +1608,17 @@
     }
     function schedule() { if (!scheduled) { scheduled = setTimeout(run, 200); } }
     window.addEventListener('hashchange', function () { stopPreview(); schedule(); });
-    document.addEventListener('viewshow', schedule, true);
+    document.addEventListener('viewshow', function (ev) {
+        schedule();
+        // what another screen, or another user, was told is asked again
+        itemCache.clear();
+        if (ev.target.__pjItem) { renew(ev.target); }
+    }, true);
+    // something was marked seen or liked, here or elsewhere (projection-index.js)
+    document.addEventListener('pj-watched', function () {
+        var page = currentPage();
+        if (page && page.__pjItem) { renew(page); }
+    });
     new MutationObserver(function (records) {
         // our own additions do not count
         for (var i = 0; i < records.length; i++) {

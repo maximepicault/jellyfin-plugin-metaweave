@@ -55,7 +55,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             }
 
             var entries = snapshot.Entries.Where(e => visible.Contains(e.Id) && (user.DisplayMissingEpisodes || !e.IsVirtual)).ToList();
-            var query = new LibraryIndexQuery(entries, snapshot.ById, _index.Watched(user.Id), request);
+            var query = new LibraryIndexQuery(entries, snapshot.ById, _index.Watched(user.Id), request, _index.Favorites(user.Id));
 
             var results = query.Results();
             var playable = query.Playable(results);

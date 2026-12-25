@@ -287,9 +287,9 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Episode photo gallery | `photos-real.mjs` `<url> <out_dir> [media_dir]` (folders, access rights, signed links, viewer) |
 | Photo albums | `albums-real.mjs`, `photos-library-real.mjs` (theme screens), `album-people-real.mjs` (linked people), `people-photos-real.mjs` (People screen, « Photos »): `<url> <out_dir> <host_media_dir>`; `episode-albums-real.mjs` (albums sharing an episode's id) |
 | Taxonomy | `taxonomy-real.mjs`, `taxonomy-shots.mjs` |
-| Theme: lists and library screens | `index-real.mjs`; `index-fresh-real.mjs` `<url> <host_films_dir>` (a change shows at once, scans and rights included); speed: `index-perf.mjs` on the library of `big-library.sh` |
+| Theme: lists and library screens | `index-real.mjs`; `theme-actions-real.mjs` `<url> <out_dir>` (buttons, marks, menu and selection of the cards; `--only=<group>`); `index-fresh-real.mjs` `<url> <host_films_dir>` (a change shows at once, scans and rights included); speed: `index-perf.mjs` on the library of `big-library.sh` |
 | `app-search-real.mjs` | The search of every app (`CustomSearchProvider`): fields, order, kinds, library, rights of the user, setting |
-| Theme: home, search, year in review | `discover-real.mjs`, `year-split-series.mjs` |
+| Theme: home, search, year in review | `discover-real.mjs` `<url> <out_dir>` (`--home`: the home alone, about a minute), `year-split-series.mjs` |
 | Theme: look | `theme-seed.mjs` (varied data, first), `theme-audit.mjs` (every page), `theme-shots.mjs`, `theme-probe.mjs` (debugging aid) |
 | Shared UI | `admin-ui-real.mjs`, `diagnostic-real.mjs`, `improvements-real.mjs`, `shoot.mjs` |
 | Harness | `ui-test.sh`, `server.py`, `data.py`, `gen.py`, `chrome-session.mjs` (lock + Chrome cleanup), `quiet.mjs` |

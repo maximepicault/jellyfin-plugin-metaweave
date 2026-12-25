@@ -74,6 +74,29 @@
 
   --pj-fast: .15s;
 }
+/* jellyfin-web 12 paints its newer parts (filter window, switches, progress, date fields, notices) from these: whatever
+   the theme does not name follows it too, instead of staying blue and grey */
+:root:root {
+  --jf-palette-primary-main: #f2b441; --jf-palette-primary-mainChannel: 242 180 65;
+  --jf-palette-primary-light: #f6c567; --jf-palette-primary-lightChannel: 246 197 103;
+  --jf-palette-primary-dark: #d99a2b; --jf-palette-primary-darkChannel: 217 154 43;
+  --jf-palette-primary-contrastText: #1a1405; --jf-palette-primary-contrastTextChannel: 26 20 5;
+  --jf-palette-secondary-main: #f2b441; --jf-palette-secondary-mainChannel: 242 180 65;
+  --jf-palette-secondary-light: #f6c567; --jf-palette-secondary-lightChannel: 246 197 103;
+  --jf-palette-secondary-dark: #d99a2b; --jf-palette-secondary-darkChannel: 217 154 43;
+  --jf-palette-secondary-contrastText: #1a1405; --jf-palette-secondary-contrastTextChannel: 26 20 5;
+  --jf-palette-background-default: #0d1415; --jf-palette-background-defaultChannel: 13 20 21;
+  --jf-palette-background-paper: #152022; --jf-palette-background-paperChannel: 21 32 34;
+  --jf-palette-AppBar-defaultBg: #0d1415; --jf-palette-AppBar-darkBg: #0d1415;
+  --jf-palette-text-primary: #ebe6d9; --jf-palette-text-primaryChannel: 235 230 217;
+  --jf-palette-text-secondary: #98a5a2; --jf-palette-text-secondaryChannel: 152 165 162;
+  --jf-palette-divider: #2a3a3e; --jf-palette-dividerChannel: 42 58 62;
+  --jf-palette-LinearProgress-primaryBg: rgba(235, 230, 217, .2); --jf-palette-LinearProgress-secondaryBg: rgba(235, 230, 217, .2);
+  --jf-palette-Slider-primaryTrack: rgba(235, 230, 217, .25); --jf-palette-Slider-secondaryTrack: rgba(235, 230, 217, .25);
+  --jf-palette-Switch-primaryDisabledColor: #607376; --jf-palette-Switch-secondaryDisabledColor: #607376;
+  --jf-palette-Button-inheritContainedBg: #1c2a2d; --jf-palette-Button-inheritContainedHoverBg: #2a3a3e;
+  --jf-palette-SnackbarContent-bg: #1c2a2d; --jf-palette-SnackbarContent-color: #ebe6d9; --jf-palette-Tooltip-bg: #1c2a2d;
+}
 
 /* ============================================================
    2. Base
@@ -102,10 +125,14 @@ body { background: transparent !important; color: var(--pj-text); }
   background-color: transparent !important;
   background-image: linear-gradient(to bottom, rgba(var(--pj-veil), .3), rgba(var(--pj-veil), .65)) !important;
 }
+/* away from an item's own page the picture is only a mood: titles are read over it */
+html:not(:has(.itemDetailPage:not(.hide))) .backgroundContainer.withBackdrop:not(.backgroundContainer-transparent) {
+  background-image: linear-gradient(to bottom, rgba(var(--pj-veil), .82), rgba(var(--pj-veil), .93)) !important;
+}
 .backdropImage { filter: saturate(.9) contrast(1.02); }
 
 ::selection { background: var(--pj-amber); color: var(--pj-amber-ink); }
-html { scrollbar-width: thin; scrollbar-color: var(--pj-line-strong) transparent; }
+* { scrollbar-width: thin; scrollbar-color: var(--pj-line-strong) transparent; }   /* stock sets it on every element */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--pj-line-strong); border-radius: 10px; border: 2px solid var(--pj-bg); }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -229,12 +256,26 @@ html { scrollbar-width: thin; scrollbar-color: var(--pj-line-strong) transparent
   background: rgba(242, 180, 65, .1) !important; color: var(--pj-amber) !important; box-shadow: inset 3px 0 0 var(--pj-amber);
 }
 .MuiDrawer-paper .Mui-selected .MuiListItemIcon-root { color: var(--pj-amber) !important; }
+/* a library's views that have no screen of their own in this theme (Suggestions, À venir, Genres, Studios, Collections,
+   Favoris...): the view's name is the title of the page, its count and its tools stay quiet */
+.MuiAppBar-root .MuiButton-root[aria-controls="library-view-menu"] { min-width: 0; margin-left: -.6rem; padding: .1rem .6rem !important; }
+.MuiAppBar-root [aria-controls="library-view-menu"] > .MuiTypography-root { font: 800 1.85rem/1.25 var(--pj-serif) !important; letter-spacing: -.015em; color: var(--pj-text); }
+.MuiToolbar-root:has([aria-controls="library-view-menu"]) .MuiChip-root { height: auto; background: none; color: var(--pj-dim); font-size: .95rem; }
+.libraryPage > .padded-bottom-page > .itemsContainer:first-child { margin-top: 1rem; }
+/* its letters: a quiet column, like the one of the theme's own lists */
+.MuiPaper-root:has(> .MuiToggleButtonGroup-vertical > .MuiToggleButton-root[value="#"]) { background: transparent !important; box-shadow: none !important; }
+.MuiToggleButtonGroup-vertical > .MuiToggleButton-root[value] { border: 0 !important; border-radius: 3px !important; color: var(--pj-dim) !important; font-weight: 600; }
+.MuiToggleButtonGroup-vertical > .MuiToggleButton-root[value].Mui-selected { background: var(--pj-amber) !important; color: var(--pj-amber-ink) !important; }
+@media (hover: hover) { .MuiToggleButtonGroup-vertical > .MuiToggleButton-root[value]:not(.Mui-selected):hover { background: var(--pj-raise-2) !important; color: var(--pj-text) !important; } }
 
 /* ============================================================
    5. Cards: the poster is a film frame
    ============================================================ */
 .cardScalable, .cardImageContainer, .cardImage, .cardOverlayContainer { border-radius: var(--pj-r) !important; }
 .cardScalable { background: var(--pj-raise); overflow: hidden; }
+/* surfaces stock paints in a grey of its own */
+.cardBox:not(.visualCardBox) .cardPadder { background-color: var(--pj-raise); }
+.visualCardBox, .collapseContent { background-color: var(--pj-raise-2) !important; }
 /* titles: paper vs dim carries the hierarchy, normal weight keeps more characters visible */
 .cardText:not(.cardText-secondary) { color: var(--pj-text); }
 /* hover is a neutral lift; the amber ring is kept for keyboard focus */
@@ -294,6 +335,8 @@ html { scrollbar-width: thin; scrollbar-color: var(--pj-line-strong) transparent
   background: rgba(var(--pj-veil), .85) !important; color: var(--pj-amber) !important;
   box-shadow: inset 0 0 0 1px rgba(242, 180, 65, .45) !important; border-radius: 99px;
 }
+/* the pictures of the Material views take the ink of a button: dark, on this dark disc */
+.indicatorIcon.MuiSvgIcon-root { fill: currentColor; }
 .itemProgressBar { height: 3px; background: rgba(235, 230, 217, .2); border-radius: 0; }
 .itemProgressBarForeground { background: var(--pj-amber) !important; }
 
@@ -317,6 +360,8 @@ html { scrollbar-width: thin; scrollbar-color: var(--pj-line-strong) transparent
 .emby-button { border-radius: var(--pj-r-ui); }
 .raised { background: var(--pj-raise-2); color: var(--pj-text); border: 1px solid var(--pj-line-2); font-weight: 600; text-transform: none; }
 .raised:hover { background: var(--pj-line); }
+/* focus is a ring (section 17): stock fills the button, and « Annuler » looked like the main action */
+.raised:focus:not(.button-submit), .fab:focus:not(.button-submit) { background: var(--pj-raise-2) !important; color: var(--pj-text); }
 .button-submit, .raised.button-submit, .emby-button.detailFloatingButton {
   background: var(--pj-amber) !important; color: var(--pj-amber-ink) !important; border-color: var(--pj-amber);
 }
@@ -798,6 +843,10 @@ html.layout-desktop:has(.backgroundContainer.withBackdrop) .itemDetailPage .deta
 
 /* --- a collection's episodes: 16:9 like everywhere else (stock puts them in poster frames,
    which crops their pictures to a narrow strip) --- */
+/* on the edge of the title above them */
+.layout-desktop .itemDetailPage .collectionItems > .verticalSection > .padded-left { padding-left: 0 !important; }
+/* large posters, like in the libraries: stock counts how many fit in the window, not in this column */
+.layout-desktop .collectionItemsContainer > .card:is(.portraitCard, .squareCard) { width: 12.4rem; }
 .collectionItemsContainer > .card.portraitCard[data-type="Episode"] { width: 19rem; }
 .collectionItemsContainer > .card.portraitCard[data-type="Episode"] .cardPadder-portrait { padding-bottom: 56.25%; }
 @media (max-width: 600px) {
@@ -1041,6 +1090,7 @@ html.pj-affiche-on .itemDetailPage .detailRibbon :is(.nameContainer, .itemMiscIn
 html.pj-affiche-on .itemDetailPage .detailDetailLogo,
 html.pj-affiche-on .itemDetailPage .detailSectionContent > .tagline { display: none !important; }
 html.pj-affiche-on .itemDetailPage .detailRibbon .infoWrapper { margin: 0; }
+html.pj-affiche-on.layout-mobile .itemDetailPage .detailRibbon .infoWrapper { padding: 0 !important; }   /* the poster's room: there is none beside the text */
 html.pj-affiche-on .itemDetailPage .mainDetailButtons { justify-content: center !important; margin: 0 auto !important; }
 html.pj-affiche-on .itemDetailPage .pj-progress { justify-content: center; margin: 0 0 1rem; }
 html.pj-affiche-on.layout-desktop .itemDetailPage .detailPagePrimaryContent .detailSection > .detailSectionContent,
@@ -1133,6 +1183,7 @@ html.pj-affiche-on { transition: --pj-amb-l1 1.6s ease, --pj-amb-l2 1.6s ease, -
   font-family: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; font-size: 1rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pj-dim);
 }
 .pj-aff-facts .pj-continuing { color: #8fd18b; }
+.pj-aff-facts .pj-missing { color: var(--pj-text); border: 1px dashed var(--pj-line-strong); padding: 0 .45em; border-radius: 3px; }
 .pj-aff-facts .pj-rating { border: 1px solid var(--pj-line-2); padding: 0 .4em; border-radius: 3px; }
 /* a: the series' poster stands on the picture's lower edge, at the left, half on the
    picture and half on the page; the centred billing keeps clear of it */
@@ -1173,7 +1224,7 @@ html.pj-affiche-on { transition: --pj-amb-l1 1.6s ease, --pj-amb-l2 1.6s ease, -
 html.pj-aff-b.layout-desktop .itemDetailPage.itemDetailPage { --pj-indent: calc(var(--pj-gutter) + clamp(19rem, 56vh, 34rem) * 2 / 3 + clamp(1.5rem, 3.4vw, 4rem)) !important; }
 html.pj-aff-b .itemDetailPage .detailRibbon { text-align: left !important; }
 html.pj-aff-b .itemDetailPage .mainDetailButtons { justify-content: flex-start !important; margin: 0 !important; }
-html.pj-aff-b .itemDetailPage .pj-progress { justify-content: flex-start; }
+html.pj-aff-b.layout-desktop .itemDetailPage .pj-progress { justify-content: flex-start; }
 html.pj-aff-b.layout-desktop .itemDetailPage .detailPagePrimaryContent .detailSection > :is(.detailSectionContent, .itemDetailsGroup) { margin-left: 0 !important; text-align: left !important; }
 html.pj-aff-b .itemDetailPage :is(.itemTags, .genresGroup .content, .studiosGroup .content, .overview-controls, .detailsGroupItem) { justify-content: flex-start !important; }
 html.pj-aff-b .itemDetailPage .overview { margin-left: 0; }
@@ -1364,6 +1415,8 @@ html.pj-viewer-open { overflow: hidden; }
   font-size: .68rem; font-weight: 600; color: var(--pj-text); background: rgba(5, 9, 10, .72);
   box-shadow: inset 0 0 0 1px rgba(235, 230, 217, .2); pointer-events: none;
 }
+/* under the « seen » and « favourite » buttons of our own cards */
+.pj-ix-frame .pj-preview-origin { top: 2.9rem; }
 /* a video's own time runs continuously */
 .pj-preview-bar { position: absolute; z-index: 2; left: 0; bottom: 0; height: 3px; background: var(--pj-amber); }   /* above the video, which a portrait preview lifts (z-index 1) over its ambient light */
 /* trickplay is picture by picture: steps */
@@ -1541,6 +1594,12 @@ html.layout-desktop:has(.backgroundContainer.withBackdrop):not(.pj-noimage) .ite
   overflow: hidden; border-radius: var(--pj-r-ui); background: var(--pj-raise); box-shadow: inset 0 0 0 1px var(--pj-line);   /* no drop shadow: the scrolling column would cut it */
 }
 .pj-person-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+/* any other item without a picture (a collection, an artist, a photo album): the same card */
+.itemDetailPage .detailImageContainer .cardImageContainer[data-pj-initials] { background: linear-gradient(160deg, #24363a, #121b1d) !important; }
+.itemDetailPage .detailImageContainer .cardImageContainer[data-pj-initials]::after {
+  content: attr(data-pj-initials); position: absolute; inset: 0; display: grid; place-items: center;
+  font: 700 clamp(3rem, 5.4vw, 5rem) var(--pj-serif); color: var(--pj-dim);
+}
 .pj-person-initials { display: grid; place-items: center; width: 100%; height: 100%; font: 700 4rem var(--pj-serif); color: var(--pj-dim); }
 .pj-person-facts { display: flex; flex-direction: column; gap: .7rem; margin: 0; }
 .pj-person-facts dt { font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pj-dim); }
@@ -1584,6 +1643,7 @@ html.layout-desktop:not(.pj-person-bd):has(.itemDetailPage:not(.hide) :is(#itemB
    10. Other lists
    ============================================================ */
 .listItem { border-radius: var(--pj-r-ui); }
+.listItemIcon:not([style*="background"]):not(.listItemIcon-transparent) { background-color: var(--pj-raise-2) !important; color: var(--pj-text-2) !important; }
 @media (hover: hover) { .listItem:not(.listItem-largeImage):hover { background: var(--pj-raise-2) !important; } }
 .listItemImage, .listItemImageContainer { border-radius: var(--pj-r); overflow: hidden; }
 .paperList { background: var(--pj-raise); border: 1px solid var(--pj-line); border-radius: var(--pj-r); }
@@ -1618,6 +1678,9 @@ html.layout-desktop:not(.pj-person-bd):has(.itemDetailPage:not(.hide) :is(#itemB
 /* ============================================================
    12. Dialogs and menus
    ============================================================ */
+/* over a page repainted with the colours of its picture, a window keeps the theme's own; a white scrollbar and white
+   date fields came from the browser's light scheme */
+.dialogContainer, .MuiModal-root { --pj-bg: #0d1415; --pj-veil: 13, 20, 21; color-scheme: dark; }
 .dialog, .actionSheet, .actionSheetContent {
   background: var(--pj-raise) !important; border: 1px solid var(--pj-line);
   border-radius: var(--pj-r) !important; box-shadow: var(--pj-shadow-pop);
@@ -1633,6 +1696,12 @@ html.layout-desktop:not(.pj-person-bd):has(.itemDetailPage:not(.hide) :is(#itemB
 .actionSheetMenuItem[data-id="delete"], .actionSheetMenuItem[data-id="delete"] .actionsheetMenuItemIcon { color: var(--pj-danger) !important; }
 .actionsheetMenuItemIcon.check, .actionSheetMenuItem .check { color: var(--pj-amber) !important; }
 .actionSheetTitle { padding-bottom: .4em; }
+.formDialogHeader:not(.formDialogHeader-clear), .formDialogFooter:not(.formDialogFooter-clear) { background: var(--pj-raise) !important; color: var(--pj-text); }
+.formDialogHeader:not(.formDialogHeader-clear) { border-bottom: 1px solid var(--pj-line); }
+.formDialogFooter:not(.formDialogFooter-clear) { border-top: 1px solid var(--pj-line); }
+.MuiDialog-paper { background: var(--pj-raise) !important; border: 1px solid var(--pj-line); border-radius: var(--pj-r) !important; box-shadow: var(--pj-shadow-pop) !important; }
+/* a short message at the bottom of the screen */
+.toast { background: var(--pj-raise-2) !important; color: var(--pj-text) !important; border: 1px solid var(--pj-line-2); border-radius: var(--pj-r-ui); box-shadow: var(--pj-shadow-pop); }
 .itemSelectionPanel { border-color: var(--pj-amber); }
 .selectionCommandsPanel { background: var(--pj-amber); color: var(--pj-amber-ink); }
 .upNextDialog-countdownText { color: var(--pj-amber); }
@@ -1663,8 +1732,8 @@ html.layout-desktop:not(.pj-person-bd):has(.itemDetailPage:not(.hide) :is(#itemB
    14. Login
    ============================================================ */
 .standalonePage, .loginPage { background: var(--pj-bg) !important; }
-/* one narrow column, every block the same width */
-#loginPage .readOnlyContent, #loginPage .manualLoginForm, #loginPage .visualLoginForm {
+/* one narrow column, every block the same width; the cards of the users take the page's */
+#loginPage .readOnlyContent, #loginPage .manualLoginForm {
   max-width: 26rem !important; margin-left: auto !important; margin-right: auto !important;
 }
 #loginPage .padded-left.padded-right { padding-top: 8vh; }
@@ -1696,6 +1765,11 @@ html.layout-desktop:not(.pj-person-bd):has(.itemDetailPage:not(.hide) :is(#itemB
 .mdl-slider-background-upper, .emby-slider-background-upper { background: rgba(235, 230, 217, .22) !important; }
 .mdl-slider::-webkit-slider-thumb, .emby-slider::-webkit-slider-thumb { background: var(--pj-amber) !important; }
 .mdl-slider::-moz-range-thumb, .emby-slider::-moz-range-thumb { background: var(--pj-amber) !important; }
+/* the bar of the music being played, on every page */
+.appfooter { background: transparent !important; }
+.nowPlayingBar { --pj-veil: 13, 20, 21; background: var(--pj-raise) !important; color: var(--pj-text); border-top: 1px solid var(--pj-line); }
+.nowPlayingBar .nowPlayingBarSecondaryText { color: var(--pj-dim); }
+.sliderMarker.watched { background-color: var(--pj-amber) !important; }
 .sliderBubble { background: var(--pj-raise); border: 1px solid var(--pj-line); }
 
 /* ============================================================
@@ -1861,8 +1935,11 @@ html.pj-ix-art-on { --pj-bg: var(--pj-ix-bg) !important; --pj-veil: var(--pj-ix-
 .pj-ix-wide { --pj-ix-card: 17.5rem; }
 .pj-ix-posters { --pj-ix-card: 12rem; }
 .pj-ix-item { min-width: 0; }
-.pj-ix-frame { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--pj-r); background: var(--pj-raise); }
+.pj-ix-frame { position: relative; isolation: isolate; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--pj-r); background: var(--pj-raise); }
 .pj-ix-posters .pj-ix-frame { aspect-ratio: 2 / 3; }
+/* also a .card and a .cardBox, which jellyfin-web's selection looks for: without its look for them */
+.pj-ix-item.card:not(.show-animation) { cursor: auto; contain: none; }
+.pj-ix-item > .pj-ix-frame { margin: 0; contain: none; }
 .pj-ix-link { position: absolute; inset: 0; display: block; color: inherit; text-decoration: none; }
 .pj-ix-link:focus-visible { outline-offset: -3px !important; }
 .pj-ix-link img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -1886,27 +1963,41 @@ html.pj-ix-art-on { --pj-bg: var(--pj-ix-bg) !important; --pj-veil: var(--pj-ix-
 .pj-ix .pj-ix-act { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: rgba(var(--pj-veil), .82); }
 .pj-ix .pj-ix-act:hover { background: var(--pj-amber); color: var(--pj-amber-ink); }
 .pj-ix-act .material-icons { font-size: 1.35rem; pointer-events: none; }
-.pj-ix-item:focus-within .pj-ix-over { opacity: 1; }
-.pj-ix-item:focus-within .pj-ix-over > * { pointer-events: auto; }
-.pj-ix-item:focus-within .pj-ix-time { opacity: 0; }
+/* seen and favourite: over the badge, in the same corner, lit when they are on */
+.pj-ix-marks { position: absolute; z-index: 7; top: .45rem; right: .45rem; display: flex; gap: .3rem; opacity: 0; pointer-events: none; transition: opacity var(--pj-fast); }
+.pj-ix .pj-ix-mark { width: 2.1rem; height: 2.1rem; }
+.pj-ix-mark .material-icons { font-size: 1.2rem; }
+.pj-ix .pj-ix-mark[aria-pressed="true"] { color: var(--pj-amber); }
+.pj-ix .pj-ix-mark[aria-pressed="true"]:hover { color: var(--pj-amber-ink); }
+.pj-ix-item:focus-within :is(.pj-ix-over, .pj-ix-marks) { opacity: 1; }
+.pj-ix-item:focus-within :is(.pj-ix-over > *, .pj-ix-marks) { pointer-events: auto; }
+.pj-ix-item:focus-within :is(.pj-ix-time, .pj-ix-badge) { opacity: 0; }
+.pj-ix-item.pj-ix-miss:focus-within .pj-ix-badge { opacity: 1; right: auto; left: .45rem; }
 @media (hover: hover) {
-  .pj-ix-item:hover .pj-ix-over { opacity: 1; }
-  .pj-ix-item:hover .pj-ix-over > * { pointer-events: auto; }
-  .pj-ix-item:hover .pj-ix-time { opacity: 0; }
+  .pj-ix-item:hover :is(.pj-ix-over, .pj-ix-marks) { opacity: 1; }
+  .pj-ix-item:hover :is(.pj-ix-over > *, .pj-ix-marks) { pointer-events: auto; }
+  .pj-ix-item:hover :is(.pj-ix-time, .pj-ix-badge) { opacity: 0; }
+  .pj-ix-item.pj-ix-miss:hover .pj-ix-badge { opacity: 1; right: auto; left: .45rem; }
 }
+/* a selection is on (jellyfin-web's): the box to tick takes the whole picture */
+.pj-ix-frame .itemSelectionPanel { z-index: 8; }
+.pj-ix-frame.withMultiSelect :is(.pj-ix-over, .pj-ix-marks) { display: none; }
+.pj-ix-frame.withMultiSelect:has(.chkItemSelect:checked) { box-shadow: 0 0 0 3px var(--pj-amber); }
 /* touch: no hover, so only the item's menu stays, small, in the corner */
 @media (hover: none) {
   .pj-ix-over { opacity: 1; padding: 0; background: none; justify-content: flex-end; left: auto; top: auto; }
-  .pj-ix-over .pj-ix-tags, .pj-ix-act[data-action="resume"] { display: none; }
+  .pj-ix-over .pj-ix-tags, .pj-ix-act[data-action="resume"], .pj-ix-item .pj-ix-marks { display: none; }   /* both marks are in that menu */
   .pj-ix-over > .pj-ix-actions { pointer-events: auto; margin: .25rem; }
   .pj-ix-time { right: auto; left: .45rem; }
-  .pj-ix-item:focus-within .pj-ix-time { opacity: 1; }
+  .pj-ix-item:focus-within :is(.pj-ix-time, .pj-ix-badge), .pj-ix-item.pj-ix-miss:focus-within .pj-ix-badge { opacity: 1; right: .45rem; left: auto; }
+  .pj-ix-item:focus-within .pj-ix-time { right: auto; left: .45rem; }
   .pj-ix-group h2 a { padding: .3rem 0; }
   .pj-ix-name { pointer-events: none; }   /* the picture above is the same link, and large enough for a finger */
 }
 .pj-ix-name { display: block; margin-top: .45rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pj-text); text-decoration: none; font-weight: 600; font-size: .92rem; }
 .pj-ix-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pj-dim); font-size: .82rem; }
-.pj-ix-list .pj-ix-empty { padding: 4rem 1rem; text-align: center; color: var(--pj-dim); }
+.pj-ix .pj-ix-empty { padding: 4rem var(--pj-gutter); text-align: center; color: var(--pj-dim); }
+.pj-ix-list > .pj-ix-empty { padding-left: 1rem; padding-right: 1rem; }
 .pj-ix-more { height: 1px; }
 .pj-ix-face-img { flex: none; display: inline-block; border-radius: 50%; object-fit: cover; object-position: center top; background: var(--pj-raise-2); }
 .pj-ix-initials { display: inline-grid; place-items: center; font-family: system-ui, sans-serif; font-weight: 700; color: var(--pj-text-2); text-shadow: none; }
@@ -1989,7 +2080,7 @@ html.pj-ix-locked, html.pj-ix-locked body { overflow: hidden !important; }
 .pj-ix-entryrow span { min-width: 0; overflow-wrap: anywhere; }
 .pj-ix-panelbox .pj-ix-first { outline: 1px dashed var(--pj-amber); }
 /* years and playback */
-.pj-ix-pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 3.5rem; }
+.pj-ix-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 3rem; }
 .pj-ix-years { display: flex; align-items: flex-end; gap: .35rem; height: 14rem; overflow-x: auto; scrollbar-width: thin; }
 .pj-ix-panelbox .pj-ix-year { display: flex; flex: 1 0 2.4rem; flex-direction: column; justify-content: flex-end; align-items: center; gap: .25rem; max-width: 3.5rem; height: 100%; color: var(--pj-dim); font-size: .74rem; }
 .pj-ix-year i { display: block; width: 100%; min-height: 3px; border-radius: 3px 3px 0 0; background: var(--pj-line-2); }
@@ -1999,7 +2090,15 @@ html.pj-ix-locked, html.pj-ix-locked body { overflow: hidden !important; }
 .pj-ix-states { display: flex; flex-wrap: wrap; gap: .7rem; }
 .pj-ix-panelbox .pj-ix-state { display: flex; flex-direction: column; min-width: 8.5rem; padding: .7rem 1rem; border-radius: var(--pj-r-ui); box-shadow: inset 0 0 0 1px var(--pj-line-2); }
 .pj-ix-state b { font: 700 1.15rem var(--pj-serif); }
+.pj-ix-state .material-icons { margin-right: .35rem; font-size: 1.05rem; vertical-align: -.12em; color: var(--pj-amber); }
+.pj-ix-state.pj-ix-chosen :is(.material-icons, small) { color: inherit; }
 .pj-ix-state small { color: var(--pj-dim); }
+/* in the overview, two short lines beside the years: playback, then status and rating side by side */
+.pj-ix-stack { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 1.1rem 2rem; }
+.pj-ix-stack > :first-child { grid-column: 1 / -1; }
+.pj-ix-stack .pj-ix-states { gap: .4rem; }
+.pj-ix-panelbox .pj-ix-stack .pj-ix-state { flex-direction: row; align-items: baseline; gap: .4rem; min-width: 0; padding: .35rem .65rem; }
+.pj-ix-stack .pj-ix-state b { font-size: 1.02rem; }
 .pj-ix-panelbox .pj-ix-state.pj-ix-chosen { background: var(--pj-amber); color: var(--pj-amber-ink); box-shadow: none; }
 /* the overview fits a 900px high screen */
 .pj-ix-overview .pj-ix-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -2007,7 +2106,6 @@ html.pj-ix-locked, html.pj-ix-locked body { overflow: hidden !important; }
 .pj-ix-panelbox .pj-ix-overview .pj-ix-small .pj-ix-tile { height: 3.9rem; padding: .4rem .6rem; }
 .pj-ix-overview .pj-ix-facechoice .pj-ix-face-img { width: 3.8rem; height: 3.8rem; }
 .pj-ix-overview .pj-ix-years { height: 5.5rem; }
-.pj-ix-panelbox .pj-ix-overview .pj-ix-state { padding: .5rem .9rem; }
 .pj-ix-overview > .pj-ix-sec:last-child, .pj-ix-pair .pj-ix-sec { margin-bottom: 0; }
 
 /* --- a library's own screen (series, episodes, films) --- */
@@ -2089,6 +2187,8 @@ html.pj-ix-wait .page:not(.pj-ix-on) > :not(.pj-ix) { opacity: 0 !important; poi
   .pj-ix-panel { height: 100%; height: 100dvh; }
   .pj-ix-tiles, .pj-ix-overview .pj-ix-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pj-ix-columns { columns: 9.5rem; column-gap: 1rem; }
+  .pj-ix-stack { grid-template-columns: minmax(0, 1fr); }
+  .pj-ix-panelbox .pj-ix-stack .pj-ix-state { padding: .6rem .85rem; }
   .pj-ix-faces { grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); }
   .pj-ix-pfoot { flex-direction: column; align-items: stretch; gap: .6rem; }
 }
@@ -2324,6 +2424,8 @@ html.pj-dc-shown .backdropContainer { display: none !important; }
 
 /* --- home --- */
 .pj-dc-hero { position: relative; isolation: isolate; display: flex; align-items: flex-end; min-height: clamp(24rem, 62vh, 44rem); padding: 3rem var(--pj-gutter) 2rem; box-sizing: border-box; }
+.pj-dc-hero.pj-dc-nopic { min-height: 0; }
+.pj-dc-nopic > .pj-dc-heropic { display: none; }
 .pj-dc-heropic { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .pj-dc-heropic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
 .pj-dc-heropic::after {
@@ -2473,6 +2575,7 @@ html.pj-dc-shown .backdropContainer { display: none !important; }
 .pj-ix .pj-dc-foot { max-width: 75ch; margin-top: 2.6rem; font-size: .88rem; line-height: 1.6; }
 @media (max-width: 600px) {
   .pj-dc-hero { min-height: 70vw; padding-top: 38vw; padding-bottom: 1rem; }
+  .pj-dc-hero.pj-dc-nopic { padding-top: 1.5rem; }
   .pj-dc-heropic { bottom: auto; aspect-ratio: 16 / 11; }
   .pj-dc-heropic::after { background: linear-gradient(0deg, var(--pj-bg), transparent 75%); }
   .pj-dc-types { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--pj-gutter)); padding: 1.1rem var(--pj-gutter) 3px; scrollbar-width: none; }

@@ -1,14 +1,15 @@
 /*
- * Projection theme - photo libraries: jellyfin-web 12's "home videos and photos" library (its « Dossiers » view) and its
- * albums, rebuilt.
+ * Projection theme - photo libraries: jellyfin-web 12's "home videos and photos" library (its views « Dossiers »,
+ * « Photos », « Albums photo » and « Vidéos ») and its albums, rebuilt.
  *
  * Served by the Custom Metadata plugin (CustomMetadata/Theme/projection-photos.js) and added to jellyfin-web's page with
  * projection.js when the plugin's "Améliorations du thème Projection" setting is on. It only acts when the theme's
  * stylesheet is the one that styles it (--pj-photos), only reads (the favourite button apart), and leaves the stock page
- * as it is for anything it does not handle (the library's other views, other libraries, the TV layout).
+ * as it is for anything it does not handle (other libraries, the TV layout).
  *
  * The screens:
- * - the library: a wall of albums, one level at a time, with a search and the tags and genres one click away;
+ * - the library: a wall of albums, one level at a time, with a search and the tags and genres one click away; its other
+ *   views show every photo, album or video it holds, at any depth, with the same tools;
  * - an album: its picture at the head, whole whatever its shape (the ambient light of its colours beside it), its
  *   sheet, its sub-albums, then its photos and videos at their own ratios;
  * - a viewer: the photo or the video, and beside it what is known about it;
@@ -22,10 +23,12 @@
     window.__projectionPhotos = '1';
 
     var warn = function (where, error) { try { console.warn('[projection photos] ' + where, error); } catch (e) { /* no console */ } };
-    var PAGE = 120, SLIDE_MS = 5000, SHORT_RIBBON = 18, SHORT_PEOPLE = 10;
+    var PAGE = 120, ALBUMS = 600, SLIDE_MS = 5000, SHORT_RIBBON = 18, SHORT_PEOPLE = 10;
     var ALBUM_TYPES = 'PhotoAlbum,Folder', MEDIA_TYPES = 'Photo,Video';
     // the library's other views, as jellyfin-web's own view menu lists them (their `tab=` number)
     var VIEWS = [['Albums', 0], ['Toutes les photos', 1], ['Albums photo', 2], ['Vidéos', 3]];
+    // the views that show what the library holds at any depth, whatever the album
+    var FLAT = { 1: { type: 'Photo', one: 'photo', many: 'photos' }, 2: { type: 'PhotoAlbum', one: 'album', many: 'albums' }, 3: { type: 'Video', one: 'vidéo', many: 'vidéos' } };
     var SORTS = [['name', 'Par nom'], ['date', 'Plus récents'], ['added', 'Ajoutés récemment']];
     var ORDER = {
         name: { SortBy: 'SortName', SortOrder: 'Ascending' },
@@ -161,22 +164,40 @@
         var seen = new Set();
         return (members || []).filter(function (m) { var k = String(m.Name).toLowerCase(); if (seen.has(k)) { return false; } seen.add(k); return true; });
     }
-    // items by their ids, a hundred at a time (an address cannot hold more)
-    function byIds(ids) {
-        var out = [], next = function (from) {
-            if (from >= Math.min(ids.length, 600)) { return Promise.resolve(out); }
-            return list({ Ids: ids.slice(from, from + 100).join(',') }).then(function (r) { out = out.concat(r.Items); return next(from + 100); });
+    // what a person is linked to (`found`: the ids, albums first, and how many albums and videos are among them), a page at a
+    // time as one scrolls: the two sections and the mark of their end, and the promise of the first page
+    function linked(s, found, albumsTitle, mediaTitleEnd) {
+        var ids = found.Ids, media = ids.length - found.Albums;
+        var shelf = h('div', { 'class': 'pj-ph-albums' }), wall = h('div', { 'class': 'pj-ph-wall' });
+        var albums = section(albumsTitle, shelf), photos = section(mediaTitle(media, found.Videos) + mediaTitleEnd, wall);
+        albums.hidden = photos.hidden = true;
+        s.total = media;
+        var page = function (from) {
+            // a hundred ids: an address cannot hold more
+            var wanted = ids.slice(from, from + 100), next = from + wanted.length, last = next >= ids.length;
+            return (wanted.length ? list({ Ids: wanted.join(',') }) : Promise.resolve({ Items: [] })).then(function (r) {
+                // Jellyfin no longer knows any of them: the next ones
+                if (!r.Items.length && !last) { return page(next); }
+                var at = new Map(wanted.map(function (id, k) { return [id, k]; }));
+                return { items: r.Items.sort(function (a, b) { return at.get(a.Id) - at.get(b.Id); }), next: next, last: last };
+            });
         };
-        return next(0);
+        var paged = pages(s, page, function (it) {
+            if (isAlbum(it)) { albums.hidden = false; shelf.appendChild(albumCard(it)); return; }
+            photos.hidden = false;
+            s.media.push(it);
+            wall.appendChild(mediaTile(s, it));
+        });
+        return { parts: [albums, photos, paged.end], first: paged.first, none: function () { return albums.hidden && photos.hidden; } };
     }
 
     // ---------- which pages are ours ----------
-    // the « Dossiers » view of a library (the default one, or tab=0), or the list of a folder
+    // a view of a library (« Dossiers » by default), or the list of a folder
     function route() {
         var q = params();
         if (/^#\/homevideos(\.html)?\?/.test(location.hash)) {
-            var tab = q.get('tab');
-            return q.get('topParentId') && (tab === null || tab === '0') ? { kind: 'library', id: q.get('topParentId'), tag: q.get('pjtag'), person: q.get('pjperson') } : null;
+            var view = Number(q.get('tab') || 0);
+            return q.get('topParentId') && (view === 0 || FLAT[view]) ? { kind: 'library', view: view, id: q.get('topParentId'), tag: q.get('pjtag'), person: q.get('pjperson') } : null;
         }
         if (/^#\/list(\.html)?\?/.test(location.hash) && q.get('parentId')) {
             var other = ['genreId', 'studioId', 'personId', 'type', 'IsFavorite', 'musicGenreId'].some(function (k) { return q.get(k); });
@@ -191,7 +212,7 @@
     function build(host, r, again) {
         if (host.__pjPh) { drop(host.__pjPh); }
         var root = h('div', { 'class': 'pj-ph pj-ph-' + r.kind });
-        var s = { host: host, route: r, hash: location.hash, root: root, run: 0, sort: 'name', photos: [], total: 0, tag: r.tag || null, genre: null, person: r.person || null, people: [], search: '' };
+        var s = { host: host, route: r, hash: location.hash, root: root, run: 0, sort: r.view === 1 || r.view === 3 ? 'date' : 'name', photos: [], total: 0, tag: r.tag || null, genre: null, person: r.person || null, people: [], search: '' };
         host.__pjPh = s;
         // hidden until the screen is known to be a photo one: another folder's list stays jellyfin-web's, without a flash
         root.hidden = true;
@@ -238,11 +259,41 @@
         };
         return first('Photo').then(function (found) { return found || first('Video'); });
     }
+    // a picture the server could not send (it makes each size when asked, and may give up on a heavy file): asked for once
+    // more, then an icon in its place, not the browser's broken frame
+    function picture(src, spare) {
+        var img = h('img', { alt: '', loading: 'lazy', fetchpriority: 'low', src: src }), again = true;
+        img.addEventListener('error', function () {
+            if (!again) { img.replaceWith(icon(spare)); return; }
+            again = false;
+            setTimeout(function () { img.src = src; }, 2000);
+        });
+        return img;
+    }
+    // done once an element comes near the screen
+    var near = !window.IntersectionObserver ? null : new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+            if (e.isIntersecting) { near.unobserve(e.target); e.target.__pjPhNear(); }
+        });
+    }, { rootMargin: '600px 0px' });
+    function whenNear(element, act) {
+        if (!near) { act(); return; }
+        element.__pjPhNear = act;
+        near.observe(element);
+    }
+    // the pictures found for the albums without a cover of their own: a wall shown again has them at once
+    var covers = new Map();
     function albumCard(it) {
-        var tag = it.ImageTags && it.ImageTags.Primary;
-        var frame = h('span', { 'class': 'pj-ph-frame' }, tag ? h('img', { alt: '', loading: 'lazy', fetchpriority: 'low', src: image(it.Id, 'Primary', tag, CARD) }) : icon('photo_library'));
-        if (!tag) {
-            firstPhoto(it.Id).then(function (c) { if (c) { frame.replaceChildren(h('img', { alt: '', loading: 'lazy', fetchpriority: 'low', src: image(c.id, c.type, c.tag, CARD) })); } }, function (e) { warn('cover', e); });
+        var tag = it.ImageTags && it.ImageTags.Primary, mine = key(it.Id);
+        var frame = h('span', { 'class': 'pj-ph-frame' }, tag ? picture(image(it.Id, 'Primary', tag, CARD), 'photo_library') : icon('photo_library'));
+        var show = function (c) {
+            var img = picture(image(c.id, c.type, c.tag, CARD), 'photo_library');
+            img.addEventListener('error', function () { covers.delete(mine); });   // gone since: looked for again next time
+            frame.replaceChildren(img);
+        };
+        if (!tag && covers.has(mine)) { show(covers.get(mine)); }
+        else if (!tag) {
+            whenNear(frame, function () { firstPhoto(it.Id).then(function (c) { if (c) { covers.set(mine, c); show(c); } }, function (e) { warn('cover', e); }); });
         }
         var meta = [it.ChildCount != null ? count(it.ChildCount, 'élément', 'éléments') : '', it.ProductionYear ? String(it.ProductionYear) : ''].filter(Boolean).join(' · ');
         return h('a', { 'class': 'pj-ph-card', href: albumHref(it.Id) }, [h('span', { 'class': 'pj-ph-stack' }, frame), h('strong', { text: it.Name }), h('span', { 'class': 'pj-ph-meta', text: meta })]);
@@ -251,7 +302,7 @@
     function thumbnail(it) { return image(it.Id, 'Primary', it.ImageTags && it.ImageTags.Primary, TILE[0], TILE[1]); }
     function mediaTile(s, it) {
         var tag = it.ImageTags && it.ImageTags.Primary, ratio = ratioOf(it), video = it.Type === 'Video';
-        var inside = [tag ? h('img', { alt: '', loading: 'lazy', fetchpriority: 'low', src: thumbnail(it) }) : icon(video ? 'movie' : 'photo'),
+        var inside = [tag ? picture(thumbnail(it), video ? 'movie' : 'photo') : icon(video ? 'movie' : 'photo'),
             h('span', { 'class': 'pj-ph-cap', text: it.Name })];
         if (video) { inside.push(icon('play_arrow'), h('span', { 'class': 'pj-ph-length', text: length(it.RunTimeTicks) })); }
         var tile = button('pj-ph-tile' + (video ? ' pj-ph-video' : ''), { 'aria-label': (video ? 'Vidéo : ' : '') + it.Name }, inside);
@@ -262,33 +313,53 @@
     }
     function section(title, content) { return h('section', { 'class': 'pj-ph-section' }, [title ? h('h2', { text: title }) : null, content]); }
 
-    // the photos and videos of a screen, a page at a time as one scrolls
-    function mediaWall(s, query) {
-        var wall = h('div', { 'class': 'pj-ph-wall' }), sentinel = h('div', { 'class': 'pj-ph-sentinel', 'aria-hidden': 'true' });
-        var box = h('div', {}, [wall, sentinel]), busy = false, run = ++s.run;
-        s.media = []; s.total = 0; s.query = query;
+    // a list that comes a page at a time as one scrolls. `page(from)` gives its elements from a place (`items`), the place
+    // after them (`next`), whether nothing follows (`last`) and, when only the answer tells it, how many there are (`total`);
+    // `place` shows one of them. Gives the mark to put after the list and the promise of the first page: its failure is
+    // the caller's to say, what could not be read is not an empty list
+    function pages(s, page, place) {
+        var end = h('div', { 'class': 'pj-ph-sentinel', 'aria-hidden': 'true' }), running = null, run = ++s.run;
+        s.media = []; s.loaded = 0; s.all = false;
         s.more = function () {
-            if (busy || run !== s.run || (s.total && s.loaded >= s.total)) { return Promise.resolve(); }
-            busy = true;
-            return list(Object.assign({ StartIndex: s.loaded, Limit: PAGE }, query)).then(function (answer) {
-                busy = false;
+            if (running || s.all || run !== s.run) { return running || Promise.resolve(); }
+            running = page(s.loaded).then(function (answer) {
+                running = null;
                 if (run !== s.run) { return; }
-                s.total = answer.TotalRecordCount;
-                s.loaded += answer.Items.length;
-                answer.Items.forEach(function (it) {
-                    s.media.push(it);
-                    wall.appendChild(mediaTile(s, it));
-                });
-                if (!answer.Items.length) { s.total = s.loaded; }
-            }, function (error) { busy = false; warn('photos', error); });
+                s.loaded = answer.next; s.all = answer.last;
+                if (answer.total != null) { s.total = answer.total; }
+                answer.items.forEach(place);
+                // a page of small cards may leave the end in view: said again
+                watched();
+            }, function (error) {
+                running = null;
+                // asked again a little later, if its end is still looked at
+                setTimeout(function () { if (run === s.run) { watched(); } }, 5000);
+                throw error;
+            });
+            return running;
         };
-        s.loaded = 0;
+        var watched = function () { if (s.watch) { s.watch.unobserve(end); s.watch.observe(end); } };
         if (s.watch) { s.watch.disconnect(); }
         if (window.IntersectionObserver) {
-            s.watch = new IntersectionObserver(function (e) { if (e[e.length - 1].isIntersecting) { s.more(); } }, { rootMargin: '0px 0px 900px' });
-            s.watch.observe(sentinel);
+            s.watch = new IntersectionObserver(function (e) { if (e[e.length - 1].isIntersecting) { s.more().catch(function (x) { warn('photos', x); }); } }, { rootMargin: '0px 0px 900px' });
+            s.watch.observe(end);
         }
-        return { box: box, first: s.more() };
+        return { end: end, first: s.more() };
+    }
+    // the photos and videos a query finds (`albums`: the albums)
+    function mediaWall(s, query, albums) {
+        var wall = h('div', { 'class': albums ? 'pj-ph-albums' : 'pj-ph-wall' });
+        s.total = 0;
+        var paged = pages(s, function (from) {
+            return list(Object.assign({ StartIndex: from, Limit: PAGE }, query)).then(function (r) {
+                var next = from + r.Items.length, none = !r.Items.length;   // nothing there: the end, whatever was announced
+                return { items: r.Items, next: next, total: none ? from : r.TotalRecordCount, last: none || next >= r.TotalRecordCount };
+            });
+        }, function (it) {
+            if (!albums) { s.media.push(it); }
+            wall.appendChild(albums ? albumCard(it) : mediaTile(s, it));
+        });
+        return { box: h('div', {}, [wall, paged.end]), first: paged.first };
     }
 
     // ---------- the library: a wall of albums ----------
@@ -298,7 +369,7 @@
         var filtersAsked = get('Items/Filters', { ParentId: id, IncludeItemTypes: ALBUM_TYPES + ',Photo' }).catch(function () { return {}; });
         var peopleAsked = cast('People', { parentId: id }).catch(function (e) { warn('people', e); return []; });
         // the library's own level is asked for while it is checked
-        var early = s.tag || s.person ? null : request(s, { ParentId: id, Recursive: false });
+        var early = s.tag || s.person || s.route.view ? null : request(s, { ParentId: id, Recursive: false });
         return Promise.all([
             get('Items/' + id),
             anyPhoto(id)
@@ -312,16 +383,17 @@
             reveal(s);
             s.terms = [];
             s.countLine = h('span', { 'class': 'pj-ph-meta' });
-            var search = h('input', { 'class': 'pj-ph-search', type: 'search', placeholder: 'Chercher un album, une photo…', 'aria-label': 'Chercher un album ou une photo' });
+            var search = h('input', { 'class': 'pj-ph-search', type: 'search', placeholder: s.route.view ? 'Chercher dans cette vue…' : 'Chercher un album, une photo…', 'aria-label': s.route.view ? 'Chercher dans cette vue' : 'Chercher un album ou une photo' });
             var timer = null;
-            search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { if (alive(s) && s.search !== search.value.trim()) { s.search = search.value.trim(); results(s); } }, 300); });
+            search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { if (alive(s) && s.search !== search.value.trim()) { s.search = search.value.trim(); renew(s); } }, 300); });
             var sort = h('select', { 'class': 'pj-ph-sort', 'aria-label': 'Trier' }, SORTS.map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
-            sort.addEventListener('change', function () { s.sort = sort.value; results(s); });
+            sort.value = s.sort;
+            sort.addEventListener('change', function () { s.sort = sort.value; renew(s); });
             s.ribbonBox = h('div', { 'class': 'pj-ph-ribbon', role: 'group', 'aria-label': 'Étiquettes et genres' });
             s.peopleBox = h('div', { 'class': 'pj-ph-ribbon pj-ph-peoplebar', role: 'group', 'aria-label': 'Personnes' });
-            s.resultsBox = h('div', { 'class': 'pj-ph-results', 'aria-live': 'polite' });
+            s.resultsBox = h('div', { 'class': 'pj-ph-results', 'aria-live': 'polite', tabindex: '-1' });
             var views = h('nav', { 'class': 'pj-ph-views', 'aria-label': 'Vues de la médiathèque' }, VIEWS.map(function (view) {
-                return view[1] === 0 ? h('span', { 'aria-current': 'page', text: view[0] }) : h('a', { href: href('homevideos?topParentId', id) + '&tab=' + view[1], text: view[0] });
+                return view[1] === s.route.view ? h('span', { 'aria-current': 'page', text: view[0] }) : h('a', { href: href('homevideos?topParentId', id) + '&tab=' + view[1], text: view[0] });
             }));
             s.root.replaceChildren(h('header', { 'class': 'pj-ph-libhead' }, [h('div', {}, [views, h('h1', { text: item.Name }), s.countLine]), search, sort]), s.ribbonBox, s.peopleBox, s.resultsBox);
             ribbon(s);
@@ -332,13 +404,27 @@
                 ribbon(s);
             });
             peopleAsked.then(function (people) { if (alive(s)) { s.people = people || []; peopleRibbon(s); } });
-            return results(s, early);
+            return renew(s, early);
+        });
+    }
+    // the results for what is searched, sorted or chosen; a failure is said in their place
+    function renew(s, early) {
+        var asked = results(s, early), turn = s.turn;
+        return asked.catch(function (error) {
+            warn('results', error);
+            if (!alive(s) || turn !== s.turn) { return; }
+            s.turn++; s.run++;   // nothing of these results that is still on its way joins the screen
+            var again = button('pj-ph-btn', {}, [icon('refresh'), 'Réessayer']);
+            // the button goes with its message: the focus stays on the results
+            again.addEventListener('click', function () { s.resultsBox.focus({ preventScroll: true }); renew(s); });
+            s.countLine.textContent = '';
+            s.resultsBox.replaceChildren(h('div', { 'class': 'pj-ph-note' }, [h('p', { text: 'Cette liste n’a pas pu être lue.' }), again]));
         });
     }
     function ribbon(s) {
         var open = !!s.allTerms, chip = function (label, on, apply) {
             var b = button('pj-ph-chip' + (on ? ' pj-ph-on-chip' : ''), { 'aria-pressed': on ? 'true' : 'false', text: label });
-            b.addEventListener('click', function () { apply(); ribbon(s); peopleRibbon(s); results(s); });
+            b.addEventListener('click', function () { apply(); ribbon(s); peopleRibbon(s); renew(s); });
             return b;
         };
         var shown = open ? s.terms : s.terms.slice(0, SHORT_RIBBON);
@@ -365,7 +451,7 @@
         var chips = shown.map(function (p) {
             var on = p.Name === s.person;
             var b = personChip(p, { 'aria-pressed': on ? 'true' : 'false' }, h('span', { 'class': 'pj-ph-count', text: nf(p.Count) }));
-            b.addEventListener('click', function () { s.person = on ? null : p.Name; if (s.person) { s.tag = null; s.genre = null; } ribbon(s); peopleRibbon(s); results(s); });
+            b.addEventListener('click', function () { s.person = on ? null : p.Name; if (s.person) { s.tag = null; s.genre = null; } ribbon(s); peopleRibbon(s); renew(s); });
             return b;
         });
         if (s.people.length > SHORT_PEOPLE) {
@@ -377,26 +463,42 @@
     }
     // everything one person is linked to in this library
     function personResults(s, turn) {
-        return cast('Items', { person: s.person, parentId: s.route.id }).then(byIds).then(function (items) {
-            if (!alive(s) || turn !== s.turn) { return; }
-            var albums = items.filter(isAlbum), media = items.filter(function (it) { return !isAlbum(it); });
-            var videos = media.filter(function (it) { return it.Type === 'Video'; }).length;
-            s.run++; s.media = media; s.total = media.length; s.loaded = media.length; s.more = function () { return Promise.resolve(); };
-            s.countLine.textContent = [albums.length ? count(albums.length, 'album', 'albums') : ''].concat(mediaCounts(media.length, videos)).filter(Boolean).join(' · ') || 'Aucun résultat';
-            var parts = [];
-            if (albums.length) { parts.push(section('Albums avec ' + s.person, h('div', { 'class': 'pj-ph-albums' }, albums.map(albumCard)))); }
-            if (media.length) { parts.push(section(mediaTitle(media.length, videos) + ' avec ' + s.person, h('div', { 'class': 'pj-ph-wall' }, media.map(function (it) { return mediaTile(s, it); })))); }
-            if (!parts.length) { parts.push(h('p', { 'class': 'pj-ph-note', text: 'Aucun album, photo ni vidéo avec ' + s.person + ' dans cette médiathèque.' })); }
-            s.resultsBox.replaceChildren.apply(s.resultsBox, parts);
+        var person = s.person;
+        return cast('Items', { person: person, parentId: s.route.id }).then(function (found) {
+            if (!alive(s) || turn !== s.turn) { return null; }
+            var paged = linked(s, found, 'Albums avec ' + person, ' avec ' + person);
+            return paged.first.then(function () {
+                if (!alive(s) || turn !== s.turn) { return; }
+                s.countLine.textContent = paged.none() ? 'Aucun résultat' : [found.Albums ? count(found.Albums, 'album', 'albums') : ''].concat(mediaCounts(s.total, found.Videos)).filter(Boolean).join(' · ');
+                s.resultsBox.replaceChildren.apply(s.resultsBox, paged.none() ? [h('p', { 'class': 'pj-ph-note', text: 'Aucun album, photo ni vidéo avec ' + person + ' dans cette médiathèque.' })] : paged.parts);
+            });
         });
     }
-    // the library's own level, or, once something is searched or chosen, everything that matches, at any depth
-    // the albums of a result and its number of videos
+    // every photo, album or video of the library, at any depth; what is searched or chosen narrows them
+    function flat(s, turn, query) {
+        var kind = FLAT[s.route.view], filtered = query.Recursive;
+        var wall = mediaWall(s, Object.assign({ IncludeItemTypes: kind.type }, query, { Recursive: true }, ORDER[s.sort]), s.route.view === 2);
+        return wall.first.then(function () {
+            if (!alive(s) || turn !== s.turn) { return; }
+            s.countLine.textContent = s.total ? count(s.total, kind.one, kind.many) : 'Aucun résultat';
+            s.resultsBox.replaceChildren(!s.total ? h('p', { 'class': 'pj-ph-note', text: filtered ? 'Rien ne correspond. Essayez un autre mot, ou « Tout ».' : 'Aucun élément de ce type dans cette médiathèque.' })
+                : section(null, wall.box));
+        });
+    }
+    // the albums of a result (the first ones: see `shelve`) and its number of videos
+    function albumsOf(s, query, from) { return list(Object.assign({ IncludeItemTypes: ALBUM_TYPES, StartIndex: from, Limit: ALBUMS }, query, ORDER[s.sort])); }
     function request(s, query) {
-        var albums = list(Object.assign({ IncludeItemTypes: ALBUM_TYPES, Limit: 600 }, query, ORDER[s.sort]));
+        var albums = albumsOf(s, query, 0);
         albums.catch(function () { /* handled by whoever shows them */ });
         return { albums: albums, videos: howMany(query).catch(function (e) { warn('videos', e); return 0; }) };
     }
+    // the albums stand before the photos, which are what comes as one scrolls: the next ones join them as they arrive
+    function shelve(s, turn, query, shelf, answer) {
+        answer.Items.forEach(function (it) { shelf.appendChild(albumCard(it)); });
+        if (!answer.Items.length || shelf.children.length >= answer.TotalRecordCount) { return; }
+        albumsOf(s, query, shelf.children.length).then(function (next) { if (alive(s) && turn === s.turn) { shelve(s, turn, query, shelf, next); } }, function (e) { warn('albums', e); });
+    }
+    // the library's own level, or, once something is searched or chosen, everything that matches, at any depth
     // `early`: the library's own level, already asked for
     function results(s, early) {
         var id = s.route.id, filtered = !!(s.search || s.tag || s.genre);
@@ -407,12 +509,15 @@
         var turn = s.turn = (s.turn || 0) + 1;
         // a person is a filter of its own: a search or a tag chosen afterwards leaves it
         if (s.person && !s.search && !s.tag && !s.genre) { return personResults(s, turn); }
+        if (s.route.view) { return flat(s, turn, query); }
         var asked = early || request(s, query);
         // the first photos are asked for beside the albums, which show as soon as they arrive
         var media = mediaWall(s, Object.assign({ IncludeItemTypes: MEDIA_TYPES }, query, ORDER[s.sort]));
+        media.first.catch(function () { /* said below, unless the albums failed first */ });
         return asked.albums.then(function (albums) {
             if (!alive(s) || turn !== s.turn) { return null; }
-            var shelf = albums.Items.length ? section(filtered ? 'Albums' : null, h('div', { 'class': 'pj-ph-albums' }, albums.Items.map(albumCard))) : null;
+            var cards = h('div', { 'class': 'pj-ph-albums' }), shelf = albums.Items.length ? section(filtered ? 'Albums' : null, cards) : null;
+            shelve(s, turn, query, cards, albums);
             var line = albums.TotalRecordCount ? count(albums.TotalRecordCount, 'album', 'albums') : '';
             if (shelf) { s.countLine.textContent = line; s.resultsBox.replaceChildren(shelf, media.box); }
             return Promise.all([asked.videos, media.first]).then(function (counted) {
@@ -647,8 +752,8 @@
         if (!v) { return; }
         var media = mediaOf(v), wanted = v.index + by;
         // past the last file read: read the next page first
-        if (wanted >= media.length && !v.own && v.s.loaded < v.s.total) {
-            v.s.more().then(function () { if (viewer === v && v.s.media.length > wanted) { v.index = wanted; show(); } });
+        if (wanted >= media.length && !v.own && !v.s.all) {
+            v.s.more().then(function () { if (viewer === v && v.s.media.length > wanted) { v.index = wanted; show(); } }, function (e) { warn('photos', e); });
             return;
         }
         v.index = (wanted + media.length) % media.length;
@@ -779,19 +884,16 @@
         page.__pjPhPerson = id;
         page.querySelectorAll('.pj-ph-appears').forEach(function (n) { n.remove(); });
         get('Items/' + id).then(function (person) {
-            if (person.Type !== 'Person' || page.__pjPhPerson !== id) { return null; }
-            return cast('Items', { person: person.Name }).then(byIds).then(function (items) {
-                if (page.__pjPhPerson !== id || !items.length) { return; }
-                var albums = items.filter(isAlbum), media = items.filter(function (it) { return !isAlbum(it); });
-                var s = { media: media, total: media.length, loaded: media.length, more: function () { return Promise.resolve(); } };
-                var box = h('div', { 'class': 'pj-ph pj-ph-appears' });
-                if (albums.length) { box.appendChild(section('Albums photo', h('div', { 'class': 'pj-ph-albums' }, albums.map(albumCard)))); }
-                if (media.length) {
-                    var videos = media.filter(function (it) { return it.Type === 'Video'; }).length;
-                    box.appendChild(section(mediaTitle(media.length, videos) + ' d\u2019albums', h('div', { 'class': 'pj-ph-wall' }, media.map(function (it) { return mediaTile(s, it); }))));
-                }
-                var holder = page.querySelector('.detailPageContent') || page.querySelector('.detailPagePrimaryContent') || page;
-                holder.appendChild(box);
+            var here = function () { return page.__pjPhPerson === id; };
+            if (person.Type !== 'Person' || !here()) { return null; }
+            return cast('Items', { person: person.Name }).then(function (found) {
+                if (!here() || !found.Ids.length) { return null; }
+                // the next pages come while this one is on screen: its mark is not seen from another page
+                var paged = linked({ run: 0 }, found, 'Albums photo', ' d\u2019albums');
+                return paged.first.then(function () {
+                    if (!here() || paged.none()) { return; }
+                    (page.querySelector('.detailPageContent') || page.querySelector('.detailPagePrimaryContent') || page).appendChild(h('div', { 'class': 'pj-ph pj-ph-appears' }, paged.parts));
+                });
             });
         }).catch(function (e) { warn('person', e); });
     }
