@@ -449,7 +449,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             current.IndexNumber = number;
             current.IndexNumberEnd = null;
             current.ParentIndexNumber = seasonNumber;
-            await current.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken);
+            await current.SaveTextsAsync(cancellationToken);
         }
 
         private async Task<SyncStats> SyncVirtualEpisodesAsync(
@@ -998,7 +998,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             if (changed)
             {
-                await episode.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken);
+                await episode.SaveTextsAsync(cancellationToken);
             }
         }
 
@@ -1097,7 +1097,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             if (episode.RemoteTrailers.Any(PreviewMapper.IsLegacyRemoteTrailer))
             {
                 episode.RemoteTrailers = episode.RemoteTrailers.Where(t => !PreviewMapper.IsLegacyRemoteTrailer(t)).ToArray();
-                await episode.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken);
+                await episode.SaveTextsAsync(cancellationToken);
             }
 
             var url = PreviewMapper.ResolveUrl(item.PreviewUrl, source.BaseUrl);
@@ -1187,7 +1187,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             foreach (var episode in episodes)
             {
                 episode.RemoteTrailers = episode.RemoteTrailers.Where(t => !PreviewMapper.IsLegacyRemoteTrailer(t)).ToArray();
-                await episode.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken);
+                await episode.SaveTextsAsync(cancellationToken);
             }
 
             if (episodes.Count > 0)

@@ -209,6 +209,18 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// <summary>Gives the element the studios it should carry. Returns whether it changed; one locked in Jellyfin is left alone</summary>
         private async Task<bool> SettleAsync(BaseItem item, bool fill)
         {
+            if (!Settle(item, fill))
+            {
+                return false;
+            }
+
+            await item.SaveTextsAsync(CancellationToken.None);
+            return true;
+        }
+
+        /// <summary>The same without saving it</summary>
+        private bool Settle(BaseItem item, bool fill)
+        {
             if (item.IsLocked || (item.LockedFields?.Contains(MetadataField.Studios) ?? false))
             {
                 return false;
@@ -222,7 +234,6 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
 
             item.Studios = wanted;
-            await item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None);
             return true;
         }
 
@@ -233,7 +244,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         private static string[] Split(string studios) => (studios ?? string.Empty).Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        private List<(Guid Id, string Kind, string Prefix, string Studios, bool Locked)> ReadLibrary()
+        private List<(Guid Id, string Kind, string Prefix, string Studios, bool Locked, string Path)> ReadLibrary()
         {
             var types = Kinds.Keys.ToList();
             using var db = _database.CreateDbContext();
@@ -251,7 +262,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 return PrefixOf(tag) is string p && known.Contains(p) ? p.ToLowerInvariant() : null;
             }
 
-            return rows.Select(r => (r.Id, Kinds[r.Type], Source(r.Id, Kinds[r.Type], r.Path), r.Studios, r.Locked)).ToList();
+            return rows.Select(r => (r.Id, Kinds[r.Type], Source(r.Id, Kinds[r.Type], r.Path), r.Studios, r.Locked, r.Path)).ToList();
         }
 
         private static string OwnTag(string path) => string.IsNullOrEmpty(path) ? null : TagParser.Extract(Path.GetFileName(path.TrimEnd('/', '\\')));
@@ -411,6 +422,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         private async Task RunAsync()
         {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             while (true)
             {
                 HashSet<string> studios, prefixes;
@@ -421,7 +433,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                         _status.Running = false;
                         _status.FinishedAt = DateTime.UtcNow;
                         _uses = null;
-                        _logger.LogInformation("🏢 [STUDIOS] ✅ {Changed} element(s) rewritten, {Failed} failed", _status.Changed, _status.Failed);
+                        _logger.LogInformation("🏢 [STUDIOS] ✅ {Changed} element(s) rewritten, {Failed} failed, in {Seconds:0.0} s", _status.Changed, _status.Failed, watch.Elapsed.TotalSeconds);
                         return;
                     }
 
@@ -433,22 +445,33 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
                 try
                 {
-                    var todo = Carrying(studios).Concat(Of(prefixes)).Distinct().ToList();
+                    // In the order of the paths, so that the elements of one folder are saved together
+                    var todo = Carrying(studios).Concat(Of(prefixes)).DistinctBy(e => e.Id).OrderBy(e => e.Path, StringComparer.Ordinal).Select(e => e.Id).ToList();
                     _status.Total += todo.Count;
-                    foreach (var id in todo)
+                    foreach (var ids in todo.Chunk(ItemSave.GroupSize))
                     {
-                        try
+                        // Read and changed just before their group is saved, never earlier
+                        var changed = new List<BaseItem>();
+                        foreach (var id in ids)
                         {
-                            var item = _library.GetItemById(id);
-                            if (item != null && IsManaged(item) && await SettleAsync(item, true)) { _status.Changed++; }
-                        }
-                        catch (Exception ex)
-                        {
-                            _status.Failed++;
-                            _logger.LogWarning(ex, "🏢 [STUDIOS] ⚠️ Could not rewrite the studios of {Id}", id);
+                            try
+                            {
+                                var item = _library.GetItemById(id);
+                                if (item != null && IsManaged(item) && Settle(item, true)) { changed.Add(item); }
+                            }
+                            catch (Exception ex)
+                            {
+                                _status.Failed++;
+                                _logger.LogWarning(ex, "🏢 [STUDIOS] ⚠️ Could not rewrite the studios of {Id}", id);
+                            }
                         }
 
-                        _status.Done++;
+                        _status.Changed += await ItemSave.SaveTextsAsync(changed, (item, ex) =>
+                        {
+                            _status.Failed++;
+                            _logger.LogWarning(ex, "🏢 [STUDIOS] ⚠️ Could not rewrite the studios of {Id}", item.Id);
+                        }, CancellationToken.None);
+                        _status.Done += ids.Length;
                     }
 
                     // The studios of a source are written even when no element had to change: their logo may be new
@@ -475,17 +498,17 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         }
 
         /// <summary>The elements that carry one of these studios under another name than its own</summary>
-        private IEnumerable<Guid> Carrying(HashSet<string> studios) => studios.Count == 0
-            ? Enumerable.Empty<Guid>()
-            : ReadLibrary().Where(r => r.Prefix != null && Split(r.Studios).Any(n => _store.Match(r.Prefix, n, null) is { } s && studios.Contains(s.Id) && s.Name != n)).Select(r => r.Id);
+        private IEnumerable<(Guid Id, string Path)> Carrying(HashSet<string> studios) => studios.Count == 0
+            ? Enumerable.Empty<(Guid, string)>()
+            : ReadLibrary().Where(r => r.Prefix != null && Split(r.Studios).Any(n => _store.Match(r.Prefix, n, null) is { } s && studios.Contains(s.Id) && s.Name != n)).Select(r => (r.Id, r.Path));
 
-        private IEnumerable<Guid> Of(HashSet<string> prefixes) => prefixes.Count == 0
-            ? Enumerable.Empty<Guid>()
+        private IEnumerable<(Guid Id, string Path)> Of(HashSet<string> prefixes) => prefixes.Count == 0
+            ? Enumerable.Empty<(Guid, string)>()
             : _library.GetItemList(new InternalItemsQuery
             {
                 IncludeItemTypes = new[] { BaseItemKind.Series, BaseItemKind.Season, BaseItemKind.Episode, BaseItemKind.Movie, BaseItemKind.Video, BaseItemKind.PhotoAlbum, BaseItemKind.Photo },
                 Recursive = true
-            }).Where(i => TagsFor(i).Any(t => PrefixOf(t) is string p && prefixes.Contains(p))).Select(i => i.Id);
+            }).Where(i => TagsFor(i).Any(t => PrefixOf(t) is string p && prefixes.Contains(p))).Select(i => (i.Id, i.Path));
 
         /// <summary>What was written on Jellyfin's studio item, so that it is not written again, and can be taken back</summary>
         public class Written

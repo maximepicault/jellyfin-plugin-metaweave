@@ -2,7 +2,7 @@
 // other names, merge, deletion), what Jellyfin stores (names, logo, picture, text), then the « Studios » page and the setting of a source.
 // node studios-real.mjs <url> <out_dir> <host_media_dir>
 // <host_media_dir> is the folder the container mounts as /media. Own media (ffmpeg), fake API (port 8771), library, sources and
-// studios; the configuration is put back at the end and the studios it made are removed.
+// studios (a second library, which writes NFO files, checks what a change of studio writes); the configuration is put back at the end and the studios it made are removed.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -14,6 +14,9 @@ const API_HOST = '172.17.0.1', API_PORT = 8771;
 const AUTH = 'MediaBrowser Client="ui-test", Device="cli", DeviceId="cm-studios", Version="1.0"';
 const LIBRARY = 'Studios (test)';
 const ROOT = path.join(media, 'studios-test');
+// A second library, that writes NFO files, for what a save of the studios must leave or write
+const NFO_LIBRARY = 'Studios NFO (test)';
+const NFO_ROOT = path.join(media, 'studios-nfo-test');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let passed = 0, failed = 0;
 const check = (label, ok, detail) => { if (ok) { passed++; console.log('PASS', label); } else { failed++; console.log('FAIL', label, detail === undefined ? '' : JSON.stringify(detail)); } };
@@ -21,6 +24,7 @@ const until = async (test, ms = 15000) => { const end = Date.now() + ms; for (;;
 
 // ---- media: one series per source
 fs.rmSync(ROOT, { recursive: true, force: true });
+fs.rmSync(NFO_ROOT, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 const clip = path.join(out, 'clip.mp4'), logo = path.join(out, 'logo.png'), svg = path.join(out, 'logo.svg');
 execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=teal:s=320x180:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', clip]);
@@ -344,12 +348,69 @@ try {
     } finally {
         await browser.close();
     }
+
+    // ---- pictures left alone: only a name changes, Jellyfin must not open the pictures of the element again. The poster is
+    // replaced behind its back with its former date, so that what Jellyfin knows of it only moves if it reads it again.
+    const show = `${NFO_ROOT}/Affiche {st-s9}`;
+    const season = `${show}/Saison 1 {st-n9}`;
+    fs.mkdirSync(season, { recursive: true });
+    fs.copyFileSync(clip, `${season}/E01 {st-e9}.mp4`);
+    const poster = `${show}/poster.jpg`;
+    const picture = (colour, dimensions) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${colour}:s=${dimensions}`, '-frames:v', '1', poster]);
+    picture('red', '600x900');
+    STUDIO.s9 = { name: 'Atelier Image' };
+    // More elements than one group of a long run holds, in two folders, all with the same value
+    const lot = [];
+    for (const [number, tag] of [[1, 'n8'], [2, 'n7']]) {
+        const folder = `${NFO_ROOT}/Lot {st-s8}/Saison ${number} {st-${tag}}`;
+        fs.mkdirSync(folder, { recursive: true });
+        for (let n = 1; n <= 15; n++) {
+            const id = `e${number}${String(n).padStart(2, '0')}`;
+            fs.copyFileSync(clip, `${folder}/E${String(n).padStart(2, '0')} {st-${id}}.mp4`);
+            STUDIO[id] = { name: 'Atelier Lot' };
+            lot.push(id);
+        }
+    }
+    const target = (await api('POST', S, { Studio: { Name: 'Studio Image' } })).Studio;
+    await call('DELETE', `/Library/VirtualFolders?name=${encodeURIComponent(NFO_LIBRARY)}&refreshLibrary=false`);
+    await api('POST', `/Library/VirtualFolders?name=${encodeURIComponent(NFO_LIBRARY)}&collectionType=tvshows&refreshLibrary=true`, { LibraryOptions: { EnableRealtimeMonitor: false, SaveLocalMetadata: false, MetadataSavers: ['Nfo'], EnableChapterImageExtraction: false, PathInfos: [{ Path: '/media/studios-nfo-test' }], TypeOptions: [only('Series'), only('Season'), only('Episode')] } });
+    const series = async () => (await api('GET', `/Items?userId=${login.User.Id}&Recursive=true&IncludeItemTypes=Series&Fields=Path,Studios`)).Items.find(i => (i.Path || '').includes('{st-s9}'));
+    const known = async id => { const i = (await api('GET', `/Items/${id}/Images`)).find(x => x.ImageType === 'Primary'); return i?.BlurHash ? { Width: i.Width, Height: i.Height, BlurHash: i.BlurHash } : null; };
+    const nfo = () => fs.existsSync(`${show}/tvshow.nfo`) ? fs.readFileSync(`${show}/tvshow.nfo`, 'utf8') : '';
+    let shown = null;
+    await until(async () => { shown = await series(); return shown?.Studios?.[0]?.Name === 'Atelier Image' && !!await known(shown.Id) && nfo().includes('Atelier Image'); }, 90000);
+    await until(async () => !(await api('GET', '/ScheduledTasks?isHidden=false')).some(t => t.State === 'Running'), 60000);
+    const seen = await known(shown.Id);
+    check('pictures left alone: the element is read, with its poster and its NFO file', seen?.Width === 600 && nfo().includes('<studio>Atelier Image</studio>'), [seen, nfo()]);
+    const dates = fs.statSync(poster);
+    picture('blue', '400x600');
+    fs.utimesSync(poster, dates.atime, dates.mtime);
+    await api('POST', `${S}/Link`, { Prefix: 'st', Value: 'Atelier Image', IsCode: false, StudioId: target.Id });
+    await applied();
+    const linked = await series();
+    check('pictures left alone: the element has the new studio', linked.Studios.map(x => x.Name).join('|') === 'Studio Image', linked.Studios);
+    const after = await known(shown.Id);
+    check('pictures left alone: its poster is not read again', JSON.stringify(after) === JSON.stringify(seen), { before: seen, after });
+    check('the NFO file has the new name, no longer the former one', nfo().includes('<studio>Studio Image</studio>') && !nfo().includes('Atelier Image'), nfo());
+
+    const episodes = async () => (await api('GET', `/Items?userId=${login.User.Id}&Recursive=true&IncludeItemTypes=Episode&Fields=Path,Studios`)).Items.filter(i => (i.Path || '').includes('/Lot {st-s8}/'));
+    const all = async name => { const l = await episodes(); return l.length === lot.length && l.every(i => i.Studios.map(x => x.Name).join('|') === name); };
+    check('a whole group: the elements are read', !!await until(() => all('Atelier Lot'), 90000), (await episodes()).map(i => i.Studios));
+    const many = (await api('POST', S, { Studio: { Name: 'Studio Lot' } })).Studio;
+    await api('POST', `${S}/Link`, { Prefix: 'st', Value: 'Atelier Lot', IsCode: false, StudioId: many.Id });
+    const run = await applied();
+    check('30 elements in two folders: all have the new name', await all('Studio Lot'), (await episodes()).map(i => i.Studios));
+    check('30 elements in two folders: all counted, none failed', run.Changed === 30 && run.Failed === 0 && run.Done === run.Total, run);
+    const counted = async () => { const r = await api('POST', '/CustomMetadata/Index', { Type: '', Facets: ['studios'], FacetLimit: 500, Limit: 0 }); return (r.Facets?.studios?.Values || r.Facets?.studios || r.Facets || []).find(v => v.Value === 'Studio Lot')?.Count; };
+    check('30 elements in two folders: the filter finds them', await until(async () => await counted() === 30), await counted());
 } catch (e) {
     check('the script ran to its end', false, e.stack);
 } finally {
     await cleanup().catch(e => check('cleaned up', false, e.message));
+    await call('DELETE', `/Library/VirtualFolders?name=${encodeURIComponent(NFO_LIBRARY)}&refreshLibrary=false`);
     await call('DELETE', `/Library/VirtualFolders?name=${encodeURIComponent(LIBRARY)}&refreshLibrary=true`);
     fs.rmSync(ROOT, { recursive: true, force: true });
+    fs.rmSync(NFO_ROOT, { recursive: true, force: true });
     server.close();
 }
 console.log(`\n${passed} PASS, ${failed} FAIL`);

@@ -99,6 +99,7 @@ The parsers and mappers of the pipeline are named in §3. The others:
 | Helper | What it does | Used by |
 |---|---|---|
 | `ItemDetails` | the secondary facts of a sheet (original title, age rating, status…) as one object: read, merged, written (`json-mapping.md`) | `JsonFieldMapper`, `MetadataMerger`, `CustomApiClient`, `KnownMetadata`, the four metadata providers |
+| `ItemSave` | saves an element of which only texts changed, without Jellyfin reading its pictures again, NFO file included, one or a group at a time (`SaveTextsAsync`) | `StudioService`, `TaxonomyService`, `EpisodeAlbumSync`, `SeasonNumbers`, `MissingEpisodeService`, `SourceRefreshService` |
 | `ChapterParser` | time codes of chapters (`episode-media.md`) | `JsonFieldMapper`, `LocalSourceStore`, `ChapterService` |
 | `KnownMetadata` | gives back what the library knows when a source did not answer (`maintenance.md`); keeps the studios of a source set to « Pas de studio » (`studios.md`) | series, season, episode and movie providers, `SourceRefreshService` |
 | `SeasonNumbers` | season number of episodes in a tagged season folder (`missing-episodes.md`) | `CustomEpisodeProvider`, `MissingEpisodeService` |

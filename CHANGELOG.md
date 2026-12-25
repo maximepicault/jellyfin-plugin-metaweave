@@ -6,6 +6,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
+- **Fix: linking a studio, or applying a genre or tag rule, was slow**, and the filters found its elements little by little: Jellyfin read every picture of each element again although only a name had changed, and saved them one at a time.
 - **Fix: people just given to a series were missing from the theme's filters**, for 20 seconds at best, until the next change of the series at worst. Whatever changes in the library now shows at the next click, in the lists, the filters and the search.
 - **A saved distribution is applied at once** to the series, seasons and episodes it names (up to 20): « Appliquer aux épisodes » is only for what is below them. Only the people are written: a title corrected in Jellyfin stays. The last person taken off an element now leaves it, whoever Jellyfin already had there stays, and someone new to Jellyfin gets their biography and dates right away.
 - **Fix: a library scan could undo what it had just read.** Now and then a season lost its title, text and identifier, and showed the name of its folder: studios and genre rules were written a moment later, from an older copy. In the same way, the long refresh of a source could undo a change made meanwhile, or bring back a deleted element. New elements are also read faster.

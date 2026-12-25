@@ -226,7 +226,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     {
                         if (Copy(episode, album))
                         {
-                            await album.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
+                            await album.SaveTextsAsync(cancellationToken).ConfigureAwait(false);
                             _logger.LogInformation("📷 [ALBUM SYNC] ✅ {Id}: album '{Album}' follows its episode (sort title '{SortTitle}')", id, album.Name, album.ForcedSortName);
                         }
 
@@ -276,7 +276,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             {
                 item.PremiereDate = date;
                 item.ProductionYear = date.Year;
-                await item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
+                await item.SaveTextsAsync(cancellationToken).ConfigureAwait(false);
             }
 
             if (media.Count > 0)

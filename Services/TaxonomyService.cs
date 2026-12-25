@@ -131,7 +131,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 {
                     if (genres != null) { item.Genres = genres; }
                     if (tags != null) { item.Tags = tags; }
-                    item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None).GetAwaiter().GetResult();
+                    item.SaveTextsAsync(CancellationToken.None).GetAwaiter().GetResult();
                 }
             }
             catch (Exception ex)
@@ -427,7 +427,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         }
 
         /// <summary>
-        /// Rewrites, in the background and one item at a time, the managed items that hold a term a rule changes. Nothing is refreshed:
+        /// Rewrites, in the background and a group of items at a time, the managed items that hold a term a rule changes. Nothing is refreshed:
         /// the other metadata of the item (set by other providers or by hand) is not touched.
         /// </summary>
         public TaxonomyApplyStatus Start()
@@ -438,34 +438,44 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 return new TaxonomyApplyStatus { Running = true, Message = "Une application des règles est déjà en cours." };
             }
 
-            // The ids only: each one is read again when its turn comes, saving an old copy would undo what was written since
-            var todo = ManagedItems().Where(i => Change(i, out _, out _, out _, out _)).Select(i => i.Id).ToList();
+            // The ids only: each one is read again when its turn comes, saving an old copy would undo what was written since.
+            // In the order of the paths, so that the elements of one folder are saved together
+            var todo = ManagedItems().Where(i => Change(i, out _, out _, out _, out _)).OrderBy(i => i.Path, StringComparer.Ordinal).Select(i => i.Id).ToList();
             _status = new TaxonomyApplyStatus { Running = true, Total = todo.Count, StartedAt = DateTime.UtcNow };
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    foreach (var id in todo)
+                    foreach (var ids in todo.Chunk(ItemSave.GroupSize))
                     {
-                        BaseItem item = null;
-                        try
+                        // Read and changed just before their group is saved, never earlier
+                        var changed = new List<BaseItem>();
+                        foreach (var id in ids)
                         {
-                            item = _library.GetItemById(id);
-                            if (item != null && Change(item, out var genres, out var tags, out _, out _))
+                            BaseItem item = null;
+                            try
                             {
-                                if (genres != null) { item.Genres = genres; }
-                                if (tags != null) { item.Tags = tags; }
-                                await item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None);
-                                _status.Changed++;
+                                item = _library.GetItemById(id);
+                                if (item != null && Change(item, out var genres, out var tags, out _, out _))
+                                {
+                                    if (genres != null) { item.Genres = genres; }
+                                    if (tags != null) { item.Tags = tags; }
+                                    changed.Add(item);
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                _status.Failed++;
+                                _logger.LogWarning(ex, "🏷️ [TAXONOMY] ⚠️ Could not rewrite the terms of '{Name}'", item?.Name);
                             }
                         }
-                        catch (Exception ex)
+
+                        _status.Changed += await ItemSave.SaveTextsAsync(changed, (item, ex) =>
                         {
                             _status.Failed++;
-                            _logger.LogWarning(ex, "🏷️ [TAXONOMY] ⚠️ Could not rewrite the terms of '{Name}'", item?.Name);
-                        }
-
-                        _status.Done++;
+                            _logger.LogWarning(ex, "🏷️ [TAXONOMY] ⚠️ Could not rewrite the terms of '{Name}'", item.Name);
+                        }, CancellationToken.None);
+                        _status.Done += ids.Length;
                     }
                 }
                 finally
@@ -474,7 +484,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     catch (Exception ex) { _logger.LogWarning(ex, "🏷️ [TAXONOMY] ⚠️ Could not create the genre entries"); }
                     _status.Running = false;
                     _status.FinishedAt = DateTime.UtcNow;
-                    _logger.LogInformation("🏷️ [TAXONOMY] ✅ {Changed} item(s) rewritten, {Failed} failed", _status.Changed, _status.Failed);
+                    _logger.LogInformation("🏷️ [TAXONOMY] ✅ {Changed} item(s) rewritten, {Failed} failed, in {Seconds:0.0} s", _status.Changed, _status.Failed, (_status.FinishedAt.Value - _status.StartedAt.Value).TotalSeconds);
                     RunLock.Release();
                 }
             });

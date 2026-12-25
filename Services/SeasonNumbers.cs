@@ -61,7 +61,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 try
                 {
                     episode.ParentIndexNumber = season.IndexNumber;
-                    await episode.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken);
+                    await episode.SaveTextsAsync(cancellationToken);
                     changed++;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

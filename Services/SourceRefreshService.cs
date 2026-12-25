@@ -244,7 +244,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     if (_libraryManager.GetItemById(item.Id) is { } refreshed && ItemDetails.DropFormerTrailers(refreshed))
                     {
                         // an edit: the NFO file that Jellyfin has just written would bring the former one back
-                        await refreshed.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None);
+                        await refreshed.SaveTextsAsync(CancellationToken.None);
                     }
                     if (replaceImages)
                     {
