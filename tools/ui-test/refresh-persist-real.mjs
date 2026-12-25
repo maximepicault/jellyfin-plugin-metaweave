@@ -84,6 +84,9 @@ try {
   const item = await api('GET', `/Items/${(await series())?.Id}?userId=${auth.User.Id}`);
   check('API: the series has a Primary image and one backdrop', !!(item.ImageTags || {}).Primary && (item.BackdropImageTags || []).length === 1, JSON.stringify([item.ImageTags, item.BackdropImageTags]));
   check('no old image file reported as kept', !status.LocalFilesKept, String(status.LocalFilesKept));
+} catch (e) {
+  failed++;   // said here: the exit below would otherwise hide it behind « ALL PASS »
+  console.log('FAIL stopped:', e.stack.split('\n').slice(0, 3).join(' '));
 } finally {
   await api('POST', `/Plugins/${PLUGIN}/Configuration`, original);
   await api('DELETE', `/CustomMetadata/Local/${DATA}`);

@@ -14,6 +14,7 @@ Goal: map what changed to the cheapest checks that really exercise it, run them,
 - If `docker ps` says permission denied, container tests cannot run: use `tools/ui-test/config-local-ui.mjs` (no Docker) and tell the user their user is no longer in the `docker` group.
 - Scripts live in `tools/ui-test/`; run them from the repo root as `node tools/ui-test/<script>.mjs <args>`. Output dirs go in the scratchpad or `~/.cache/cm-ui-test/shots`, never in the repo. Most scripts seed their own state and restore it.
 - Never leave screenshots or test output in a commit.
+- A script that leaves with `process.exit(failed ? 1 : 0)` in its last `finally` needs a `catch` that counts and prints the error: without it, a script stopped by an exception says « ALL PASS ». A run much shorter than usual, or with fewer checks, is a sign of it.
 
 ## Which check for which change
 
@@ -25,10 +26,17 @@ Goal: map what changed to the cheapest checks that really exercise it, run them,
 | Image persistence / `ApplyImagesAsync` | `refresh-persist-real.mjs <url> <series_root> <images_dir> <jellyfin.db>` (reads the DB read-only) |
 | Preview video of local episodes | `local-preview-video-real.mjs` (needs ffmpeg) |
 | Intro detection, segments, page and file cut | `intro-cut-real.py <url> <host_media_dir>`, `intro-real.py <url> <host_media_dir>`, `intro-ui-real.mjs <url> <out_dir> <host_media_dir>` (both need ffmpeg) |
-| People directory / cast | `config-people-real.mjs`, `config-people-episodes-real.mjs` |
+| People directory / cast | `config-people-real.mjs`, `config-people-episodes-real.mjs`, `cast-keep-real.mjs <url> <out> <host_media_dir>` |
 | Failures around the plugin (source or dump down, silent video host, disk not mounted, damaged file), dates and numbers, headers sent to other hosts | `robustness-real.mjs <url> [work_dir]` (about 75 s), best on a second bench in Paris time (`CM_UI_TZ`, see its header) |
 | Dump sources | `dump-real.mjs` |
 | Chapters | `chapters-real.mjs` |
+| Secondary facts (`ItemDetails`), source page link, details of people | `details-real.mjs <url> <out> <host_media_dir>` |
+| Studios | `studios-real.mjs <url> <out>` |
+| Anything that saves an element on an event or in a long round | `scan-race-real.mjs <url> [host_media_dir] [rounds]` (about 100 s for 3 rounds) |
+| Theme: lists, library screens, `LibraryIndex*` | `index-real.mjs <url> <out>`, `theme-actions-real.mjs <url> <out> [--only=<group>]`, `index-fresh-real.mjs <url> <host_films_dir>` |
+| Search of every app, `CustomSearchProvider` | `app-search-real.mjs <url>` |
+| Theme: home, search, similar items, year | `discover-real.mjs <url> <out> [--home]` |
+| Theme: photo libraries | `photos-library-real.mjs <url> <out> <host_media_dir>` |
 | Genres and tags rules | `taxonomy-real.mjs` |
 | Diagnostic page, tab bar | `diagnostic-real.mjs` |
 | Left-menu shortcuts, `Plugin.GetPages()` | `config-menu-real.mjs` |

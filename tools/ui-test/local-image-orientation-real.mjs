@@ -91,7 +91,7 @@ try {
   const resized = await bytes(`/Items/${series.Id}/Images/Backdrop/0?maxWidth=40&format=Jpg&${token}`);
   const [rw, rh] = size(resized).split('x').map(Number);
   check('a copy resized by Jellyfin is landscape (what "Modifier les images" and the theme show)', rw > rh, size(resized));
-} finally {
+} catch (e) { failed++; console.log('FAIL stopped:', e.stack.split('\n').slice(0, 3).join(' ')); } finally {
   await api('POST', `/Plugins/${PLUGIN}/Configuration`, original);
   await api('DELETE', `/CustomMetadata/Local/${DATA}`);
   // the series was refreshed with the local title and images: refresh it so it follows the API again

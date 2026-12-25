@@ -60,13 +60,19 @@ fi
 DLL="$WORK/build/bin/Release/net10.0/Jellyfin.Plugin.CustomMetadata.dll"
 [ -f "$DLL" ] || { echo "DLL introuvable : $DLL"; exit 1; }
 
+# The server is stopped first: .NET reads the file as it goes, and crashes when it changes under it (BadImageFormatException)
+swap_dll() {
+  if docker inspect "$NAME" >/dev/null 2>&1; then docker stop -t 10 "$NAME" >/dev/null; fi
+  cp "$DLL" "$WORK/config/plugins/CustomMetadata/"
+}
+
 # --fast: the quickest way to try a change. The test data, the fake API and the library are already there from a previous full run.
 if [ "${1:-}" = "--fast" ]; then
   docker inspect "$NAME" >/dev/null 2>&1 || { echo "No container yet: run ./ui-test.sh once without --fast"; exit 1; }
   curl -sf -m 2 "http://127.0.0.1:$API_PORT/series/aventuriers" >/dev/null || { echo "Fake API is down: run ./ui-test.sh once without --fast"; exit 1; }
-  cp "$DLL" "$WORK/config/plugins/CustomMetadata/"
   log "Restarting $NAME with the new DLL"
-  docker restart "$NAME" >/dev/null
+  swap_dll
+  docker start "$NAME" >/dev/null
   wait_for "curl -sf -m 2 $J/System/Info/Public" 180
   # The web client answers before the server accepts logins: wait for a real login
   wait_for "curl -sf -X POST $J/Users/AuthenticateByName -H 'Content-Type: application/json' -H 'Authorization: MediaBrowser Client=\"ui-test\", Device=\"cli\", DeviceId=\"cm-ui-test\", Version=\"1.0\"' -d '{\"Username\":\"admin\",\"Pw\":\"admin\"}'" 90
@@ -84,7 +90,7 @@ if ! curl -sf -m 2 "http://127.0.0.1:$API_PORT/series/aventuriers" >/dev/null; t
   wait_for "curl -sf -m 1 http://127.0.0.1:$API_PORT/series/aventuriers" 15
 fi
 
-cp "$DLL" "$WORK/config/plugins/CustomMetadata/"
+swap_dll
 FRESH=0
 if ! docker inspect "$NAME" >/dev/null 2>&1; then
   FRESH=1
@@ -114,8 +120,8 @@ EOF
   docker run -d "${EXTRA[@]}" --name "$NAME" --user "$(id -u):$(id -g)" -p "$PORT:8096" \
     -v "$WORK/config:/config" -v "$WORK/cache:/cache" -v "$WORK/media:/media" "$IMAGE" >/dev/null
 else
-  log "Restarting $NAME with the new DLL"
-  docker restart "$NAME" >/dev/null
+  log "Starting $NAME with the new DLL"
+  docker start "$NAME" >/dev/null
 fi
 wait_for "curl -sf -m 2 $J/System/Info/Public" 180
 

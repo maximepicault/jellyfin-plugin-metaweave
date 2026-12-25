@@ -56,7 +56,7 @@ try {
   check('import: each carries its type and name', imgs.some(i => pick(i, 'Type') === 'Backdrop' && pick(i, 'Name') === 'Backdrop/fond-orange.jpg'), JSON.stringify(imgs.map(i => [pick(i, 'Type'), pick(i, 'Name')])));
   const none = (await api('POST', '/CustomMetadata/FolderImages/Import', { Tag: 'dm-nexistepas', DataId: 'fldtest00000001', NodeId: 'x' })).json;
   check('import: an unknown tag finds nothing', pick(none, 'Items') === 0);
-} finally {
+} catch (e) { failed++; console.log('FAIL stopped:', e.stack.split('\n').slice(0, 3).join(' ')); } finally {
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
   await api('DELETE', '/CustomMetadata/Local/fldtest00000001');
   await scan();

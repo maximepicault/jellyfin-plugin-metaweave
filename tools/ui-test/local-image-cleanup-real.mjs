@@ -66,7 +66,7 @@ try {
   const none = await backdropSizes(s1.Id);
   check('after removing them all: no backdrop of the source is left', !none.includes(red.length) && !none.includes(blue.length), JSON.stringify(none));
   check('the backdrop added by hand is still there', none.includes(green.length), JSON.stringify(none));
-} finally {
+} catch (e) { failed++; console.log('FAIL stopped:', e.stack.split('\n').slice(0, 3).join(' ')); } finally {
   await api('POST', `/Plugins/${PLUGIN}/Configuration`, original);
   await api('DELETE', `/CustomMetadata/Local/${DATA}`);
   // the series was refreshed with the local title and images: refresh it so it follows the API again

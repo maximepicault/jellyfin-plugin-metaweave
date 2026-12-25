@@ -46,6 +46,7 @@ if (seriesDir) {
   await rest('POST', '/Library/Refresh'); await wait(10000);
 }
 const original = await rest('GET', `/Plugins/${PLUGIN}/Configuration`);
+let stopped = false;
 try {
   const cfg = JSON.parse(JSON.stringify(original));
   cfg.Sources = cfg.Sources.filter(s => s.LocalDataId !== DATA);
@@ -99,10 +100,10 @@ try {
   await shot('G6-picker');
   await ev(`(function(){var s=document.querySelector('.selectImageType, #selectImageType, select[class*="ImageType"]'); if(!s) return false; s.value='Backdrop'; s.dispatchEvent(new Event('change',{bubbles:true})); return true;})()`); await wait(2500);
   await shot('G7-picker-backdrops');
-} finally {
+} catch (e) { stopped = true; console.log('FAIL stopped:', e.stack.split('\n').slice(0, 3).join(' ')); } finally {
   await rest('POST', `/Plugins/${PLUGIN}/Configuration`, original);
   await rest('DELETE', `/CustomMetadata/Local/${DATA}`);
   for (const d of made) fs.rmSync(d, { recursive: true, force: true });
   ws.close(); chrome.kill(); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch {}
-  process.exit(0);
+  process.exit(stopped ? 1 : 0);
 }

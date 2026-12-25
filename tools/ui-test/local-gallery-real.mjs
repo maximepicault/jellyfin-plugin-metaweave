@@ -84,7 +84,7 @@ try {
   const after = (await api('GET', `/Items/${series.Id}?userId=${auth.User.Id}`)).json;
   check('apply images: the series has a Primary image', !!(after.ImageTags || {}).Primary, JSON.stringify(after.ImageTags));
   check('apply images: all the backdrops are applied (carousel)', (after.BackdropImageTags || []).length === 2, JSON.stringify(after.BackdropImageTags));
-} finally {
+} catch (e) { failed++; console.log('FAIL stopped:', e.stack.split('\n').slice(0, 3).join(' ')); } finally {
   await api('POST', `/Plugins/${PLUGIN}/Configuration`, original);
   await api('DELETE', `/CustomMetadata/Local/${DATA}`);
   // "Appliquer les images" refreshed the series with the local title: refresh it once more so it follows the API again

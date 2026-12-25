@@ -87,7 +87,7 @@ try {
   const shown = await evalJs(`(Array.from(document.querySelectorAll('${C} #localTree .cm-t-item'))[0]||{getAttribute:function(){return null;}}).getAttribute('data-node')`);
   check('reopened: the tree shows the saved id', shown === 's:abc123', String(shown));
   await shot('S3-reopened');
-} finally {
+} catch (e) { failed++; console.log('FAIL stopped:', e.stack.split('\n').slice(0, 3).join(' ')); } finally {
   await rest('POST', `/Plugins/${PLUGIN}/Configuration`, original);
   await rest('DELETE', `/CustomMetadata/Local/${DATA}`);
   ws.close(); chrome.kill(); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch { /* chrome still flushing */ }
