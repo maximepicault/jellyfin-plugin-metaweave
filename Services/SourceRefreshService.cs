@@ -211,8 +211,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         {
             var sources = (Plugin.Instance?.Configuration?.Sources ?? new List<Configuration.SourceConfiguration>())
                 .Where(s => s.Enabled && !s.IsPeople && string.Equals((s.Prefix ?? string.Empty).Trim(), Status().Prefix, StringComparison.OrdinalIgnoreCase)).ToList();
-            foreach (var item in items)
+            foreach (var listed in items)
             {
+                if (Current(listed) is not { } item) { continue; }
+
                 // A source that failed several times in a row (each with its retries and timeouts) will not answer for the
                 // hundreds that follow. With a local source on the same prefix, what is typed there is still applied.
                 if (Unanswered(sources) >= SourceHealth.FailuresBeforeAlert && !sources.Any(s => s.IsLocal) && Status().Failed >= SourceHealth.FailuresBeforeAlert)
@@ -271,6 +273,28 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
         }
 
+        /// <summary>
+        /// The element as Jellyfin has it now. A round over a whole source can last an hour: working on the copy listed at its start
+        /// would undo what was written since, and bring back an element deleted since (null then, and counted as done).
+        /// </summary>
+        private BaseItem Current(BaseItem listed)
+        {
+            var item = _libraryManager.GetItemById(listed.Id);
+            if (item == null) { lock (StatusLock) { _status.Done++; } }
+            return item;
+        }
+
+        /// <summary>
+        /// Saves the pictures set on this copy, on the element as Jellyfin has it now: the downloads take seconds, and saving the copy
+        /// they started from would undo what was written meanwhile
+        /// </summary>
+        private async Task SaveImagesAsync(BaseItem item)
+        {
+            if (_libraryManager.GetItemById(item.Id) is not { } current) { return; }
+            if (!ReferenceEquals(current, item)) { current.ImageInfos = item.ImageInfos; }
+            await current.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, CancellationToken.None);
+        }
+
         /// <summary>Calls the sources failed in a row, the last one included (0 = the last call was answered)</summary>
         private int Unanswered(List<Configuration.SourceConfiguration> sources)
             => SourceHealth.Snapshot(sources, _logger).Select(h => h.FailuresInARow).DefaultIfEmpty(0).Max();
@@ -285,8 +309,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// </summary>
         private async Task ApplyDumpAsync(List<BaseItem> items, bool replaceImages)
         {
-            foreach (var item in items)
+            foreach (var listed in items)
             {
+                if (Current(listed) is not { } item) { continue; }
+
                 try
                 {
                     var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -698,7 +724,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 // images vanish as soon as Jellyfin reloads the item (restart, or cache eviction in a big library)
                 if (changed.Count > 0)
                 {
-                    await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, CancellationToken.None);
+                    await SaveImagesAsync(item);
                 }
 
                 _logger.LogInformation("🔁 [SOURCE REFRESH] 🖼️ '{Name}': {Result}", item.Name, changed.Count == 0 ? "images already up to date" : "images applied by the plugin: " + string.Join(", ", changed));

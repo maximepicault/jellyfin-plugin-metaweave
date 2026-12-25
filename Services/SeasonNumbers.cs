@@ -48,12 +48,19 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 .ToList();
 
             var changed = 0;
-            foreach (var episode in episodes)
+            foreach (var listed in episodes)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                // Read again: the list may be old by now, and saving an old copy would undo what was written since
+                if (library.GetItemById(listed.Id) is not Episode episode || episode.ParentIndexNumber.HasValue || episode.IsLocked || !seasons.TryGetValue(episode.SeasonId, out var season))
+                {
+                    continue;
+                }
+
                 try
                 {
-                    episode.ParentIndexNumber = seasons[episode.SeasonId].IndexNumber;
+                    episode.ParentIndexNumber = season.IndexNumber;
                     await episode.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken);
                     changed++;
                 }

@@ -171,6 +171,11 @@ try {
     await expect('refreshed from the source: the new name, once', 'st-s1', 'Aurélia Productions');
     await expect('refreshed from the source: the linked code', 'st-e2', 'Aurélia Productions');
     await expect('refreshed from the source: two studios, no former name', 'st-e7', 'Aurélia Productions|Studio Kumo');
+    // settled inside the save itself: written a moment later, from an old copy, it would undo what a refresh saves meanwhile
+    const again = await api('GET', `/Items/${at('st-e2').Id}?userId=${login.User.Id}`);
+    await api('POST', `/Items/${again.Id}`, { ...again, Studios: [{ Name: 'Aurélia Films' }] });
+    const settled = (await api('GET', `/Items/${again.Id}?userId=${login.User.Id}`)).Studios.map(s => s.Name).join('|');
+    check('a former name typed in Jellyfin is settled before the save is answered', settled === 'Aurélia Productions', settled);
 
     // ---- the setting of a source
     r = await call('DELETE', `${S}/${brand.Id}`);
@@ -193,6 +198,16 @@ try {
     check('merge: one entry with both names', r.Studio.Aliases.includes('La Marque') && !(await page0()).Studios.some(s => s.Entry.Id === brand.Id), r.Studio);
     r = await call('GET', `${S}`, undefined, { 'Content-Type': 'application/json' });
     check('the directory is for administrators', r.status === 401, r.status);
+
+    // ---- two studios that each have the other's name among their codes: no answer, nothing moves (settling them had no end)
+    const pair = [];
+    for (const [Name, Value] of [['Aller', 'Retour'], ['Retour', 'Aller']]) pair.push((await api('POST', S, { Studio: { Name, Links: [{ Prefix: 'st', Value }] } })).Studio);
+    const sixth = await api('GET', `/Items/${at('st-e6').Id}?userId=${login.User.Id}`);
+    await api('POST', `/Items/${sixth.Id}`, { ...sixth, Studios: [{ Name: 'Aller' }] });
+    r = await call('GET', `/Items/${sixth.Id}?userId=${login.User.Id}`);
+    check('two studios linked to each other\'s name: the element keeps the one it was given', r.status === 200 && r.json.Studios.map(s => s.Name).join('|') === 'Aller', r.json?.Studios);
+    for (const s of pair) await call('DELETE', `${S}/${s.Id}`);
+    await api('POST', `/Items/${sixth.Id}`, sixth);
 
     // ---- screens ----------------------------------------------------------------------------------------------------
     const browser = await chromium.launch({ channel: 'chrome' });

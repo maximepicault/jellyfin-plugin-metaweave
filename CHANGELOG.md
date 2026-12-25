@@ -6,6 +6,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 
 ## Unreleased
 
+- **Fix: a library scan could undo what it had just read.** Now and then a season lost its title, text and identifier, and showed the name of its folder: studios and genre rules were written a moment later, from an older copy. In the same way, the long refresh of a source could undo a change made meanwhile, or bring back a deleted element. New elements are also read faster.
 - **Theme: a new home** (Projection theme, script improvements on): what you were watching in full width, « J'ai 15 minutes / 30 minutes / 1 heure / 2 heures » (what can be finished in that time, half-watched videos included), then « Reprendre aussi », « À suivre » and the latest additions of each library. Jellyfin's sections without an equivalent (live TV, music, books) stay below; its library tiles stay on narrow screens.
 - **Theme: one search page** over titles, synopses, genres, tags, people, studios and series: every word must match, accents do not matter, results are sorted by type and each says why it is there. Music, books, collections and photos are found by name.
 - **Theme: « Dans le même esprit »** on the page of an episode, a film or a series: videos sharing its rarest tags, people and genres, with what they have in common. It replaces Jellyfin's own list.

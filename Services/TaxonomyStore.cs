@@ -148,7 +148,29 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 index[IndexKey(rule.Kind, rule.Name)] = rule;
             }
 
+            BreakLoops(index);
             return index;
+        }
+
+        // A chain of replacements must end: a rule that leads back to its own term (A → B → A) is dropped. Also at reading, for a file
+        // edited by hand: an element is saved each time a rule changes it, and would be without end
+        private static void BreakLoops(Dictionary<string, TaxonomyRule> rules)
+        {
+            foreach (var rule in rules.Values.Where(r => !string.IsNullOrWhiteSpace(r.ReplaceWith)).ToList())
+            {
+                var own = Key(rule.Name);
+                if (Key(rule.ReplaceWith) == own)
+                {
+                    continue;   // a spelling fix, not a chain
+                }
+
+                var next = rule.ReplaceWith;
+                for (var step = 0; step < 50 && !string.IsNullOrWhiteSpace(next); step++)
+                {
+                    if (Key(next) == own) { rule.ReplaceWith = null; break; }
+                    next = rules.TryGetValue(IndexKey(rule.Kind, next), out var following) && Key(following.ReplaceWith) != Key(following.Name) ? following.ReplaceWith : null;
+                }
+            }
         }
 
         public TaxonomyFile Load()
@@ -211,23 +233,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 rules[IndexKey(kind, name)] = new TaxonomyRule { Kind = kind, Name = name, Ignored = raw.Ignored, ReplaceWith = string.IsNullOrEmpty(replace) ? null : replace, Created = raw.Created };
             }
 
-            // A chain of replacements must end: a rule that leads back to its own term (A → B → A) is dropped
-            foreach (var rule in rules.Values.Where(r => r.ReplaceWith != null).ToList())
-            {
-                var own = Key(rule.Name);
-                if (Key(rule.ReplaceWith) == own)
-                {
-                    continue;   // a spelling fix, not a chain
-                }
-
-                var next = rule.ReplaceWith;
-                for (var step = 0; step < 50 && next != null; step++)
-                {
-                    if (Key(next) == own) { rule.ReplaceWith = null; break; }
-                    next = rules.TryGetValue(IndexKey(rule.Kind, next), out var following) && Key(following.ReplaceWith) != Key(following.Name) ? following.ReplaceWith : null;
-                }
-            }
-
+            BreakLoops(rules);
             var cleaned = new TaxonomyFile
             {
                 Rules = rules.Values

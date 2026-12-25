@@ -454,9 +454,34 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// Jellyfin would keep it next to the one its source is about to give)</param>
         public string[] Settle(IReadOnlyList<string> tags, IEnumerable<string> current, bool fill)
         {
+            var now = (current ?? Array.Empty<string>()).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToArray();
+            var settled = now;
+            for (var step = 0; step < MaxSteps; step++)
+            {
+                var next = SettleOnce(tags, settled, fill);
+                if (next.SequenceEqual(settled, StringComparer.Ordinal)) { return settled; }
+                settled = next;
+            }
+
+            // Two studios that each have the other's name among their codes: no answer, so nothing moves. The element is settled again
+            // each time it is saved, and saved each time it changes: going back and forth would never end
+            if (!_told)
+            {
+                _told = true;
+                _logger.LogWarning("🏢 [STUDIOS] ⚠️ Studios linked to each other's names in the same source, starting from '{Names}': left as they are", string.Join(", ", now));
+            }
+
+            return now;
+        }
+
+        private const int MaxSteps = 10;
+        private bool _told;
+
+        private string[] SettleOnce(IReadOnlyList<string> tags, IEnumerable<string> current, bool fill)
+        {
             var prefixes = (tags ?? Array.Empty<string>()).Select(t => t.IndexOf('-') is var dash && dash > 0 ? t.Substring(0, dash) : null)
                 .Where(p => p != null).Distinct(StringComparer.OrdinalIgnoreCase).Select(p => (Prefix: p, Rule: RuleOf(p))).Where(p => p.Rule != null).ToList();
-            var now = (current ?? Array.Empty<string>()).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToList();
+            var now = current.ToList();
             if (prefixes.Count == 0 || prefixes.All(p => p.Rule.StudioMode == ModeNone))
             {
                 return now.ToArray();

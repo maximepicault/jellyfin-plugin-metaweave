@@ -155,6 +155,8 @@ Each provider keeps its own small wrapper around `TagParser` (`ExtractSeriesIdFr
 | Chapters (`ChapterService`) | `ItemAdded/ItemUpdated` of an episode remembered by the provider | static `Pending` map | `episode-media.md` |
 | Dump coverage cache (`DumpCoverageCache`) | invalidated by `ItemAdded/Updated/Removed` | — | `dump-sources.md` |
 
+Rule kept everywhere (D064): saving an element writes all of it, so it is written **inside the event of the save it follows**, on that very copy, or **read again just before** (`ILibraryManager.GetItemById`; null = deleted since, and saving it would bring it back). Never on a copy kept from the start of a round.
+
 Rule kept everywhere: several items are refreshed one at a time in a background `Task.Run`, never through `IProviderManager.QueueRefresh` (it drops items when several are queued). A background service must never throw (it can stop the server).
 
 ## 5. State kept by the plugin
@@ -270,6 +272,7 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Missing episodes | `missing-number-real.mjs` (D009), `episode-number-real.mjs`, `download-real.mjs`, `download-parallel-real.mjs`, `downloads-real.mjs`, `local-preview-video-real.mjs`, `chapters-real.mjs` |
 | People and cast | `config-people-real.mjs` (`--quick`: cropper), `config-people-episodes-real.mjs` |
 | Studios | `studios-real.mjs` `<url> <out_dir>` |
+| Elements written while a scan saves them (D064) | `scan-race-real.mjs` `<url> [host_media_dir] [rounds]` (own media and API; loses a season per round on the code before D064) |
 | Dump | `dump-real.mjs` |
 | Something goes wrong (source, dump or video host down, disk not mounted, damaged file, odd dates and addresses, redirects, list longer than the page limit, secrets in the log) | `robustness-real.mjs` `<url> [work_dir]` (D059, D060); `CM_ONLY=redirects,log` runs only those steps |
 | Backup, source health, scheduled refresh, notifications, incomplete elements | `maintenance-real.mjs` |

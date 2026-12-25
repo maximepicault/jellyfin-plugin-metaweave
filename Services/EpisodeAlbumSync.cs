@@ -199,9 +199,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             var episodes = EpisodesById(_library);
             var syncing = SyncingSources();
             var listed = new List<(Configuration.SourceConfiguration Target, string Id, string Title, IReadOnlyList<string> Files)>();
-            foreach (var (album, id) in albums)
+            foreach (var (listedAlbum, id) in albums)
             {
-                if (!episodes.TryGetValue(id, out var episode))
+                // Read again: saving a copy from the start of a long round would undo what was written since
+                if (!episodes.TryGetValue(id, out var episode) || _library.GetItemById(listedAlbum.Id) is not { } album)
                 {
                     continue;
                 }
@@ -271,7 +272,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
 
             var media = files.Where(i => !i.IsLocked && i.PremiereDate?.Ticks != date.Ticks).ToList();
-            foreach (var item in media)
+            foreach (var item in media.Select(i => _library.GetItemById(i.Id)).Where(i => i is { IsLocked: false }))
             {
                 item.PremiereDate = date;
                 item.ProductionYear = date.Year;

@@ -69,7 +69,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             var dash = idWithPrefix?.IndexOf('-') ?? -1;
             return dash > 0 && StudioStore.RuleOf(idWithPrefix.Substring(0, dash))?.StudioMode == StudioStore.ModeNone
-                ? Find(BaseItem.LibraryManager, path, isFolder, idWithPrefix)?.Studios ?? Array.Empty<string>()
+                ? Union(null, Find(BaseItem.LibraryManager, path, isFolder, idWithPrefix)?.Studios).ToArray()
                 : Array.Empty<string>();
         }
 

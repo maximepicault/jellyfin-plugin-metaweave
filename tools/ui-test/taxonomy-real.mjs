@@ -222,6 +222,16 @@ try {
   const slash = (detailB.GenreItems || []).find(g => g.Name === 'Zeb/Test9');
   const clickedSlash = (await api('GET', `/Items?IncludeItemTypes=Episode&Recursive=true&GenreIds=${slash?.Id}&userId=${auth.User.Id}`)).json;
   check('genre click: a name with a slash finds its episode too', pick(clickedSlash, 'TotalRecordCount') === 1, String(pick(clickedSlash, 'TotalRecordCount')));
+  // rules leading back to one another (two, then three in a ring): each change of an element would call for the next one, without end
+  const ring = async names => {
+    const kept = (await api('PUT', '/CustomMetadata/Taxonomy', { Rules: names.map((n, i) => ({ Kind: 'genre', Name: n, ReplaceWith: names[(i + 1) % names.length] })) })).json;
+    const etag = async () => (await api('GET', `/Items?Ids=${itemA.Id}&Fields=Etag&userId=${auth.User.Id}`)).json.Items[0].Etag;
+    await setTerms(itemA.Id, [names[0]], []); await wait(1500);
+    const first = await etag(); await wait(1500);
+    return { renamed: names.filter(n => pick(term(kept, 'genre', n), 'ReplaceWith')).length, still: first === await etag() };
+  };
+  const two = await ring(['Zorro', 'Mauvais']), three = await ring(['Zorro', 'Mauvais', 'Zeste']);
+  check('rules leading back to one another: the ring is opened, the element settles', two.renamed === 1 && two.still && three.renamed === 2 && three.still, JSON.stringify({ two, three }));
   await page.setViewportSize({ width: 412, height: 1500 });
   await page.waitForTimeout(600);
   check('phone: no horizontal scroll on the Genres et tags page', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));

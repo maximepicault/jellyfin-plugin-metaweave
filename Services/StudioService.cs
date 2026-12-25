@@ -127,6 +127,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         // Jellyfin MERGES the studios of a refreshed element with the ones it had: a former name would stay next to the new one. So the
         // names are settled each time an element of a source is saved (idempotent, which also ends the event this raises).
+        // Inside the event, on the copy just saved: the refresh that saves it waits. Written a moment later from another thread, that
+        // copy would overwrite what the refresh had saved meanwhile (a season lost its title and its identifier that way).
         public Task StartAsync(CancellationToken cancellationToken)
         {
             _library.ItemAdded += OnItemChanged;
@@ -154,34 +156,39 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
 
             _stale = true;
-            if (item.Studios == null || (item.Studios.Length == 0 && !StandsSomewhere()) || !IsManaged(item))
+            if ((StudiosOf(item).Length == 0 && !StandsSomewhere()) || !IsManaged(item))
             {
                 return;
             }
 
-            _ = Task.Run(async () =>
+            try
             {
-                try
+                SettleAsync(item, false).GetAwaiter().GetResult();
+                var directory = _store.All();
+                if (!ReferenceEquals(directory, _ensuredFor))
                 {
-                    await SettleAsync(item, false);
-                    var directory = _store.All();
-                    if (!ReferenceEquals(directory, _ensuredFor))
-                    {
-                        _ensuredFor = directory;
-                        _ensured.Clear();
-                    }
+                    _ensuredFor = directory;
+                    _ensured.Clear();
+                }
 
-                    foreach (var name in (item.Studios ?? Array.Empty<string>()).Where(n => !string.IsNullOrWhiteSpace(n) && _ensured.TryAdd(n, true)))
-                    {
-                        await WriteStudioAsync(name, CancellationToken.None);
-                    }
-                }
-                catch (Exception ex)
+                // Jellyfin's studio items (logo, text) are others than the element saved: they need not hold it back
+                var names = StudiosOf(item).Where(n => _ensured.TryAdd(n, true)).ToList();
+                if (names.Count > 0)
                 {
-                    _logger.LogWarning(ex, "🏢 [STUDIOS] ⚠️ Could not settle the studios of '{Name}'", item.Name);
+                    _ = Task.Run(async () =>
+                    {
+                        foreach (var name in names) { await WriteStudioAsync(name, CancellationToken.None); }
+                    });
                 }
-            });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "🏢 [STUDIOS] ⚠️ Could not settle the studios of '{Name}'", item.Name);
+            }
         }
+
+        /// <summary>The studios of an element. Jellyfin reads one saved without any back with a single empty name</summary>
+        private static string[] StudiosOf(BaseItem item) => (item.Studios ?? Array.Empty<string>()).Where(s => !string.IsNullOrWhiteSpace(s)).ToArray();
 
         private static bool IsKind(BaseItem item) => item is Series || item is Season || item is Episode || item is Movie || item is Photo || item is PhotoAlbum || item is MusicVideo || item?.GetType() == typeof(Video);
 
@@ -207,8 +214,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 return false;
             }
 
-            var wanted = _store.Settle(TagsFor(item), item.Studios, fill);
-            if (wanted.SequenceEqual(item.Studios ?? Array.Empty<string>(), StringComparer.Ordinal))
+            var studios = StudiosOf(item);
+            var wanted = _store.Settle(TagsFor(item), studios, fill);
+            if (wanted.SequenceEqual(studios, StringComparer.Ordinal))
             {
                 return false;
             }

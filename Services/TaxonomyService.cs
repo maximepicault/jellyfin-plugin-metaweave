@@ -95,7 +95,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         // Jellyfin MERGES the tags of a refreshed item with the ones it already had instead of replacing them: a term a rule dropped at
         // import would stay next to the new ones. So the rules are also applied each time a managed item is saved (idempotent: once the
-        // terms are right, nothing changes, which also ends the event this very rewrite raises).
+        // terms are right, nothing changes, which also ends the event this very rewrite raises). Inside the event, on the copy just saved:
+        // the refresh that saves it waits; written later from another thread, that copy would overwrite what the refresh saved meanwhile.
         public Task StartAsync(CancellationToken cancellationToken)
         {
             _library.ItemUpdated += OnItemChanged;
@@ -124,24 +125,23 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 return;
             }
 
-            _ = Task.Run(async () =>
+            try
             {
-                try
+                if (_store.Load().Rules.Count > 0 && Change(item, out var genres, out var tags, out _, out _))
                 {
-                    if (_store.Load().Rules.Count > 0 && Change(item, out var genres, out var tags, out _, out _))
-                    {
-                        if (genres != null) { item.Genres = genres; }
-                        if (tags != null) { item.Tags = tags; }
-                        await item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None);
-                    }
+                    if (genres != null) { item.Genres = genres; }
+                    if (tags != null) { item.Tags = tags; }
+                    item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None).GetAwaiter().GetResult();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "🏷️ [TAXONOMY] ⚠️ Could not apply the rules to '{Name}'", item.Name);
+            }
 
-                    EnsureGenres(item.Genres);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "🏷️ [TAXONOMY] ⚠️ Could not apply the rules to '{Name}'", item.Name);
-                }
-            });
+            // Jellyfin's genre entries are others than the element saved: they need not hold it back
+            var names = item.Genres;
+            if (names?.Length > 0) { _ = Task.Run(() => EnsureGenres(names)); }
         }
 
         // Genre name → Jellyfin can open it. Jellyfin only creates a genre's own entry when something asks for it, and clicking a genre
@@ -438,17 +438,20 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 return new TaxonomyApplyStatus { Running = true, Message = "Une application des règles est déjà en cours." };
             }
 
-            var todo = ManagedItems().Where(i => Change(i, out _, out _, out _, out _)).ToList();
+            // The ids only: each one is read again when its turn comes, saving an old copy would undo what was written since
+            var todo = ManagedItems().Where(i => Change(i, out _, out _, out _, out _)).Select(i => i.Id).ToList();
             _status = new TaxonomyApplyStatus { Running = true, Total = todo.Count, StartedAt = DateTime.UtcNow };
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    foreach (var item in todo)
+                    foreach (var id in todo)
                     {
+                        BaseItem item = null;
                         try
                         {
-                            if (Change(item, out var genres, out var tags, out _, out _))
+                            item = _library.GetItemById(id);
+                            if (item != null && Change(item, out var genres, out var tags, out _, out _))
                             {
                                 if (genres != null) { item.Genres = genres; }
                                 if (tags != null) { item.Tags = tags; }
@@ -459,7 +462,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                         catch (Exception ex)
                         {
                             _status.Failed++;
-                            _logger.LogWarning(ex, "🏷️ [TAXONOMY] ⚠️ Could not rewrite the terms of '{Name}'", item.Name);
+                            _logger.LogWarning(ex, "🏷️ [TAXONOMY] ⚠️ Could not rewrite the terms of '{Name}'", item?.Name);
                         }
 
                         _status.Done++;

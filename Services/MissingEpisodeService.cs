@@ -429,7 +429,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         /// </summary>
         private async Task EnforceNumbersAsync(Episode episode, string key, int number, int? seasonNumber, CancellationToken cancellationToken)
         {
-            var current = _libraryManager.GetItemById(episode.Id) as Episode ?? episode;
+            // Gone meanwhile: writing it would bring it back
+            if (_libraryManager.GetItemById(episode.Id) is not Episode current)
+            {
+                return;
+            }
+
             if (current.IndexNumber == number && current.IndexNumberEnd == null && current.ParentIndexNumber == seasonNumber)
             {
                 return;
