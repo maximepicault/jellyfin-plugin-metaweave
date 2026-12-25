@@ -28,6 +28,7 @@ const shot = async name => { const r = await send('Page.captureScreenshot', { fo
 const until = async (expr, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await evalJs(expr)) return true; await wait(300); } console.log('⚠️ timeout:', expr); return false; };
 const C = '#CustomMetadataConfigPage';
 const click = sel => evalJs(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true;})()`);
+let stopped = false;
 try {
   await send('Page.enable'); await send('Runtime.enable');
   await size(1440, 1000);
@@ -84,4 +85,4 @@ try {
   await size(1920, 1100); await wait(500); await shot('R4-editor-content-1920');
   await size(412, 900, true); await wait(600); await shot('R5-editor-content-mobile');
   console.log('page errors:', await evalJs(`document.querySelectorAll('${C} #localTree .cm-t-item').length + ' rows in the tree'`));
-} finally { ws.close(); chrome.kill(); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch {} process.exit(0); }
+} catch (e) { stopped = true; console.log('FAIL stopped:', e.stack.split('\n').slice(0, 3).join(' ')); } finally { ws.close(); chrome.kill(); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch {} process.exit(stopped ? 1 : 0); }

@@ -107,6 +107,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                 }
 
                 movie.Studios = KnownMetadata.Studios(metadata, dumpMatch?.Tag, info.Path, false);
+                ItemDetails.Apply(metadata.Details, movie, info);
 
                 // The entry of a dump is remembered on the item: the next refreshes and the coverage screen use it
                 if (dumpMatch != null)

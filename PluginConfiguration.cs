@@ -218,9 +218,26 @@ namespace Jellyfin.Plugin.CustomMetadata
         public string Genres { get; set; } = "genres";
         public string GenresItemField { get; set; } = "name";  // Field to extract if genres is an array of objects
         
-        // Series-specific
-        public string Status { get; set; } = "status";
+        // Secondary facts of the element's page, read by ItemDetails (tolerant: "En cours", "-16", "82%"…). Empty = ignored
+        public string OriginalTitle { get; set; } = "originalTitle";
+        public string Tagline { get; set; } = "tagline";
+
+        /// <summary>Age rating. Jellyfin's parental control reads it, and a series' rating covers its episodes</summary>
+        public string OfficialRating { get; set; } = "officialRating";
+
+        /// <summary>Critics' rating: "82%", 82 or 8.2</summary>
+        public string CriticRating { get; set; } = "criticRating";
+
+        /// <summary>What Jellyfin sorts by instead of the title (or of the number, for a season)</summary>
+        public string SortTitle { get; set; } = "sortTitle";
         public string ProductionYear { get; set; } = "productionYear";
+
+        // Series only
+        public string Status { get; set; } = "status";
+        public string EndDate { get; set; } = "endDate";
+
+        /// <summary>YouTube address: the only trailer jellyfin-web plays</summary>
+        public string Trailer { get; set; } = "trailer";
         
         // Episode-specific
         public string IndexNumber { get; set; } = "indexNumber";

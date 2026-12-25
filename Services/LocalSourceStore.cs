@@ -62,6 +62,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         public List<string> Tags { get; set; } = new List<string>();
         public List<string> Genres { get; set; } = new List<string>();
 
+        // Secondary facts of the sheet (ItemDetails reads them like an API's)
+        public string OriginalTitle { get; set; }
+        public string Tagline { get; set; }
+        public string OfficialRating { get; set; }
+        public string SortTitle { get; set; }
+
         /// <summary>Private editing note: kept in the plugin's file only, never served to Jellyfin</summary>
         public string Note { get; set; }
         public string Poster { get; set; }
@@ -89,6 +95,15 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
     public class LocalSeries : LocalNode
     {
+        /// <summary>Name of a SeriesStatus of Jellyfin; empty = said by the end date</summary>
+        public string Status { get; set; }
+
+        /// <summary>yyyy-MM-dd, or a year alone</summary>
+        public string EndDate { get; set; }
+
+        /// <summary>YouTube address</summary>
+        public string Trailer { get; set; }
+
         public List<LocalSeason> Seasons { get; set; } = new List<LocalSeason>();
     }
 
@@ -764,6 +779,18 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             node.PremiereDate = CleanDate(node.PremiereDate);
             node.Tags = CleanList(node.Tags);
             node.Genres = CleanList(node.Genres);
+            node.OriginalTitle = Clean(HtmlText.Decode(node.OriginalTitle));
+            node.Tagline = Clean(HtmlText.Decode(node.Tagline));
+            node.OfficialRating = Clean(node.OfficialRating);
+            node.SortTitle = Clean(node.SortTitle);
+            if (node is LocalSeries series)
+            {
+                series.Status = ItemDetails.ParseStatus(series.Status, null)?.ToString();
+                var year = series.EndDate?.Trim();
+                series.EndDate = year?.Length == 4 && year.All(char.IsAsciiDigit) ? year : CleanDate(series.EndDate);
+                series.Trailer = Clean(series.Trailer);
+            }
+
             node.Note = string.IsNullOrWhiteSpace(node.Note) ? null : node.Note.Trim();
             node.Poster = Clean(node.Poster);
             node.Backdrop = Clean(node.Backdrop);
@@ -1049,6 +1076,17 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             if (node.Tags?.Count > 0) json["tags"] = node.Tags;
             if (node.Genres?.Count > 0) json["genres"] = node.Genres;
+            Put(json, "originalTitle", node.OriginalTitle);
+            Put(json, "tagline", node.Tagline);
+            Put(json, "officialRating", node.OfficialRating);
+            Put(json, "sortTitle", node.SortTitle);
+            if (node is LocalSeries series)
+            {
+                Put(json, "status", series.Status);
+                Put(json, "endDate", series.EndDate);
+                Put(json, "trailer", series.Trailer);
+            }
+
             Put(json, "poster", node.Poster);
             Put(json, "backdrop", node.Backdrop);
             Put(json, "banner", node.Banner);

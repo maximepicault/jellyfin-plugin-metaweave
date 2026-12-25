@@ -63,7 +63,7 @@ Requires the .NET 10 SDK.
    The prefix is read up to the **first** hyphen. A tag is only looked up in the item's **own** file or folder name (never in the full path).
 4. Run a library scan. To apply a change to items that are already enriched, use "Replace all metadata".
 
-The fields, the JSON path notation and sample responses are described in [`docs/`](docs/), in particular [`JSON_MAPPING_GUIDE.md`](docs/JSON_MAPPING_GUIDE.md) and [`GUIDE_TAGS.md`](docs/GUIDE_TAGS.md).
+The fields, the JSON path notation and sample responses are described in [`docs/`](docs/), in particular [`JSON_MAPPING_GUIDE.md`](docs/JSON_MAPPING_GUIDE.md) and [`GUIDE_TAGS.md`](docs/GUIDE_TAGS.md). Besides titles, synopses, dates, genres, tags, cast and pictures, a source can give an original title, a tagline, an age rating (used by Jellyfin's parental control), the critics' rating, a sort title, a trailer, and a series' status and last year; and a « Page d'origine » link to the element's page on its site.
 
 ### Missing episodes
 

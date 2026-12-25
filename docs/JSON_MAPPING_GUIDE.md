@@ -86,6 +86,17 @@ tags || categories[].label    → the tags list, or the labels of "categories" w
 - It works in every field of every mapping: series, season, video/episode, episode list, cast, images and people.
 - A path without `||` behaves as before.
 
+### A fixed value: `"…"`
+
+Between double quotes, a path is not a path but the value itself, the same for every element:
+
+```
+"16"                          → every element is rated 16
+rating || "16"                → the API's rating, or 16 when it gives none
+```
+
+It works in every text field of every mapping.
+
 ---
 
 ## ⚙️ Where to configure it
@@ -106,6 +117,28 @@ tags || categories[].label    → the tags list, or the labels of "categories" w
 | Cast | `Cast` | array | `cast`, `actors`, `credits.cast` |
 
 **Dates.** ISO dates (`2024-04-03`, `2024-04-03T18:30:00Z`) are the safest: they are the same day whatever the server's time zone, and one without a time zone is read as UTC. `25/12/2023` works too; `03/04/2024` could be April or March, so it is read in Jellyfin's display language (Dashboard → General). **Ratings** may be numbers or text, with a dot or a comma (`8.5`, `"8,5"`).
+
+### Other facts of the page
+
+They are under « Autres informations de la fiche » (folded: most APIs have none of them; the status and the last broadcast of a series are with its text). An empty path, or a path the answer does not have, changes nothing.
+
+| Jellyfin field | Config field | For | What is understood |
+|----------------|--------------|-----|--------------------|
+| Original title | `OriginalTitle` | all | text |
+| Tagline | `Tagline` | videos, series | text |
+| Age rating | `OfficialRating` | all | `16`, `-16`, `16+`, `16 ans` → 16; `TV-MA`, `FR-12` as written; a yes / no called `adult`, `nsfw`… → 18. Jellyfin's parental control uses it, and an episode without a rating takes its series' |
+| Critics' rating | `CriticRating` | videos, series | out of 100, out of 10, or `82%` |
+| Sort title | `SortTitle` | all | text; for a season it sorts those without a number (`01`, `02`…) |
+| First year | `ProductionYear` | films, series | a year, or a date; empty = the year of the release date, unless another one is in the folder's name or was typed in Jellyfin |
+| Trailer | `Trailer` | films, series | a YouTube address, the only one Jellyfin's web client plays |
+| Status | `Status` | series | running, ended or announced, in English or French (`ongoing`, `Returning Series`, `terminée`…); a yes / no works when its name says what it means (`finished`, `isActive`). Any other word is ignored |
+| Last broadcast | `EndDate` | series | a date or a year: « 2019 - 2022 » on the page. In the past, with no status given: the series is over |
+
+With several paths (`state || finished`), the first one whose value is understood is used.
+
+A local source has the same fields in its editor, under « Autres informations ».
+
+**Link to the source's page.** « Lien vers le site de la source » (section « Général ») takes the address of an element's page on the site, with `{id}` in place of its identifier (`https://example.org/videos/{id}`): its page in Jellyfin then shows a « Page d'origine » link.
 
 ### Cast fields (inside each cast object)
 

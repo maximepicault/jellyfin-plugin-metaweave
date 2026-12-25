@@ -153,6 +153,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                     Name = GetSeasonName(metadata.Title, info.Name),
                     Overview = metadata.Overview,
                     PremiereDate = metadata.PremiereDate,
+                    CommunityRating = metadata.CommunityRating,
 
                     // Always return the season number: otherwise "Replace all metadata" sets it to null
                     IndexNumber = info.IndexNumber
@@ -166,7 +167,13 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                     season.Tags = seasonTags;
                 }
 
+                foreach (var genre in TaxonomyStore.Genres(metadata.Genres))
+                {
+                    season.AddGenre(genre);
+                }
+
                 season.Studios = KnownMetadata.Studios(metadata, idWithPrefix, info.Path, true);
+                ItemDetails.Apply(metadata.Details, season, info);
 
                 // Store the source ID in the ProviderIds (with prefix)
                 season.ProviderIds["custom"] = idWithPrefix;

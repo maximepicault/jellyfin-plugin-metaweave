@@ -353,6 +353,18 @@
         #CustomMetadataConfigPage .cm-grid .cm-span { grid-column: 1 / -1; }
         #CustomMetadataConfigPage .cm-grid h4 { grid-column: 1 / -1; margin: 8px 0 -4px; padding-bottom: 8px; border-bottom: 1px solid var(--cm-border); font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cm-muted); }
         #CustomMetadataConfigPage .cm-grid h4:first-child { margin-top: 0; }
+        #CustomMetadataConfigPage .cm-slot { display: contents; }
+        /* a group that is rarely filled: its title is a heading like the others, folded */
+        #CustomMetadataConfigPage .cm-fold { grid-column: 1 / -1; }
+        #CustomMetadataConfigPage .cm-fold > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0; border-bottom: 1px solid var(--cm-border); font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cm-muted); cursor: pointer; list-style: none; }
+        #CustomMetadataConfigPage .cm-fold > summary::-webkit-details-marker { display: none; }
+        #CustomMetadataConfigPage .cm-fold > summary::before { content: "▸"; font-size: 14px; }
+        #CustomMetadataConfigPage .cm-fold[open] > summary::before { content: "▾"; }
+        #CustomMetadataConfigPage .cm-fold > summary:hover { color: inherit; }
+        #CustomMetadataConfigPage .cm-fold > summary:focus-visible { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
+        #CustomMetadataConfigPage .cm-fold > summary span { margin-left: auto; font-weight: 400; letter-spacing: 0; text-transform: none; }
+        #CustomMetadataConfigPage .cm-fold > .cm-grid { margin-top: 16px; }
+        #CustomMetadataConfigPage .cm-fold > .cm-hint { margin: 12px 0 0; }
         #CustomMetadataConfigPage .cm-mono input { font-family: monospace; }
         #CustomMetadataConfigPage .cm-hint { margin-top: 6px; font-size: 13px; line-height: 1.45; color: var(--cm-muted); }
         #CustomMetadataConfigPage .cm-header-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
@@ -1043,6 +1055,15 @@
                             </div>
                             <div class="cm-hint">Au moins un. Décocher masque la partie sans effacer ses réglages.</div>
                         </div>
+                        <details class="cm-fold" id="srcPages" data-types="api local dump">
+                            <summary>Lien vers le site de la source</summary>
+                            <p class="cm-hint">Adresse de la page d&#x27;un élément sur le site, avec {id} à la place de son identifiant. La fiche dans Jellyfin reçoit alors un lien « Page d&#x27;origine ». Vide = pas de lien.</p>
+                            <div class="cm-grid cm-mono">
+                                <div class="inputContainer cm-span"><label class="inputLabel" for="srcPageVideo">Vidéo ou épisode</label><input is="emby-input" type="text" id="srcPageVideo" placeholder="https://exemple.fr/videos/{id}" /></div>
+                                <div class="inputContainer cm-span" data-types="api local"><label class="inputLabel" for="srcPageSeason">Source ou saison</label><input is="emby-input" type="text" id="srcPageSeason" placeholder="https://exemple.fr/chaines/{id}" /></div>
+                                <div class="inputContainer cm-span" data-types="api local"><label class="inputLabel" for="srcPageSeries">Série</label><input is="emby-input" type="text" id="srcPageSeries" placeholder="https://exemple.fr/series/{id}" /></div>
+                            </div>
+                        </details>
                         <div class="cm-contents" data-types="api local dump">
                             <label class="cm-content-choice"><input type="checkbox" id="srcLinkEpisodeAlbums" /><span><strong>Photos des albums sur les épisodes</strong><small>Un album portant le même identifiant qu'un épisode ({préfixe-123} dans le nom du dossier, sinon son identifiant externe) ajoute ses photos au bouton « Photos » de l'épisode. Une source locale de même préfixe, « Albums photo » coché, liste alors ces albums et leurs fichiers. Demande « Galerie photos des épisodes » (onglet Réglages). À laisser décoché si les vidéos et les albums sont numérotés séparément.</small></span></label>
                         </div>
@@ -1305,7 +1326,7 @@
                         </div>
                     </section>
                     <section class="cm-pane cm-mono" data-section="video" aria-labelledby="paneTitle-video" hidden>
-                        <div><h3 class="cm-pane-title" id="paneTitle-video">Mappings · Vidéo / épisode</h3><p class="cm-pane-intro">Où trouver chaque information dans la réponse JSON. Un champ vide est ignoré : la valeur affichée en grisé n&#x27;est pas appliquée.</p><details class="cm-syntax"><summary>Syntaxe des chemins</summary><ul><li><code>data.title</code> : notation pointée, sensible à la casse.</li><li><code>title || name</code> : plusieurs chemins, le premier qui existe et n&#x27;est pas vide est utilisé.</li><li><code>[0].name</code> : premier élément quand l&#x27;API répond par une liste ; <code>results[0].name</code> pour une liste dans un objet.</li><li><code>tagList[].label</code> : un champ de chaque élément d&#x27;un tableau.</li></ul></details></div>
+                        <div><h3 class="cm-pane-title" id="paneTitle-video">Mappings · Vidéo / épisode</h3><p class="cm-pane-intro">Où trouver chaque information dans la réponse JSON. Un champ vide est ignoré : la valeur affichée en grisé n&#x27;est pas appliquée.</p><details class="cm-syntax"><summary>Syntaxe des chemins</summary><ul><li><code>data.title</code> : notation pointée, sensible à la casse.</li><li><code>title || name</code> : plusieurs chemins, le premier qui existe et n&#x27;est pas vide est utilisé.</li><li><code>&quot;FR-16&quot;</code> : entre guillemets, une valeur fixe, la même pour tous les éléments (<code>rating || &quot;FR-16&quot;</code> : seulement quand l&#x27;API n&#x27;en donne pas).</li><li><code>[0].name</code> : premier élément quand l&#x27;API répond par une liste ; <code>results[0].name</code> pour une liste dans un objet.</li><li><code>tagList[].label</code> : un champ de chaque élément d&#x27;un tableau.</li></ul></details></div>
                         <div class="cm-grid">
                         <h4>Texte</h4>
                         <div class="inputContainer">
@@ -1400,6 +1421,8 @@
                             <input is="emby-input" type="text" id="srcVideoGenresItemField" placeholder="name" data-count="1" />
                             <div class="cm-hint">Champ extrait de chaque élément (name, label…).</div>
                         </div>
+                        <div class="cm-slot" data-more="V:sheet"></div>
+                        <div class="cm-slot" data-more="V:cast"></div>
                         <h4>Images</h4>
                         <div class="inputContainer">
                             <label class="inputLabel" for="srcVideoPoster">Affiche</label>
@@ -1427,7 +1450,7 @@
                         </div>
                     </section>
                     <section class="cm-pane cm-mono" data-section="season" aria-labelledby="paneTitle-season" hidden>
-                        <div><h3 class="cm-pane-title" id="paneTitle-season">Mappings · Source / saison</h3><p class="cm-pane-intro">Où trouver chaque information pour une source ou une saison (une chaîne YouTube, par exemple). Un champ vide est ignoré : la valeur affichée en grisé n&#x27;est pas appliquée.</p><details class="cm-syntax"><summary>Syntaxe des chemins</summary><ul><li><code>data.title</code> : notation pointée, sensible à la casse.</li><li><code>title || name</code> : plusieurs chemins, le premier qui existe et n&#x27;est pas vide est utilisé.</li><li><code>[0].name</code> : premier élément quand l&#x27;API répond par une liste ; <code>results[0].name</code> pour une liste dans un objet.</li><li><code>tagList[].label</code> : un champ de chaque élément d&#x27;un tableau.</li></ul></details></div>
+                        <div><h3 class="cm-pane-title" id="paneTitle-season">Mappings · Source / saison</h3><p class="cm-pane-intro">Où trouver chaque information pour une source ou une saison (une chaîne YouTube, par exemple). Un champ vide est ignoré : la valeur affichée en grisé n&#x27;est pas appliquée.</p><details class="cm-syntax"><summary>Syntaxe des chemins</summary><ul><li><code>data.title</code> : notation pointée, sensible à la casse.</li><li><code>title || name</code> : plusieurs chemins, le premier qui existe et n&#x27;est pas vide est utilisé.</li><li><code>&quot;FR-16&quot;</code> : entre guillemets, une valeur fixe, la même pour tous les éléments (<code>rating || &quot;FR-16&quot;</code> : seulement quand l&#x27;API n&#x27;en donne pas).</li><li><code>[0].name</code> : premier élément quand l&#x27;API répond par une liste ; <code>results[0].name</code> pour une liste dans un objet.</li><li><code>tagList[].label</code> : un champ de chaque élément d&#x27;un tableau.</li></ul></details></div>
                         <div class="cm-grid">
                         <h4>Texte</h4>
                         <div class="inputContainer">
@@ -1438,6 +1461,11 @@
                             <label class="inputLabel" for="srcSourceOverview">Synopsis</label>
                             <input is="emby-input" type="text" id="srcSourceOverview" placeholder="overview" data-count="1" />
                         </div>
+                        <div class="cm-slot" data-more="S:text"></div>
+                        <h4>Classement</h4>
+                        <div class="cm-slot" data-more="S:class"></div>
+                        <div class="cm-slot" data-more="S:sheet"></div>
+                        <div class="cm-slot" data-more="S:cast"></div>
                         <h4>Images</h4>
                         <div class="inputContainer">
                             <label class="inputLabel" for="srcSourcePoster">Affiche</label>
@@ -1452,10 +1480,11 @@
                             <input is="emby-input" type="text" id="srcSourceImagesArray" placeholder="images" data-count="1" />
                             <div class="cm-hint">Chemin vers un tableau d&#x27;images.</div>
                         </div>
+                        <div class="cm-slot" data-more="S:image"></div>
                         </div>
                     </section>
                     <section class="cm-pane cm-mono" data-section="series" aria-labelledby="paneTitle-series" hidden>
-                        <div><h3 class="cm-pane-title" id="paneTitle-series">Mappings · Série</h3><p class="cm-pane-intro">Où trouver chaque information pour une série. Un champ vide est ignoré : la valeur affichée en grisé n&#x27;est pas appliquée.</p><details class="cm-syntax"><summary>Syntaxe des chemins</summary><ul><li><code>data.title</code> : notation pointée, sensible à la casse.</li><li><code>title || name</code> : plusieurs chemins, le premier qui existe et n&#x27;est pas vide est utilisé.</li><li><code>[0].name</code> : premier élément quand l&#x27;API répond par une liste ; <code>results[0].name</code> pour une liste dans un objet.</li><li><code>tagList[].label</code> : un champ de chaque élément d&#x27;un tableau.</li></ul></details></div>
+                        <div><h3 class="cm-pane-title" id="paneTitle-series">Mappings · Série</h3><p class="cm-pane-intro">Où trouver chaque information pour une série. Un champ vide est ignoré : la valeur affichée en grisé n&#x27;est pas appliquée.</p><details class="cm-syntax"><summary>Syntaxe des chemins</summary><ul><li><code>data.title</code> : notation pointée, sensible à la casse.</li><li><code>title || name</code> : plusieurs chemins, le premier qui existe et n&#x27;est pas vide est utilisé.</li><li><code>&quot;FR-16&quot;</code> : entre guillemets, une valeur fixe, la même pour tous les éléments (<code>rating || &quot;FR-16&quot;</code> : seulement quand l&#x27;API n&#x27;en donne pas).</li><li><code>[0].name</code> : premier élément quand l&#x27;API répond par une liste ; <code>results[0].name</code> pour une liste dans un objet.</li><li><code>tagList[].label</code> : un champ de chaque élément d&#x27;un tableau.</li></ul></details></div>
                         <div class="cm-grid">
                         <h4>Texte</h4>
                         <div class="inputContainer">
@@ -1466,9 +1495,16 @@
                             <label class="inputLabel" for="srcSeriesOverview">Synopsis</label>
                             <input is="emby-input" type="text" id="srcSeriesOverview" placeholder="overview" data-count="1" />
                         </div>
+                        <div class="cm-slot" data-more="R:text"></div>
                         <div class="inputContainer">
                             <label class="inputLabel" for="srcSeriesStatus">Statut</label>
                             <input is="emby-input" type="text" id="srcSeriesStatus" placeholder="status" data-count="1" />
+                            <div class="cm-hint">En cours, terminée ou à venir, en français ou en anglais. Un oui / non convient aussi (<code>finished</code>, <code>isActive</code>…).</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel" for="srcSeriesEnd">Dernière diffusion</label>
+                            <input is="emby-input" type="text" id="srcSeriesEnd" placeholder="endDate" />
+                            <div class="cm-hint">Une date ou une année : « 2019 - 2022 » sur la fiche.</div>
                         </div>
                         <div class="cm-selectfield cm-span">
                             <div class="selectContainer">
@@ -1477,6 +1513,10 @@
                             </div>
                             <div class="cm-hint">Reconnaît « #voyage #montagne » ou « Action, Comédie, Drame » (éléments courts, sans phrase). La description est alors vidée et ses éléments ajoutés à la liste choisie. Une vraie description n&#x27;est pas touchée.</div>
                         </div>
+                        <h4>Classement</h4>
+                        <div class="cm-slot" data-more="R:class"></div>
+                        <div class="cm-slot" data-more="R:sheet"></div>
+                        <div class="cm-slot" data-more="R:cast"></div>
                         <h4>Images</h4>
                         <div class="inputContainer">
                             <label class="inputLabel" for="srcSeriesPoster">Affiche</label>
@@ -1486,10 +1526,11 @@
                             <label class="inputLabel" for="srcSeriesBackdrop">Fond</label>
                             <input is="emby-input" type="text" id="srcSeriesBackdrop" placeholder="backdrop" data-count="1" />
                         </div>
+                        <div class="cm-slot" data-more="R:image"></div>
                         </div>
                     </section>
                     <section class="cm-pane cm-mono" data-section="episodes" aria-labelledby="paneTitle-episodes" hidden>
-                        <div><h3 class="cm-pane-title" id="paneTitle-episodes">Mappings · Liste des épisodes</h3><p class="cm-pane-intro">Réponse de l&#x27;endpoint « Liste des épisodes ». Les champs de chaque épisode sont relatifs à l&#x27;élément du tableau. Un champ vide reprend la valeur affichée en grisé, sauf le tableau et la pagination.</p><details class="cm-syntax"><summary>Syntaxe des chemins</summary><ul><li><code>data.title</code> : notation pointée, sensible à la casse.</li><li><code>title || name</code> : plusieurs chemins, le premier qui existe et n&#x27;est pas vide est utilisé.</li><li><code>[0].name</code> : premier élément quand l&#x27;API répond par une liste ; <code>results[0].name</code> pour une liste dans un objet.</li><li><code>tagList[].label</code> : un champ de chaque élément d&#x27;un tableau.</li></ul></details></div>
+                        <div><h3 class="cm-pane-title" id="paneTitle-episodes">Mappings · Liste des épisodes</h3><p class="cm-pane-intro">Réponse de l&#x27;endpoint « Liste des épisodes ». Les champs de chaque épisode sont relatifs à l&#x27;élément du tableau. Un champ vide reprend la valeur affichée en grisé, sauf le tableau et la pagination.</p><details class="cm-syntax"><summary>Syntaxe des chemins</summary><ul><li><code>data.title</code> : notation pointée, sensible à la casse.</li><li><code>title || name</code> : plusieurs chemins, le premier qui existe et n&#x27;est pas vide est utilisé.</li><li><code>&quot;FR-16&quot;</code> : entre guillemets, une valeur fixe, la même pour tous les éléments (<code>rating || &quot;FR-16&quot;</code> : seulement quand l&#x27;API n&#x27;en donne pas).</li><li><code>[0].name</code> : premier élément quand l&#x27;API répond par une liste ; <code>results[0].name</code> pour une liste dans un objet.</li><li><code>tagList[].label</code> : un champ de chaque élément d&#x27;un tableau.</li></ul></details></div>
                         <div class="cm-grid">
                         <h4>Réponse</h4>
                         <div class="inputContainer">
@@ -1932,6 +1973,7 @@
             // seasons or episodes: Jellyfin then never calls them for that library, and nothing in the log says why. Read-only check.
             function checkLibraryProviders(config) {
                 var box = document.querySelector('#libraryWarn');
+                if (!box) { return; }   // the page was left before its configuration arrived
                 box.hidden = true; box.textContent = '';
                 var active = (config.Sources || []).some(function(s) { return s.Enabled !== false && s.SourceType !== 'People'; });
                 libraryIssues = null;
@@ -2476,6 +2518,7 @@
                 renderHeaders();
                 
                 fillAlbumFields({});
+                fillSheetFields({});
                 applyMappingDefaults();
                 fillStudioFields({ Prefix: (known && known.Prefix) || '' });
                 // After the form's reset(), which would put this hidden field back to its original value
@@ -2576,6 +2619,7 @@
                 document.querySelector('#srcSeriesPoster').value = sem.PosterUrl || '';
                 document.querySelector('#srcSeriesBackdrop').value = sem.BackdropUrl || '';
                 document.querySelector('#srcSeriesOverviewList').value = sem.OverviewListTarget || '';
+                fillSheetFields(source);
 
                 // Episode list
                 fillEpisodeListFields(source.EpisodeListEndpoint, source.EpisodeListMappings || {});
@@ -2972,6 +3016,7 @@
             // and a tags / genres field takes every element of a list ([]) instead of the first ([0])
             function pathFor(path, field) {
                 if (!field) { return path; }
+                var clicked = path;
                 var inList = field.closest('.cm-pane').getAttribute('data-section') === 'episodes';
                 if (inList && field.id !== 'srcListItemsPath') {
                     var at = path.indexOf('[0]');
@@ -2981,6 +3026,19 @@
                 if ((field.closest('.cm-pane').getAttribute('data-section') === 'photo' && field.id !== 'srcPhotoList') || /^srcPhotoStudio/.test(field.id)) {
                     var entry = qs('#srcPhotoList').value.trim() + '[0]';
                     if (path.indexOf(entry) === 0) { path = path.slice(entry.length).replace(/^\./, ''); }
+                }
+                // People: the list itself (a click on it, or on something of its first entry), then fields relative to one of its entries,
+                // which the list says: an entry may hold a list of its own (« cast[0].images[0].url »)
+                var people = /^(src(?:Video|Source|Series|Album|Photo)Cast)([A-Z]?)/.exec(field.id);
+                if (people) {
+                    var last = path.lastIndexOf('[0]');
+                    if (!people[2]) {
+                        var isList = pickRows.some(function(row) { return row.path === clicked && Array.isArray(row.value); });
+                        return isList || last <= 0 ? path : path.slice(0, last);
+                    }
+                    var inside = qs('#' + people[1]).value.split('||').map(function(list) { return list.trim().replace(/\[\]/g, '[0]') + '[0]'; })
+                        .filter(function(entry) { return entry !== '[0]' && path.indexOf(entry) === 0; })[0];
+                    return (inside ? path.slice(inside.length) : last < 0 ? path : path.slice(last + 3)).replace(/^\./, '');
                 }
                 if (/(Tags|Genres|[a-z]Studio|StudioCode)$/.test(field.id)) { path = path.replace('[0]', '[]'); }
                 return path;
@@ -3282,6 +3340,7 @@
                 var base = (index >= 0 && currentConfig && currentConfig.Sources && currentConfig.Sources[index]) || {};
                 raw.VideoFieldMappings.ImagesArray = document.querySelector('#srcVideoImagesArray').value || '';
                 raw.SourceFieldMappings.ImagesArray = document.querySelector('#srcSourceImagesArray').value || '';
+                readSheetFields(raw);
                 var merged = Object.assign({}, base, raw);
                 ['VideoFieldMappings', 'SourceFieldMappings', 'SeriesFieldMappings', 'EpisodeListMappings'].forEach(function(key) {
                     merged[key] = Object.assign({}, base[key] || {}, raw[key]);
@@ -3393,6 +3452,72 @@
                 '#srcPhotoRating': 'communityRating', '#srcAlbumCast': 'cast', '#srcAlbumCastName': 'name', '#srcAlbumCastRole': 'role', '#srcAlbumCastImage': 'image',
                 '#srcPhotoCast': 'cast', '#srcPhotoCastName': 'name', '#srcPhotoCastRole': 'role', '#srcPhotoCastImage': 'image', '#srcPhotoTags': 'tags', '#srcPhotoTagsItemField': 'label', '#srcPhotoGenres': 'genres', '#srcPhotoGenresItemField': 'name'
             };
+
+            // ---- Fields the mappings of the videos, seasons and series have in common ----
+            // group, end of the input's id, FieldMapping property, label, usual path, hint, mappings (V: videos, S: seasons, R: series)
+            var SHEET_MAPPINGS = { V: ['srcVideo', 'VideoFieldMappings'], S: ['srcSource', 'SourceFieldMappings'], R: ['srcSeries', 'SeriesFieldMappings'] };
+            var SHEET_FIELDS = [
+                ['text', 'Date', 'PremiereDate', 'Date de sortie', 'premiereDate', '', 'SR'],
+                ['text', 'Rating', 'CommunityRating', 'Note', 'communityRating', '', 'SR'],
+                ['class', 'Tags', 'Tags', 'Tags (tableau)', 'tags', 'Par exemple tags ou data.genres.', 'SR'],
+                ['class', 'TagsItemField', 'TagsItemField', 'Champ de chaque tag', 'label', 'Champ extrait de chaque élément (label, name…).', 'SR'],
+                ['class', 'Genres', 'Genres', 'Genres (tableau)', 'genres', 'Par exemple genres ou data.categories.', 'SR'],
+                ['class', 'GenresItemField', 'GenresItemField', 'Champ de chaque genre', 'name', 'Champ extrait de chaque élément (name, label…).', 'SR'],
+                ['sheet', 'Original', 'OriginalTitle', 'Titre original', 'originalTitle', 'Affiché sous le titre.', 'VSR'],
+                ['sheet', 'Tagline', 'Tagline', 'Accroche', 'tagline', 'La phrase mise en avant avant le synopsis.', 'VR'],
+                ['sheet', 'Age', 'OfficialRating', 'Classification par âge', 'officialRating', '« 16 », « -16 », « TV-MA »… Le contrôle parental de Jellyfin s\'en sert. La même partout : entre guillemets, <code>"16"</code>.', 'VSR'],
+                ['sheet', 'Critics', 'CriticRating', 'Note des critiques', 'criticRating', 'Sur 100, sur 10 ou « 82 % ».', 'VR'],
+                ['sheet', 'Year', 'ProductionYear', 'Première année', 'productionYear', 'Vide = celle de la date de sortie.', 'R'],
+                ['sheet', 'Year', 'ProductionYear', 'Année (films)', 'productionYear', 'Vide = celle de la date de sortie.', 'V'],
+                ['sheet', 'Trailer', 'Trailer', 'Bande-annonce', 'trailer', 'Une adresse YouTube : Jellyfin ne lit que celles-là.', 'R'],
+                ['sheet', 'Trailer', 'Trailer', 'Bande-annonce (films)', 'trailer', 'Une adresse YouTube : Jellyfin ne lit que celles-là.', 'V'],
+                ['sheet', 'Sort', 'SortTitle', 'Titre de tri', 'sortTitle', 'Sert au classement à la place du titre.', 'VR'],
+                ['sheet', 'Sort', 'SortTitle', 'Titre de tri', 'sortTitle', 'Range les saisons sans numéro : « 01 », « 02 »…', 'S'],
+                ['cast', 'Cast', 'Cast', 'Personnes (tableau)', 'cast', 'Une liste de noms, ou d\'objets dont les champs suivent.', 'VSR'],
+                ['cast', 'CastName', 'CastName', 'Nom', 'name', '', 'VSR'],
+                ['cast', 'CastRole', 'CastRole', 'Rôle', 'role', '', 'VSR'],
+                ['cast', 'CastType', 'CastType', 'Métier', 'type', '« Actor », « Director », « Writer »… Inconnu = acteur.', 'VSR'],
+                ['cast', 'CastImage', 'CastImage', 'Photo', 'image', 'Adresse web de la photo.', 'VSR'],
+                ['image', 'Thumb', 'ThumbUrl', 'Miniature', 'thumb', '', 'SR'],
+                ['image', 'Logo', 'LogoUrl', 'Logo', 'logo', '', 'R'],
+                ['image', 'Banner', 'BannerUrl', 'Bannière', 'banner', '', 'R'],
+                ['image', 'ImagesArray', 'ImagesArray', 'Tableau d\'images', 'images', 'Chemin vers un tableau d\'images.', 'R']
+            ];
+            var SHEET_FOLDS = { sheet: ['Autres informations de la fiche', 'titre original, classification…'], cast: ['Distribution', 'personnes données par l\'API'] };
+            function eachSheetField(run) {
+                SHEET_FIELDS.forEach(function(f) {
+                    f[6].split('').forEach(function(m) { run('#' + SHEET_MAPPINGS[m][0] + f[1], SHEET_MAPPINGS[m][1], f); });
+                });
+            }
+            Array.prototype.forEach.call(document.querySelectorAll('#CustomMetadataConfigPage [data-more]'), function(slot) {
+                var at = slot.getAttribute('data-more').split(':'), fold = SHEET_FOLDS[at[1]];
+                var html = SHEET_FIELDS.filter(function(f) { return f[0] === at[1] && f[6].indexOf(at[0]) >= 0; }).map(function(f) {
+                    var id = SHEET_MAPPINGS[at[0]][0] + f[1];
+                    return '<div class="inputContainer"><label class="inputLabel" for="' + id + '">' + f[3] + '</label>'
+                        + '<input is="emby-input" type="text" id="' + id + '" placeholder="' + f[4] + '"' + (fold ? '' : ' data-count="1"') + ' />'
+                        + (f[5] ? '<div class="cm-hint">' + f[5] + '</div>' : '') + '</div>';
+                }).join('');
+                slot.innerHTML = fold ? '<details class="cm-fold"><summary>' + fold[0] + '<span>' + fold[1] + '</span></summary><div class="cm-grid">' + html + '</div></details>' : html;
+            });
+            FIELD_DEFAULTS['#srcSeriesEnd'] = 'endDate';
+            eachSheetField(function(id, mapping, f) { FIELD_DEFAULTS[id] = f[4]; });
+
+            function fillSheetFields(source) {
+                eachSheetField(function(id, mapping, f) { qs(id).value = (source[mapping] || {})[f[2]] || ''; });
+                qs('#srcSeriesEnd').value = (source.SeriesFieldMappings || {}).EndDate || '';
+                qs('#srcPageVideo').value = source.VideoPageUrl || '';
+                qs('#srcPageSeason').value = source.SeasonPageUrl || '';
+                qs('#srcPageSeries').value = source.SeriesPageUrl || '';
+                qs('#srcPages').open = !!(source.VideoPageUrl || source.SeasonPageUrl || source.SeriesPageUrl);
+            }
+
+            function readSheetFields(raw) {
+                eachSheetField(function(id, mapping, f) { raw[mapping][f[2]] = qs(id).value.trim(); });
+                raw.SeriesFieldMappings.EndDate = qs('#srcSeriesEnd').value.trim();
+                raw.VideoPageUrl = qs('#srcPageVideo').value.trim();
+                raw.SeasonPageUrl = qs('#srcPageSeason').value.trim();
+                raw.SeriesPageUrl = qs('#srcPageSeries').value.trim();
+            }
 
             // ---- Content of a source (videos, photo albums) and the album / photo mappings ----
             // Input id suffix → FieldMapping property
@@ -3561,6 +3686,7 @@
 
             // The elements already in the library take their new studio when asked: it replaces the one they have
             function offerStudio(source) {
+                if (!qs('#srcStudioSay')) { return; }   // the page was left while the source was being saved
                 var changed = studioTouched && studioChoice() !== studioWas;
                 studioTouched = false;
                 studioWas = studioChoice();
@@ -4864,7 +4990,9 @@
                 var fields = { Title: 'title', Overview: 'overview', PremiereDate: 'premiereDate', CommunityRating: 'communityRating',
                     Tags: 'tags', TagsItemField: 'label', Genres: 'genres', GenresItemField: 'name', SeriesName: '', IndexNumber: 'indexNumber',
                     PosterUrl: 'poster', BackdropUrl: 'backdrop', ThumbUrl: 'thumb', LogoUrl: 'logo', BannerUrl: 'banner', ImagesArray: 'images', ImageUrl: 'url', ImageType: 'type', OverviewListTarget: '',
-                    ChaptersArray: 'chapters', ChapterTime: 'time', ChapterTitle: 'title', ChapterEnd: 'end', ChapterTimeUnit: 'seconds', ChaptersFromOverview: false };
+                    ChaptersArray: 'chapters', ChapterTime: 'time', ChapterTitle: 'title', ChapterEnd: 'end', ChapterTimeUnit: 'seconds', ChaptersFromOverview: false,
+                    Status: 'status', EndDate: 'endDate' };
+                SHEET_FIELDS.forEach(function(f) { if (!(f[2] in fields)) { fields[f[2]] = f[4]; } });
                 source.SourceType = 'Local';
                 source.LocalDataId = localDataId;
                 source.BaseUrl = 'local://local';
@@ -5759,6 +5887,26 @@
                     + '<div class="cm-hint">' + hint + '</div></div>';
             }
 
+            // Secondary facts of the sheet, folded: open when one is filled
+            var LOCAL_STATUS = [['', 'Selon la dernière diffusion'], ['Continuing', 'En cours'], ['Ended', 'Terminée'], ['Unreleased', 'À venir']];
+            function localSheetBlock(n, kind) {
+                var filled = ['OriginalTitle', 'Tagline', 'OfficialRating', 'SortTitle', 'Status', 'EndDate', 'Trailer'].filter(function(f) { return !!n[f]; }).length;
+                return '<details class="cm-fold" id="lfSheet"' + (filled || localSheetOpen ? ' open' : '') + '><summary>Autres informations' + (filled ? '<span>' + plural(filled, 'renseignée', 'renseignées') + '</span>' : '<span>titre original, classification…</span>') + '</summary><div class="cm-grid">'
+                    + (kind === 'series'
+                        ? '<div class="cm-selectfield"><div class="selectContainer"><label class="selectLabel" for="lf-Status">Statut</label><select is="emby-select" id="lf-Status" data-f="Status">' + LOCAL_STATUS.map(function(o) { return '<option value="' + o[0] + '"' + ((n.Status || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>'
+                            + inputField('Dernière diffusion', 'EndDate', n.EndDate, { placeholder: 'AAAA-MM-JJ', hint: 'Une date ou une année : « 2019 - 2022 » sur la fiche.' })
+                        : '')
+                    + inputField('Titre original', 'OriginalTitle', n.OriginalTitle)
+                    + (kind === 'season' ? '' : inputField('Accroche', 'Tagline', n.Tagline, { hint: 'La phrase mise en avant avant le synopsis.' }))
+                    + inputField('Classification par âge', 'OfficialRating', n.OfficialRating, { placeholder: '16', hint: 'Le contrôle parental de Jellyfin s\'en sert. Celle d\'une série vaut pour ses épisodes.' })
+                    + inputField('Titre de tri', 'SortTitle', n.SortTitle, { hint: kind === 'season' ? 'Range les saisons sans numéro : « 01 », « 02 »…' : 'Sert au classement à la place du titre.' })
+                    + (kind === 'series' ? inputField('Bande-annonce', 'Trailer', n.Trailer, { placeholder: 'https://www.youtube.com/watch?v=…', hint: 'Une adresse YouTube : Jellyfin ne lit que celles-là.' }) : '')
+                    + '</div></details>';
+            }
+            // Folded or not, as last chosen by hand, from one element to the next (a "toggle" event also fires for a sheet drawn open)
+            var localSheetOpen = false;
+            qs('#localDetail').addEventListener('click', function(e) { if (e.target.closest('#lfSheet > summary')) { localSheetOpen = !qs('#lfSheet').open; } });
+
             function areaField(label, field, value) {
                 return '<div class="inputContainer cm-span"><label class="inputLabel" for="lf-' + field + '">' + label + '</label>'
                     + '<textarea id="lf-' + field + '" data-f="' + field + '" rows="4">' + escapeHtml(value || '') + '</textarea></div>';
@@ -5907,6 +6055,7 @@
                         + '<textarea id="lf-Chapters" data-f="Chapters" rows="5" placeholder="0:00-12:34 Introduction&#10;12:34 Le débat&#10;1:02:03 Conclusion">' + escapeHtml(n.Chapters || '') + '</textarea>'
                         + '<div class="cm-hint">Un repère par ligne : le temps, puis le titre. Le temps s\'écrit « 12:34 », « 1:02:03 », en secondes (« 359 La crevasse ») ou « 6m12s ». Pour donner aussi la fin : « 0:00-12:34 Introduction » ; si elle précède le repère suivant, un repère « Hors chapitre » la marque dans Jellyfin. Avec un fichier : chapitres dans Jellyfin (un temps au-delà de la fin de la vidéo est ignoré). Épisode manquant : repères ajoutés à la description.</div></div>';
                 }
+                html += localSheetBlock(n, kind);
                 html += termField('Tags', 'Tags', 'Tapez pour chercher parmi les tags existants, Entrée ou virgule pour ajouter. Les règles de la page « Genres et tags » s\'appliquent : un terme ignoré n\'est pas donné à Jellyfin, un terme renommé l\'est sous son nouveau nom.')
                     + termField('Genres', 'Genres', 'Même fonctionnement et mêmes règles que les tags.')
                     + '<div class="inputContainer cm-span cm-note"><label class="inputLabel" for="lf-Note">📝 Note privée</label>'

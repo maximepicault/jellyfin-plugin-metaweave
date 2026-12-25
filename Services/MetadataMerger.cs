@@ -46,7 +46,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 Studios = primary.Studios,
                 Cast = primary.Cast,
                 // Time codes belong to ONE video: the reference id's, never a mix of several episodes' (a bundled file's other ids only fill gaps)
-                Chapters = primary.Chapters
+                Chapters = primary.Chapters,
+                Details = ItemDetails.First(new[] { primary.Details }.Concat(extras.Select(e => e.Details)).ToArray())
             };
 
             foreach (var extra in extras)
@@ -74,20 +75,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 return response;
             }
 
-            return new CustomMetadataResponse
-            {
-                Title = response.Title,
-                Overview = response.Overview,
-                SeriesName = response.SeriesName,
-                PremiereDate = response.PremiereDate,
-                CommunityRating = response.CommunityRating,
-                IndexNumber = response.IndexNumber,
-                Tags = response.Tags,
-                Genres = response.Genres,
-                Studios = response.Studios,
-                Cast = UnionCast(new[] { response.Cast, extra }),
-                Chapters = response.Chapters
-            };
+            var copy = response.Clone();
+            copy.Cast = UnionCast(new[] { response.Cast, extra });
+            return copy;
         }
 
         private static List<string> Union(IEnumerable<List<string>> lists)

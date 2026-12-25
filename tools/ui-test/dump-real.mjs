@@ -395,6 +395,21 @@ try {
   const unknown = await api('GET', '/CustomMetadata/Dump/Coverage?prefix=nope');
   check('coverage: an unknown source is a 404', unknown.status === 404, String(unknown.status));
 
+  // the targeted refresh writes a film itself, without a Jellyfin refresh: the secondary facts too, and nothing in a field locked there
+  const facts = { OriginalTitle: 'slug', Tagline: 'brand', OfficialRating: '"-12"', CriticRating: 'likes || "82 %"', SortTitle: 'slug' };
+  await api('POST', `/Plugins/${PLUGIN}/Configuration`, { ...config, Sources: config.Sources.map(x => x.Prefix === 'dp' ? { ...x, VideoFieldMappings: { ...x.VideoFieldMappings, ...facts } } : x) });
+  const film = async tag => (await api('GET', `/Items/${(await movies()).find(m => Object.values(m.ProviderIds || {}).includes(tag))?.Id}?userId=${auth.User.Id}`)).json;
+  const held = await film('dp-1002');
+  await api('POST', `/Items/${held.Id}`, { ...held, Name: 'Titre à moi', Overview: 'Texte à moi', LockedFields: ['Name', 'Overview'] });
+  await api('POST', '/CustomMetadata/Refresh', { Prefix: 'dp' });
+  for (let i = 0; i < 60; i++) { await wait(500); if (!pick((await api('GET', '/CustomMetadata/Refresh/Status')).json, 'Running')) { break; } }
+  const written = await film('dp-1001'), locked = await film('dp-1002');
+  const told = m => JSON.stringify([m.Name, m.OriginalTitle, m.Taglines, m.OfficialRating, m.CriticRating, m.ProductionYear, m.SortName]);
+  check('targeted refresh: original title, tagline, age, critics, year and sort title are written', written.OriginalTitle === 'voyage-au-bout-de-la-nuit' && written.Taglines?.[0] === 'Aurora Studio' && written.OfficialRating === '12' && written.CriticRating === 30 && written.ProductionYear === 2018 && /^voyage/.test(written.SortName || ''), told(written));
+  check('targeted refresh: a field locked in Jellyfin stays, the others follow', locked.Name === 'Titre à moi' && locked.Overview === 'Texte à moi' && locked.Taglines?.[0] === 'Aurora Studio' && locked.CriticRating === 31, told(locked));
+  await api('POST', `/Items/${held.Id}`, held);
+  await api('POST', `/Plugins/${PLUGIN}/Configuration`, config);
+
   // ---- 7. the screens in jellyfin-web
   const browser = await chromium.launch({ channel: 'chrome' });
   try {

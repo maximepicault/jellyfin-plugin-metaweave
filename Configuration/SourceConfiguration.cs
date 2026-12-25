@@ -164,6 +164,15 @@ namespace Jellyfin.Plugin.CustomMetadata.Configuration
         /// </summary>
         public string EpisodeListEndpoint { get; set; } = string.Empty;
 
+        /// <summary>Address of the page of a video on the source's site ("https://site.tld/v/{id}"), linked from its page in Jellyfin (SourcePageUrlProvider). Empty = no link</summary>
+        public string VideoPageUrl { get; set; } = string.Empty;
+
+        /// <summary>Same, for a season (= a source of the API)</summary>
+        public string SeasonPageUrl { get; set; } = string.Empty;
+
+        /// <summary>Same, for a series</summary>
+        public string SeriesPageUrl { get; set; } = string.Empty;
+
         /// <summary>
         /// JSON field mapping of the episode list
         /// </summary>

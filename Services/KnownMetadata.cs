@@ -52,7 +52,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                 Studios = StudioStore.Current?.Settle(SourceRefreshService.TagsOf(item), Union(partial?.Studios, item.Studios), false).ToList() ?? Union(partial?.Studios, item.Studios),
                 Cast = partial?.Cast,
                 InheritedTags = partial?.InheritedTags,
-                Chapters = partial?.Chapters
+                Chapters = partial?.Chapters,
+                Details = ItemDetails.First(partial?.Details, ItemDetails.Of(item))
             };
         }
 

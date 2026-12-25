@@ -34,6 +34,7 @@
 | `IntroSegmentProvider` | `IMediaSegmentProvider` (registered in DI, not found by reflection) | « Intro » segments of episodes (`intro.md`) |
 | `CustomExternalId` | `IExternalId` | Shows `ProviderIds["custom"]` in the metadata editor; `Key` is always `"custom"` |
 | `StudioUrlProvider` | `IExternalUrlProvider` | « Site officiel » link of a studio (`studios.md`) |
+| `SourcePageUrlProvider` | `IExternalUrlProvider` | « Page d'origine » link of a tagged element, from the addresses typed in its source (`VideoPageUrl`, `SeasonPageUrl`, `SeriesPageUrl`); nothing is stored |
 | `CustomPersonProvider` | `IRemoteMetadataProvider<Person, PersonLookupInfo>` | Details of a person of the directory when Jellyfin meets them (`people-cast.md`) |
 | `ImageFolderIgnoreRule` | `IResolverIgnoreRule` | Keeps image sub-folders (`Primary/`, `Backdrop/`…) of a tagged series/season out of the library, and numbered photo folders when the photo gallery is on |
 | `PreviewMediaSourceProvider` | `IMediaSourceProvider` | Makes a virtual episode playable through its preview trailer (`PreviewMapper`) |
@@ -95,6 +96,7 @@ The parsers and mappers of the pipeline are named in §3. The others:
 
 | Helper | What it does | Used by |
 |---|---|---|
+| `ItemDetails` | the secondary facts of a sheet (original title, age rating, status…) as one object: read, merged, written (`json-mapping.md`) | `JsonFieldMapper`, `MetadataMerger`, `CustomApiClient`, `KnownMetadata`, the four metadata providers |
 | `ChapterParser` | time codes of chapters (`episode-media.md`) | `JsonFieldMapper`, `LocalSourceStore`, `ChapterService` |
 | `KnownMetadata` | gives back what the library knows when a source did not answer (`maintenance.md`); keeps the studios of a source set to « Pas de studio » (`studios.md`) | series, season, episode and movie providers, `SourceRefreshService` |
 | `SeasonNumbers` | season number of episodes in a tagged season folder (`missing-episodes.md`) | `CustomEpisodeProvider`, `MissingEpisodeService` |
@@ -273,6 +275,7 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Missing episodes | `missing-number-real.mjs` (D009), `episode-number-real.mjs`, `download-real.mjs`, `download-parallel-real.mjs`, `downloads-real.mjs`, `local-preview-video-real.mjs`, `chapters-real.mjs` |
 | People and cast | `config-people-real.mjs` (`--quick`: cropper), `config-people-episodes-real.mjs`; `cast-keep-real.mjs` `<url> <out_dir> <host_media_dir>` (who is given, who stays, who is taken back) |
 | Studios | `studios-real.mjs` `<url> <out_dir>` |
+| Secondary facts, source page link, details of people | `details-real.mjs` `<url> <out_dir> <host_media_dir>` |
 | Elements written while a scan saves them (D064) | `scan-race-real.mjs` `<url> [host_media_dir] [rounds]` (own media and API; loses a season per round on the code before D064) |
 | Dump | `dump-real.mjs` |
 | Something goes wrong (source, dump or video host down, disk not mounted, damaged file, odd dates and addresses, redirects, list longer than the page limit, secrets in the log) | `robustness-real.mjs` `<url> [work_dir]` (D059, D060); `CM_ONLY=redirects,log` runs only those steps |

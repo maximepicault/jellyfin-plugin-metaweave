@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.CustomMetadata.Configuration;
@@ -259,8 +260,20 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             return result;
         }
 
-        /// <summary>The body as text. A charset .NET does not know ("utf8" for "utf-8" is common) is read as UTF-8, JSON's own encoding</summary>
+        // One escape of a JSON text. "half": one half of an emoji without the other ("\ud83d"), left by an API that cuts its texts at a length
+        private static readonly Regex JsonEscape = new Regex(@"\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|(?<half>u[dD][89a-fA-F][0-9a-fA-F]{2})|.)", RegexOptions.Compiled | RegexOptions.Singleline);
+
+        /// <summary>
+        /// The body as text. A charset .NET does not know ("utf8" for "utf-8" is common) is read as UTF-8, JSON's own encoding.
+        /// Half an emoji is taken out: .NET refuses to read a text that holds one, and the whole element would be lost with it.
+        /// </summary>
         private static async Task<string> ReadTextAsync(HttpContent content, CancellationToken cancellationToken)
+        {
+            var text = await ReadBodyAsync(content, cancellationToken).ConfigureAwait(false);
+            return text.Contains("\\ud", StringComparison.OrdinalIgnoreCase) ? JsonEscape.Replace(text, m => m.Groups["half"].Success ? string.Empty : m.Value) : text;
+        }
+
+        private static async Task<string> ReadBodyAsync(HttpContent content, CancellationToken cancellationToken)
         {
             try
             {

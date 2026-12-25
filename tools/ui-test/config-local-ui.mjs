@@ -49,6 +49,10 @@ window.ApiClient = {
         return Object.assign({ Id: 'dm-e' + n, ApiBase: JSON.parse(JSON.stringify(f)) }, f);
       }));
     }
+    if (/CustomMetadata\\/TestSource$/.test(o.url)) {
+      var answer = { results: [{ title: 'Un film', cast: [{ name: 'Camille Durand', images: [{ url: 'https://img.example/c.jpg' }] }] }] };
+      return Promise.resolve({ Success: true, StatusCode: 200, RawJson: JSON.stringify(answer), PickJson: JSON.stringify(answer), PickCounts: {} });
+    }
     var m = o.url.match(/CustomMetadata\\/Local\\/(.+)$/);
     if (o.type === 'PUT') {
       var c = JSON.parse(o.data);
@@ -681,9 +685,26 @@ try {
   await ev(`document.querySelectorAll("#sourcesList article.cm-card")[1-1].querySelector(".raised").click(); true`); await wait(300);
   await click('[data-go="network"]'); await wait(200);
   check('headers: reopened, the header is still switched off', (await ev(`Array.from(document.querySelectorAll('.cm-header-row input.cm-switch')).pop().checked`)) === false);
+  // Click-to-fill for the people: the list may be nested, and one of its entries may hold a list of its own
+  await click('[data-go="video"]'); await wait(200);
+  await type('#testItemId', '1');
+  await click('#btnTestSource'); await wait(400);
+  const pick = async (field, path) => {
+    await ev(`document.querySelector('${field}').dispatchEvent(new FocusEvent('focusin',{bubbles:true})); true`);
+    await click(`#pickTree .cm-pick-leaf[data-path="${path}"]`); await wait(100);
+    return ev(`document.querySelector('${field}').value`);
+  };
+  let picked = await pick('#srcVideoCast', 'results[0].cast');
+  check('click-to-fill: a click on the list of people writes that list', picked === 'results[0].cast', picked);
+  picked = await pick('#srcVideoCastName', 'results[0].cast[0].name');
+  check('click-to-fill: a field of a person is relative to one entry of the list', picked === 'name', picked);
+  picked = await pick('#srcVideoCastImage', 'results[0].cast[0].images[0].url');
+  check('click-to-fill: a photo inside a list of the person keeps its whole path', picked === 'images[0].url', picked);
+  picked = await pick('#srcVideoCast', 'results[0].cast[0].name');
+  check('click-to-fill: a click on a name writes the list it is in', picked === 'results[0].cast', picked);
   await click('#btnCancelEdit'); await wait(300);
   await shot('L7-api-editor-1440');
-} finally {
+} catch (e) { fail++; console.log('FAIL stopped:', e.stack.split('\n').slice(0, 3).join(' ')); } finally {
   console.log(`\n${pass} PASS, ${fail} FAIL`);
   ws.close(); chrome.kill(); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch {}
   process.exit(fail ? 1 : 0);

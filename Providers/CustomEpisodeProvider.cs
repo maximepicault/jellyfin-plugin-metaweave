@@ -317,6 +317,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                 }
 
                 episode.Studios = KnownMetadata.Studios(metadata, idWithPrefix, info.Path, false);
+                ItemDetails.Apply(metadata.Details, episode, info);
 
                 // Chapters: written by ChapterService once the refresh is over (a provider cannot return them) for an episode that has
                 // a file; an episode without one (missing episode) has no video, so its time codes go to the synopsis as text

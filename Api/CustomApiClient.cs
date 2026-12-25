@@ -410,7 +410,8 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 CommunityRating = local.CommunityRating ?? api.CommunityRating,
                 IndexNumber = local.IndexNumber ?? api.IndexNumber,
                 // A list typed locally replaces the API's (two lists of time codes cannot be added together)
-                Chapters = local.Chapters != null && local.Chapters.Count > 0 ? local.Chapters : api.Chapters
+                Chapters = local.Chapters != null && local.Chapters.Count > 0 ? local.Chapters : api.Chapters,
+                Details = ItemDetails.First(local.Details, api.Details)
             };
         }
 
@@ -1397,6 +1398,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
         /// <summary>Chapters (time codes and names) of the episode; null when the source gives none</summary>
         public List<ChapterMark> Chapters { get; set; }
+
+        /// <summary>Secondary facts (tagline, age rating, status of a series…); null when the source gives none</summary>
+        public ItemDetails Details { get; set; }
     }
 
     /// <summary>A chapter of an episode: a time code and a name</summary>

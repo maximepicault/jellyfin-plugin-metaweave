@@ -15,6 +15,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
     /// - "metadata.tags" → root.metadata.tags
     /// - "title || name" → title, or name when title is missing, null or empty
     /// - "[0].name" → name of the first element of a root list; "results[0].name" → of the first element of "results"
+    /// - "\"FR-16\"" → a fixed value, the same for every element; "rating || \"FR-16\"" → when the API gives none
     /// </summary>
     public static class JsonPathExtractor
     {
@@ -309,6 +310,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
         private static JsonElement? NavigateSingle(JsonElement root, string path)
         {
+            var written = path.Trim();
+            if (written.Length > 2 && written[0] == '"' && written[^1] == '"')
+            {
+                return JsonSerializer.SerializeToElement(written.Substring(1, written.Length - 2));
+            }
+
             JsonElement current = root;
             foreach (var part in path.Split('.'))
             {

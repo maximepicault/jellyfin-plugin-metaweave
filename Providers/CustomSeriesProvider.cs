@@ -168,6 +168,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Providers
                 }
 
                 series.Studios = KnownMetadata.Studios(metadata, idWithPrefix, info.Path, true);
+                ItemDetails.Apply(metadata.Details, series, info);
 
                 // Store the custom ID for future reference (with prefix)
                 series.ProviderIds["custom"] = idWithPrefix;

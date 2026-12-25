@@ -241,6 +241,11 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                             IsAutomated = false   // a user request: the plugin's cache is bypassed
                         },
                         CancellationToken.None);
+                    if (_libraryManager.GetItemById(item.Id) is { } refreshed && ItemDetails.DropFormerTrailers(refreshed))
+                    {
+                        // an edit: the NFO file that Jellyfin has just written would bring the former one back
+                        await refreshed.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None);
+                    }
                     if (replaceImages)
                     {
                         var imagesAfter = ImageSignature(item);
@@ -365,7 +370,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
                     if (!item.IsLocked)
                     {
                         CopyMetadata(found, item);
-                        if (people != null && people.Count > 0)
+                        if (people != null && people.Count > 0 && !IsFixed(item, MetadataField.Cast))
                         {
                             // The people other providers gave stay; ours are added (same name and kind = the same person)
                             var existing = _libraryManager.GetPeople(item) ?? new List<PersonInfo>();
@@ -398,26 +403,39 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             }
         }
 
-        /// <summary>The fields the plugin's provider filled in, copied onto the library item; what it left empty is not touched</summary>
+        /// <summary>A field locked in Jellyfin's editor</summary>
+        private static bool IsFixed(BaseItem item, MetadataField field) => item.LockedFields?.Contains(field) ?? false;
+
+        /// <summary>
+        /// The fields the plugin's provider filled in, copied onto the library item, as a refresh of Jellyfin would: what it left empty
+        /// is not touched, nor is a field locked in Jellyfin
+        /// </summary>
         private static void CopyMetadata(BaseItem from, BaseItem to)
         {
-            if (!string.IsNullOrWhiteSpace(from.Name)) { to.Name = from.Name; }
-            if (!string.IsNullOrWhiteSpace(from.Overview)) { to.Overview = from.Overview; }
-            if (from.PremiereDate.HasValue)
-            {
-                to.PremiereDate = from.PremiereDate;
-                to.ProductionYear = from.PremiereDate.Value.Year;
-            }
-
-            if (from.CommunityRating.HasValue) { to.CommunityRating = from.CommunityRating; }
+            static bool Has(string text) => !string.IsNullOrWhiteSpace(text);
+            if (Has(from.Name) && !IsFixed(to, MetadataField.Name)) { to.Name = from.Name; }
+            if (Has(from.Overview) && !IsFixed(to, MetadataField.Overview)) { to.Overview = from.Overview; }
+            if (Has(from.OfficialRating) && !IsFixed(to, MetadataField.OfficialRating)) { to.OfficialRating = from.OfficialRating; }
+            if (Has(from.OriginalTitle)) { to.OriginalTitle = from.OriginalTitle; }
+            if (Has(from.Tagline)) { to.Tagline = from.Tagline; }
+            if (Has(from.ForcedSortName)) { to.ForcedSortName = from.ForcedSortName; }
+            to.PremiereDate = from.PremiereDate ?? to.PremiereDate;
+            to.ProductionYear = from.ProductionYear ?? from.PremiereDate?.Year ?? to.ProductionYear;
+            to.CommunityRating = from.CommunityRating ?? to.CommunityRating;
+            to.CriticRating = from.CriticRating ?? to.CriticRating;
             if (from.IndexNumber.HasValue && to is Episode) { to.IndexNumber = from.IndexNumber; }
+            if (from.RemoteTrailers?.Count > 0)
+            {
+                to.RemoteTrailers = from.RemoteTrailers.Concat(to.RemoteTrailers).DistinctBy(t => t.Url).ToArray();
+                ItemDetails.DropFormerTrailers(to);
+            }
 
             static string[] Union(string[] current, string[] added) => (current ?? Array.Empty<string>()).Concat(added ?? Array.Empty<string>())
                 .Where(t => !string.IsNullOrWhiteSpace(t)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
-            if (from.Tags != null && from.Tags.Length > 0) { to.Tags = Union(from.Tags, to.Tags); }
-            if (from.Genres != null && from.Genres.Length > 0) { to.Genres = Union(from.Genres, to.Genres); }
-            if (from.Studios != null && from.Studios.Length > 0)
+            if (from.Tags != null && from.Tags.Length > 0 && !IsFixed(to, MetadataField.Tags)) { to.Tags = Union(from.Tags, to.Tags); }
+            if (from.Genres != null && from.Genres.Length > 0 && !IsFixed(to, MetadataField.Genres)) { to.Genres = Union(from.Genres, to.Genres); }
+            if (from.Studios != null && from.Studios.Length > 0 && !IsFixed(to, MetadataField.Studios))
             {
                 var studios = Union(from.Studios, to.Studios);
                 to.Studios = StudioStore.Current?.Settle(TagsOf(from).Concat(TagsOf(to)).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), studios, false) ?? studios;

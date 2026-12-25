@@ -115,6 +115,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
 
             ApplyOverviewList(response, config.OverviewListTarget);
             response.Chapters = GetChapters(root, config, response.Overview);
+            response.Details = GetDetails(root, config);
 
             _logger.LogInformation("✅ [JSON MAPPER] Mapping completed:");
             _logger.LogInformation("  - Title: {Title}", response.Title ?? "(empty)");
@@ -135,6 +136,42 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             _logger.LogInformation("  - IndexNumber: {IndexNumber}", response.IndexNumber?.ToString() ?? "(empty)");
 
             return response;
+        }
+
+        /// <summary>The secondary facts. Most APIs have none of them, so a missing path is not worth a line in the log</summary>
+        private ItemDetails GetDetails(JsonElement root, FieldMapping config)
+        {
+            // A year, a rating or a yes / no is as often a number or a boolean as a text
+            string Read(string path) => string.IsNullOrWhiteSpace(path) || !TryNavigateToPath(root, path, out var value) ? null : value.ValueKind switch
+            {
+                JsonValueKind.String => HtmlText.Decode(value.GetString())?.Trim(),
+                JsonValueKind.Number => value.GetRawText(),
+                JsonValueKind.True => "true",
+                JsonValueKind.False => "false",
+                _ => null
+            };
+            string Text(string path) => Read(path) is string text && text.Length > 0 ? text : null;
+            // The first alternative that can be understood ("status || finished", when the status is "published"). Each is read with its
+            // own path: a yes / no means what the name of its field says
+            T First<T>(string path, Func<string, string, T> parse) => JsonPathExtractor.Alternatives(path).Select(p => parse(Read(p), p)).FirstOrDefault(v => v != null);
+            var details = ItemDetails.First(new ItemDetails
+            {
+                OriginalTitle = Text(config.OriginalTitle),
+                Tagline = Text(config.Tagline),
+                OfficialRating = First(config.OfficialRating, ItemDetails.ParseAge),
+                CriticRating = First(config.CriticRating, (text, _) => ItemDetails.ParseCritics(text)),
+                SortTitle = Text(config.SortTitle),
+                Year = First(config.ProductionYear, (text, _) => ItemDetails.ParseYear(text)),
+                EndDate = First(config.EndDate, (text, path) => ItemDetails.ParseEnd(text) ?? GetDateTimeValue(root, path)),
+                Status = First(config.Status, ItemDetails.ParseStatus),
+                Trailer = First(config.Trailer, (text, _) => ItemDetails.ParseTrailer(text))
+            });
+            if (details != null)
+            {
+                _logger.LogInformation("  - Details: status {Status}, year {Year}, age {Age}, critics {Critics}, tagline '{Tagline}'", details.Status, details.Year, details.OfficialRating, details.CriticRating, details.Tagline);
+            }
+
+            return details;
         }
 
         /// <summary>Codes or identifiers at a path: a text, a number, a list of them, or "list[].field"</summary>
