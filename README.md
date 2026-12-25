@@ -73,6 +73,10 @@ Set the source's "episode list" endpoint (for example `/sources/{id}/videos`): `
 
 The **Personnes** screen holds the directory (add by identifier from a people source, or enter by hand with a photo) and the **distribution** tab: series, seasons and episodes of API sources (by tag or by a typed identifier), and photo albums, photos and videos, chosen from their pictures, several at once, with or without an identifier in their name. A saved distribution shows at once on the elements it names; for what is below them, or after a change of the directory, **"Appliquer aux épisodes"** refreshes only the affected episodes. The "Importer le casting" (import cast) setting must be on.
 
+### Similar titles
+
+« Similar » series and films, in every Jellyfin app, can come from what they really share (rare tags, people, genres) instead of a random pick: in each library's options, move « Custom Metadata Provider » to the top of the similar item providers.
+
 ### Studios
 
 The « Studios » tab shows every studio of your library, as a gallery with a sheet beside it: name, other names, text, website, country, year, logo. One logo file is enough: the plugin draws from it the 16:9 picture Jellyfin shows, on a colour you can change.

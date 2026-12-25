@@ -36,6 +36,7 @@
 | `StudioUrlProvider` | `IExternalUrlProvider` | « Site officiel » link of a studio (`studios.md`) |
 | `SourcePageUrlProvider` | `IExternalUrlProvider` | « Page d'origine » link of a tagged element, from the addresses typed in its source (`VideoPageUrl`, `SeasonPageUrl`, `SeriesPageUrl`); nothing is stored |
 | `CustomPersonProvider` | `IRemoteMetadataProvider<Person, PersonLookupInfo>` | Details of a person of the directory when Jellyfin meets them (`people-cast.md`) |
+| `CustomSimilarItemsProvider` | `ILocalSimilarItemsProvider` | « Similar » series and films in every app, from `LibraryDiscovery` (`theme-discover.md`) |
 | `ImageFolderIgnoreRule` | `IResolverIgnoreRule` | Keeps image sub-folders (`Primary/`, `Backdrop/`…) of a tagged series/season out of the library, and numbered photo folders when the photo gallery is on |
 | `PreviewMediaSourceProvider` | `IMediaSourceProvider` | Makes a virtual episode playable through its preview trailer (`PreviewMapper`) |
 | `PersonNetworkSlot00…` (`PersonNetworkUrlProviders.cs`) | `IExternalUrlProvider` | Fixed pool of link slots on Jellyfin's person page, filled at runtime from `PersonNetworkStore` |
@@ -86,7 +87,7 @@
 | `WatchMarksService` (also a hosted service) | the database (read), `IUserDataManager`, `MediaPrints` | library and user data events, `WatchHistoryTask`, `WatchHistoryUserDeleted` |
 | `NotificationService` (hosted) | `IHttpClientFactory`; listens to static `SourceHealth.Changed` | `MissingEpisodeService`, `VideoDownloadService`, Maintenance controller |
 | `DiagnosticService` | library, `CustomApiClient` | Diagnostic controller |
-| `LibraryIndexService` (hosted) | Jellyfin's database context (read only), library, `IDtoService` | LibraryIndex controller (`theme-index.md`), Discover controller (`theme-discover.md`), `WatchHistoryService`; told by `CastApplyService` and `AlbumCastService` when they write people |
+| `LibraryIndexService` (hosted) | Jellyfin's database context (read only), library, `IDtoService` | LibraryIndex controller (`theme-index.md`), Discover controller and `CustomSimilarItemsProvider` (`theme-discover.md`), `WatchHistoryService`; told by `CastApplyService` and `AlbumCastService` when they write people |
 
 Helpers get a non-generic `ILogger` from the registrator, so their log lines carry their own category (CLAUDE.md, logging).
 

@@ -25,6 +25,7 @@
 
 - `Discover/Similar?id=`: same type, weight = rarity of each shared tag, person (×0.8) or genre (×0.5). Words carried by 40 % of the items or more are ignored, and genres alone are not enough (both only from 20 items). Same series ×0.7, already seen ×0.6, four per series at most, neighbours in the season left out. No common point, no row.
 - An episode without tags or genres is described by its series.
+- **The other apps** get the same list for series and films through `Providers/CustomSimilarItemsProvider` (`ILocalSimilarItemsProvider`, « Custom Metadata Provider » among a library's « similar » providers). Local providers are always on. Jellyfin asks them in the library's order and stops once it has enough; without an order its own « Local Genre/Tag » leads (at random among what shares a genre or a tag), and the plugin's only completes the list: move it to the top in the library's options. Episodes have no such providers in 12.4.
 
 ## The year (`#/home?view=annee&annee=2026`)
 

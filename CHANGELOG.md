@@ -11,6 +11,7 @@ Version history, newest first. It replaces the many fix notes written during dev
 - **Fix: a library scan could undo what it had just read.** Now and then a season lost its title, text and identifier, and showed the name of its folder: studios and genre rules were written a moment later, from an older copy. In the same way, the long refresh of a source could undo a change made meanwhile, or bring back a deleted element. New elements are also read faster.
 - **More facts from your sources**, API or local: original title, tagline, age rating (Jellyfin's parental control uses it), critics' rating, sort title, trailer, and a series' status and last year. Seasons also take their rating and genres. A value between quotes (`"16"`) is the same for every element. The usual names are read without any setting, also by the sources you already have, from their next refresh.
 - **« Page d'origine »**: type the address of a page on the source's site, with `{id}`, and each element of the source links to its own page.
+- **Similar titles in every app**: series and films that share rare tags, people and genres, as the theme's « Dans le même esprit ». Move « Custom Metadata Provider » to the top of the similar item providers in each library's options.
 - Fix: refreshing a catalogue (dump) wrote over the fields locked in Jellyfin.
 - Fix: half an emoji in a text of a source (cut in the middle by the site) made its whole answer unreadable.
 - Fix: clicking an answer to fill the paths of a cast gave paths that find nobody.
