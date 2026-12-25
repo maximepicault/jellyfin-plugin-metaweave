@@ -34,6 +34,7 @@
 | `IntroSegmentProvider` | `IMediaSegmentProvider` (registered in DI, not found by reflection) | « Intro » segments of episodes (`intro.md`) |
 | `CustomExternalId` | `IExternalId` | Shows `ProviderIds["custom"]` in the metadata editor; `Key` is always `"custom"` |
 | `StudioUrlProvider` | `IExternalUrlProvider` | « Site officiel » link of a studio (`studios.md`) |
+| `CustomPersonProvider` | `IRemoteMetadataProvider<Person, PersonLookupInfo>` | Details of a person of the directory when Jellyfin meets them (`people-cast.md`) |
 | `ImageFolderIgnoreRule` | `IResolverIgnoreRule` | Keeps image sub-folders (`Primary/`, `Backdrop/`…) of a tagged series/season out of the library, and numbered photo folders when the photo gallery is on |
 | `PreviewMediaSourceProvider` | `IMediaSourceProvider` | Makes a virtual episode playable through its preview trailer (`PreviewMapper`) |
 | `PersonNetworkSlot00…` (`PersonNetworkUrlProviders.cs`) | `IExternalUrlProvider` | Fixed pool of link slots on Jellyfin's person page, filled at runtime from `PersonNetworkStore` |
@@ -270,7 +271,7 @@ The tab bar and the in-page confirmation are copied in several pages (no shared 
 | Config page | `config-e2e.mjs`, `config-local-ui.mjs` (no Docker), `config-local-real.mjs`, `config-menu-real.mjs`, `local-series-id-real.mjs`, `note-shots.mjs` |
 | Local sources and images | `local-override-real.mjs` (incl. targeted refresh, CORS), `local-gallery-real.mjs`, `local-image-orientation-real.mjs`, `local-image-cleanup-real.mjs`, `local-gallery-shots.mjs`, `local-folder-images-real.mjs`, `refresh-persist-real.mjs` (D006), `poster-crop-real.mjs`, `poster-crop-local-real.mjs`, `poster-shots.mjs` |
 | Missing episodes | `missing-number-real.mjs` (D009), `episode-number-real.mjs`, `download-real.mjs`, `download-parallel-real.mjs`, `downloads-real.mjs`, `local-preview-video-real.mjs`, `chapters-real.mjs` |
-| People and cast | `config-people-real.mjs` (`--quick`: cropper), `config-people-episodes-real.mjs` |
+| People and cast | `config-people-real.mjs` (`--quick`: cropper), `config-people-episodes-real.mjs`; `cast-keep-real.mjs` `<url> <out_dir> <host_media_dir>` (who is given, who stays, who is taken back) |
 | Studios | `studios-real.mjs` `<url> <out_dir>` |
 | Elements written while a scan saves them (D064) | `scan-race-real.mjs` `<url> [host_media_dir] [rounds]` (own media and API; loses a season per round on the code before D064) |
 | Dump | `dump-real.mjs` |

@@ -52,6 +52,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         private readonly VideoDownloadService _downloads;
         private readonly NotificationService _notifications;
         private readonly DumpCoverageService _dumpCoverage;
+        private readonly CastApplyService _castApply;
 
         public MissingEpisodeService(
             ILibraryManager libraryManager,
@@ -66,8 +67,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
             VideoDownloadService downloads,
             NotificationService notifications,
             DumpCoverageService dumpCoverage,
+            CastApplyService castApply,
             ILogger<MissingEpisodeService> logger)
         {
+            _castApply = castApply;
             _dumpCoverage = dumpCoverage;
             _downloads = downloads;
             _notifications = notifications;
@@ -606,14 +609,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Services
         {
             try
             {
-                await episode.RefreshMetadata(
-                    new MetadataRefreshOptions(new DirectoryService(_fileSystem))
-                    {
-                        MetadataRefreshMode = MetadataRefreshMode.FullRefresh,
-                        ReplaceAllMetadata = true,
-                        ImageRefreshMode = MetadataRefreshMode.None
-                    },
-                    cancellationToken);
+                await _castApply.RefreshAsync(episode, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

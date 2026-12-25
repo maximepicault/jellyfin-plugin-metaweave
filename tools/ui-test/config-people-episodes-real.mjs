@@ -116,6 +116,15 @@ try {
   check('saved: copied to the other episodes of the season', ['dm-a1v3', 'dm-a1v4'].map(k => 'episode:' + k).every(k => byKey[k] && byKey[k].some(c => c.PersonId === 'pers01')), JSON.stringify(Object.keys(byKey)));
   check('saved: existing casts are kept', byKey['episode:dm-a1v1'] && byKey['episode:dm-a1v1'].length >= 2, JSON.stringify(byKey['episode:dm-a1v1']));
   check('indicator reset', (await evalJs(`document.querySelector('${P} #ppDirty').textContent`)).includes('Enregistré'));
+  // what was saved reaches the elements it names without another click: nothing is left for the button
+  check('saved: the notice says it is applied, with no button left', await until(`/^Enregistré et appliqué aux \\d+ épisodes\\.$/.test(document.querySelector('${P} #ppApplyText').textContent) && document.querySelector('${P} #ppApplyBtn').hidden`, 5000), await evalJs(`document.querySelector('${P} #ppApplyText').textContent`));
+  let atOnce = false;
+  for (let i = 0; i < 40 && !atOnce; i++) {
+    const ep = ((await api('Items?Recursive=true&IncludeItemTypes=Episode&Fields=People,Path')).Items || []).find(x => (x.Path || '').includes('{dm-a1v3}'));
+    atOnce = !!ep && (ep.People || []).some(pp => pp.Name === 'Camille Durand');
+    if (!atOnce) { await wait(250); }
+  }
+  check('saved: Jellyfin has the new cast by itself', atOnce);
   const treeInfo = await evalJs(`(function(){var b=document.querySelector('${P} [data-ep-season]'); return b.querySelector('.pp-item-ids').textContent + '|' + (b.querySelector('.pp-count')||{}).textContent;})()`);
   check('season counter in the tree = number of episodes with a cast', treeInfo.split('|')[0].startsWith(treeInfo.split('|')[1] + ' '), treeInfo);
   // Cast of the series, of the season, then « Par identifiant » (distinct types for one identifier)
@@ -169,7 +178,8 @@ try {
   check('tree: "saison" badge when the season has a cast', (await evalJs(`!!${season2024}.querySelector('.pp-badge')`)) === true);
   check('tree: season text not truncated', (await evalJs(`${season2024}.querySelector('.pp-item-ids').textContent`)) === '8 épisodes');
   // "Appliquer aux épisodes": banner after saving, then update of the affected episodes
-  check('"Appliquer aux épisodes" banner shown after saving', (await evalJs(`!document.querySelector('${P} #ppApply').hidden`)) === true);
+  // (the series itself already has its cast: the button is for what its cascade reaches)
+  check('"Appliquer aux épisodes" banner shown after saving a cascade', (await evalJs(`!document.querySelector('${P} #ppApply').hidden && !document.querySelector('${P} #ppApplyBtn').hidden`)) === true, await evalJs(`document.querySelector('${P} #ppApplyText').textContent`));
   await shot('E4-apply-notice-1440');
   await click(`${P} #ppApplyBtn`);
   check('update started on episodes', await until(`/épisodes? en cours de mise à jour/.test(document.querySelector('${P} #ppApplyText').textContent)`, 10000), await evalJs(`document.querySelector('${P} #ppApplyText').textContent`));
@@ -238,4 +248,4 @@ try {
   }
   console.log(`\n${pass} PASS, ${fail} FAIL`);
   await evalJs(RESTORE);
-} finally { ws.close(); chrome.kill(); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch {} process.exit(fail ? 1 : 0); }
+} catch (e) { fail++; console.log('FAIL stopped:', e.stack.split('\n').slice(0, 3).join(' ')); } finally { ws.close(); chrome.kill(); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch {} process.exit(fail ? 1 : 0); }

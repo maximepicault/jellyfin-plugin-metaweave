@@ -80,7 +80,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
 
             // A remote photo is copied into the plugin: its address may be signed and expire, and Jellyfin reads it much later
             await ImportRemoteImagesAsync(directory, cancellationToken);
+            var named = _apply.Named();
             var saved = _people.Save(directory);
+            _apply.Left(named);
             return Ok(saved);
         }
 
@@ -244,7 +246,9 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                     .ToList();
             }
 
+            var named = _apply.Named();
             var saved = _overlay.Save(file);
+            _apply.Left(named);
             return Ok(saved);
         }
 
@@ -263,6 +267,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 return unreadable;
             }
 
+            var named = _apply.Named();
             var directory = _people.Load();
             var keep = directory.People.FirstOrDefault(p => string.Equals(p.Id, request?.KeepId, StringComparison.OrdinalIgnoreCase));
             var remove = directory.People.FirstOrDefault(p => string.Equals(p.Id, request?.RemoveId, StringComparison.OrdinalIgnoreCase));
@@ -372,6 +377,7 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
             }
 
             result.Directory = _people.Save(directory);
+            _apply.Left(named);
             return Ok(result);
         }
 

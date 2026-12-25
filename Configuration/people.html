@@ -2562,14 +2562,50 @@
                 return photos === keys.length && !Object.keys(changedPersons).length ? 'photos' : 'both';
             }
 
-            function showApplyNotice() {
-                if (!pendingCount()) { qs('#ppApply').hidden = true; return; }
+            // A saved distribution goes to the elements it names at once, up to this many (« toute la saison » can change
+            // hundreds: those wait for the button). What a cascade reaches below them always waits for it.
+            var AT_ONCE = 20;
+            function applyOwn() {
+                var keys = Object.keys(changedKeys).filter(function(k) { return !isPhotoKey(k); });
+                if (!keys.length || keys.length > AT_ONCE) { return Promise.resolve(null); }
+                return ApiClient.ajax({
+                    type: 'POST', url: ApiClient.getUrl('CustomMetadata/People/Apply'),
+                    data: JSON.stringify({ Own: true, SeriesKeys: pickKeys(keys, 'series'), SeasonKeys: pickKeys(keys, 'season'), EpisodeKeys: pickKeys(keys, 'episode') }),
+                    contentType: 'application/json', dataType: 'json'
+                }).then(function(result) {
+                    keys.forEach(function(k) { if (!cascadeMap[k] && !cascadeWas[k]) { delete changedKeys[k]; } });
+                    return { keys: keys, found: result.Queued };
+                }, function() { return null; });   // the button is still there for them
+            }
+
+            function pickKeys(keys, type) { return keys.filter(function(k) { return typeOf(k) === type; }).map(keyOf); }
+
+            // « à la série », « aux 3 épisodes », « aux 4 éléments »
+            function appliedTo(keys) {
+                var types = keys.map(typeOf), same = types.every(function(t) { return t === types[0]; }), n = keys.length;
+                var one = { series: 'à la série', season: 'à la saison', episode: 'à l\'épisode' }, many = { series: 'séries', season: 'saisons', episode: 'épisodes' };
+                return n === 1 ? one[types[0]] : 'aux ' + n + ' ' + (same ? many[types[0]] : 'éléments');
+            }
+
+            function showApplyNotice(own) {
+                var done = own && own.found ? 'Enregistré et appliqué ' + appliedTo(own.keys) + '.' : '';
+                if (!pendingCount()) {
+                    qs('#ppApply').hidden = !own;
+                    qs('#ppApplyText').textContent = done || 'Enregistré. Cet élément n\'est pas encore dans la médiathèque : il recevra sa distribution en y arrivant.';
+                    qs('#ppApplyBtn').hidden = true;
+                    qs('#ppApplyLater').textContent = 'Fermer';
+                    return;
+                }
                 var scope = applyScope();
-                qs('#ppApplyText').textContent = scope === 'photos'
+                qs('#ppApplyText').textContent = done && !Object.keys(changedPersons).length && scope === 'episodes'
+                    ? done + ' Ce qui est en dessous garde l\'ancienne distribution tant que vous ne l\'appliquez pas.'
+                    : scope === 'photos'
                     ? 'Enregistré. Les albums et les photos gardent leurs anciennes personnes tant qu\'ils ne sont pas mis à jour : appliquez les changements pour ne mettre à jour que ceux concernés.'
                     : 'Enregistré. Les épisodes déjà enrichis gardent l\'ancienne version (noms, photos, distribution) tant qu\'ils ne sont pas mis à jour : appliquez les changements pour ne relancer que les épisodes concernés, sans toucher au reste de la série.';
                 qs('#ppApplyBtn span').textContent = scope === 'photos' ? 'Appliquer aux photos' : (scope === 'both' ? 'Appliquer à la médiathèque' : 'Appliquer aux épisodes');
                 qs('#ppApplyBtn').disabled = false;
+                qs('#ppApplyBtn').hidden = false;
+                qs('#ppApplyLater').textContent = 'Plus tard';
                 qs('#ppApply').hidden = false;
                 if (castKind === 'photos' && !qs('#ppTabEpisodes').hidden) { qs('#ppApply').scrollIntoView({ block: 'nearest' }); }
             }
@@ -2583,7 +2619,7 @@
                 ApiClient.ajax({
                     type: 'POST', url: ApiClient.getUrl('CustomMetadata/People/Apply'),
                     data: JSON.stringify((function() {
-                        var keys = Object.keys(changedKeys), pick = function(type) { return keys.filter(function(k) { return typeOf(k) === type; }).map(keyOf); };
+                        var keys = Object.keys(changedKeys), pick = function(type) { return pickKeys(keys, type); };
                         return { PersonIds: Object.keys(changedPersons), EpisodeKeys: pick('episode'), SeasonKeys: pick('season'), SeriesKeys: pick('series'), AlbumKeys: pick('album'), MediaKeys: pick('media'), Prefixes: [],
                             // children are refreshed for a series / season that cascades, or that did before this change (turned off)
                             ExpandKeys: keys.filter(function(k) { return (typeOf(k) === 'series' || typeOf(k) === 'season') && (cascadeMap[k] || cascadeWas[k]); }) };
@@ -2653,13 +2689,12 @@
                     }).then(function(saved) {
                         readCasts(saved);
                         dirtyEp = false;
+                        return applyOwn();
                     });
                 }
-                steps.then(function() {
+                steps.then(function(own) {
                     showDirty(true);
-                    qs('#ppApplyBtn').hidden = false;
-                    qs('#ppApplyLater').textContent = 'Plus tard';
-                    showApplyNotice();
+                    showApplyNotice(own);
                     renderList();
                     renderDetail();
                     renderCastView();

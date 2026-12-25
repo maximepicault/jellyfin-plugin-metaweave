@@ -28,10 +28,12 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
         private readonly CustomApiClient _api;
 
         private readonly ILibraryManager _library;
+        private readonly CastApplyService _cast;
 
-        public LocalSourceController(LocalSourceStore store, SourceResolver resolver, CustomApiClient api, ILibraryManager library)
+        public LocalSourceController(LocalSourceStore store, SourceResolver resolver, CustomApiClient api, ILibraryManager library, CastApplyService cast)
         {
             _library = library;
+            _cast = cast;
             _store = store;
             _resolver = resolver;
             _api = api;
@@ -152,7 +154,10 @@ namespace Jellyfin.Plugin.CustomMetadata.Api
                 return BadRequest("Contenu manquant");
             }
 
-            return Ok(_store.Save(dataId, content));
+            var named = _cast.Named();
+            var saved = _store.Save(dataId, content);
+            _cast.Left(named);
+            return Ok(saved);
         }
 
         /// <summary>
